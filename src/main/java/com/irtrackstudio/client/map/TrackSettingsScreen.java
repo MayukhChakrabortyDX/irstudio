@@ -173,13 +173,16 @@ public class TrackSettingsScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
-        gg.fill(0, 0, this.width, this.height, 0x99080B10);
+        // Rendered directly over the live Track Studio editor in render() so super.render() doesn't re-dim the panel.
     }
 
     @Override
     protected void init() {
         super.init();
         StudioGuiScale.applyForScreen(this);
+        if (parentScreen != null && (parentScreen.width != this.width || parentScreen.height != this.height)) {
+            parentScreen.resize(Minecraft.getInstance(), this.width, this.height);
+        }
         panelX = (this.width - PANEL_W) / 2;
         panelY = (this.height - PANEL_H) / 2;
 
@@ -404,7 +407,12 @@ public class TrackSettingsScreen extends Screen {
 
     @Override
     public void render(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(gg, mouseX, mouseY, partialTick);
+        if (parentScreen != null) {
+            parentScreen.render(gg, -1000, -1000, partialTick);
+            gg.flush();
+            RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+        }
+        gg.fill(0, 0, this.width, this.height, 0x99080B10);
 
         // Uniform sectioned Minecraft panel matching Presets popover
         TrackMapScreen.drawMcPanel(gg, panelX, panelY, PANEL_W, PANEL_H);
