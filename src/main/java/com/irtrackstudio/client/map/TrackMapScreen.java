@@ -489,16 +489,42 @@ public class TrackMapScreen extends Screen {
         penSingleStructure = !penSingleStructure;
         syncPenModeWidgets();
         showToast(penSingleStructure
-                ? "Pen: Single Structure (auto-releases to Select)"
+                ? "Pen: Single Structure (selects structure in Select mode)"
                 : "Pen: Continuous Chain");
     }
 
-    private void finishSinglePenStructure() {
+    private static Set<Integer> captureNodeIds(TrackGraphSession session) {
+        Set<Integer> ids = new HashSet<>();
+        for (TrackNode n : session.getNodes()) {
+            ids.add(n.id);
+        }
+        return ids;
+    }
+
+    private static List<Integer> collectCreatedStructureIds(TrackGraphSession session, int anchorId, Set<Integer> beforeIds) {
+        List<Integer> ids = new ArrayList<>();
+        if (session.getNode(anchorId) != null) {
+            ids.add(anchorId);
+        }
+        for (TrackNode n : session.getNodes()) {
+            if (!beforeIds.contains(n.id) && n.id != anchorId) {
+                ids.add(n.id);
+            }
+        }
+        return ids;
+    }
+
+    private void finishSinglePenStructure(List<Integer> structureNodeIds) {
         this.penStartCustomHandleLen = 0.0;
         resetPenDrawingState();
-        TrackGraphSession.get().startNewChain();
+        TrackGraphSession session = TrackGraphSession.get();
+        if (structureNodeIds != null && !structureNodeIds.isEmpty()) {
+            session.setSelectedNodeIds(structureNodeIds);
+        } else {
+            session.startNewChain();
+        }
         setToolMode(ToolMode.SELECT);
-        showToast("Structure placed — switched to Select");
+        showToast("Structure selected — Select mode");
     }
 
     private void syncPenModeWidgets() {
@@ -5294,12 +5320,15 @@ public class TrackMapScreen extends Screen {
                 if (penMode == PenMode.ARC && penArcEndPos != null) {
                     TrackNode sel = session.getNode(session.getSelectedNodeId());
                     boolean placed = false;
+                    List<Integer> placedIds = null;
                     if (sel != null) {
+                        Set<Integer> beforeIds = captureNodeIds(session);
                         Vec3d snappedBulge = applySnaps(session, rawWX, rawWZ, y, sel.id, null);
                         TrackGraphSession.ThreePointArcSolution sol = TrackGraphSession.solveThreePointArc(sel.pos, snappedBulge, penArcEndPos);
                         if (sol != null) {
                             if (session.addThreePointArc(penArcEndPos, sol)) {
                                 placed = true;
+                                placedIds = collectCreatedStructureIds(session, sel.id, beforeIds);
                                 showToast(String.format("Placed arc R%.0fm (%.0f°)%s",
                                         sol.radius(), sol.sweepDeg(), sol.needsSplit() ? " [2 segments]" : ""));
                             } else {
@@ -5309,13 +5338,16 @@ public class TrackMapScreen extends Screen {
                             int beforeE = session.getEdgeCount();
                             session.addStraightSegment(penArcEndPos, sel.yaw);
                             placed = (session.getEdgeCount() > beforeE);
+                            if (placed) {
+                                placedIds = collectCreatedStructureIds(session, sel.id, beforeIds);
+                            }
                             showToast("Collinear — placed straight segment");
                         }
                     }
                     penArcEndPos = null;
                     penStartCustomHandleLen = 0.0;
                     if (placed && penSingleStructure) {
-                        finishSinglePenStructure();
+                        finishSinglePenStructure(placedIds);
                     }
                     return true;
                 }
@@ -5326,10 +5358,11 @@ public class TrackMapScreen extends Screen {
                     if (session.getSelectedNodeId() != null && session.getSelectedNodeId() == near.id) {
                         session.startNewChain();
                     } else if (session.getSelectedNodeId() != null) {
+                        int startId = session.getSelectedNodeId();
                         int beforeE = session.getEdgeCount();
-                        session.connectNodes(session.getSelectedNodeId(), near.id);
+                        session.connectNodes(startId, near.id);
                         if (penSingleStructure && session.getEdgeCount() > beforeE) {
-                            finishSinglePenStructure();
+                            finishSinglePenStructure(List.of(startId, near.id));
                         }
                     } else {
                         session.setSelectedNodeId(near.id);
@@ -5345,13 +5378,14 @@ public class TrackMapScreen extends Screen {
                 switch (penMode) {
                     case STRAIGHT -> {
                         int beforeE = session.getEdgeCount();
+                        Set<Integer> beforeIds = (penSingleStructure && penAnchor != null) ? captureNodeIds(session) : null;
                         Vec3d target = (penAnchor != null)
                                 ? computeStraightTarget(penAnchor, rawWX, rawWZ, y, session)
                                 : snappedPos;
                         session.addStraightSegment(target, defaultYaw);
                         penStartCustomHandleLen = 0.0;
                         if (penSingleStructure && penAnchor != null && session.getEdgeCount() > beforeE) {
-                            finishSinglePenStructure();
+                            finishSinglePenStructure(collectCreatedStructureIds(session, penAnchor.id, beforeIds));
                         }
                     }
                     case ARC -> {
@@ -5364,13 +5398,14 @@ public class TrackMapScreen extends Screen {
                             penArcEndPos = snappedPos;
                             showToast("Move mouse to set arc radius, click to place");
                         } else {
+                            Set<Integer> beforeIds = penSingleStructure ? captureNodeIds(session) : null;
                             boolean ok = session.addTangentArcNode(snappedPos);
                             if (!ok) {
                                 showToast("Arc sweep too sharp — click closer or split into 2 arcs");
                             }
                             penStartCustomHandleLen = 0.0;
                             if (ok && penSingleStructure) {
-                                finishSinglePenStructure();
+                                finishSinglePenStructure(collectCreatedStructureIds(session, penAnchor.id, beforeIds));
                             }
                         }
                     }
@@ -5386,6 +5421,7 @@ public class TrackMapScreen extends Screen {
                     }
                     case S_CURVE -> {
                         int beforeE = session.getEdgeCount();
+                        Set<Integer> beforeIds = (penSingleStructure && penAnchor != null) ? captureNodeIds(session) : null;
                         if (penAnchor == null) {
                             session.addStartNode(snappedPos, defaultYaw, false);
                         } else if (penAnchor.pos.distanceTo(snappedPos) >= 1.5) {
@@ -5400,7 +5436,7 @@ public class TrackMapScreen extends Screen {
                         }
                         penStartCustomHandleLen = 0.0;
                         if (penSingleStructure && penAnchor != null && session.getEdgeCount() > beforeE) {
-                            finishSinglePenStructure();
+                            finishSinglePenStructure(collectCreatedStructureIds(session, penAnchor.id, beforeIds));
                         }
                     }
                 }
@@ -5732,6 +5768,7 @@ public class TrackMapScreen extends Screen {
         if (button == 0 && penDraggingCurve) {
             TrackGraphSession session = TrackGraphSession.get();
             boolean edgeAdded = false;
+            List<Integer> placedIds = null;
             if (penCurveTargetPos != null) {
                 if (penDragIsNewStart) {
                     session.addStartNode(penCurveTargetPos, penCurveDragYaw, penCurveDragged);
@@ -5740,17 +5777,21 @@ public class TrackMapScreen extends Screen {
                     TrackNode sel = session.getNode(session.getSelectedNodeId());
                     if (sel != null) {
                         int beforeE = session.getEdgeCount();
+                        Set<Integer> beforeIds = penSingleStructure ? captureNodeIds(session) : null;
                         float finalEndYaw = penCurveDragged ? penCurveDragYaw : VecUtil.toYaw(penCurveTargetPos.subtract(sel.pos));
                         double hA = penStartCustomHandleLen;
                         double hB = penCurveDragged ? penCurveDragHandleLen : 0.0;
                         session.addCustomCurveNode(penCurveTargetPos, finalEndYaw, hA, hB, penCurveDragged);
                         edgeAdded = (session.getEdgeCount() > beforeE);
+                        if (edgeAdded && penSingleStructure) {
+                            placedIds = collectCreatedStructureIds(session, sel.id, beforeIds);
+                        }
                         penStartCustomHandleLen = penCurveDragged ? penCurveDragHandleLen : 0.0;
                     }
                 }
             }
             if (edgeAdded && penSingleStructure) {
-                finishSinglePenStructure();
+                finishSinglePenStructure(placedIds);
             } else {
                 resetPenDrawingState();
             }
