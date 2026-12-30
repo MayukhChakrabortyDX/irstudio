@@ -2890,12 +2890,13 @@ public class TrackMapScreen extends Screen {
                 double nsx = worldToScreenX(rotNode.pos.x, rotNode.pos.z);
                 double nsy = worldToScreenY(rotNode.pos.x, rotNode.pos.z);
                 boolean nodeOnScreen = nsx >= 0.0 && nsx <= this.width && nsy >= mapTop && nsy <= mapBottom;
+                boolean freeForm = Screen.hasAltDown();
                 double curMX = mouseX;
                 double curMY = mouseY;
                 double sdx = curMX - nsx;
                 double sdy = curMY - nsy;
                 double sdist = Math.hypot(sdx, sdy);
-                if (nodeOnScreen && sdist > 2.0 && Math.abs(sdist - keyRotateOrbitPx) > 1.5) {
+                if (!freeForm && nodeOnScreen && sdist > 2.0 && Math.abs(sdist - keyRotateOrbitPx) > 1.5) {
                     curMX = nsx + (sdx / sdist) * keyRotateOrbitPx;
                     curMY = nsy + (sdy / sdist) * keyRotateOrbitPx;
                     warpCursorToGui(curMX, curMY);
@@ -2905,7 +2906,7 @@ public class TrackMapScreen extends Screen {
                 double aimWZ = screenToWorldZ(curMX, curMY);
                 double dist = Math.hypot(aimWX - rotNode.pos.x, aimWZ - rotNode.pos.z);
                 if (dist > 0.25) {
-                    HandleGuideSnap hSnap = snapHandleBearing(rotNode.pos.x, rotNode.pos.z, aimWX, aimWZ, false);
+                    HandleGuideSnap hSnap = freeForm ? null : snapHandleBearing(rotNode.pos.x, rotNode.pos.z, aimWX, aimWZ, false);
                     float aimYaw = (hSnap != null)
                             ? hSnap.yaw()
                             : TrackNode.normalizeYaw(VecUtil.toYaw(new Vec3d(aimWX - rotNode.pos.x, 0.0, aimWZ - rotNode.pos.z)));
@@ -2915,16 +2916,27 @@ public class TrackMapScreen extends Screen {
                         keyRotateUndoPushed = true;
                     }
                     session.setNodeYawRaw(rotNode.id, targetNodeYaw, true);
+                    if (freeForm && dist >= 1.0) {
+                        if (Double.isFinite(session.getSelectedHandleLength())) {
+                            if (!keyRotateUndoPushed) {
+                                session.pushUndoSnapshot();
+                                keyRotateUndoPushed = true;
+                            }
+                            session.setNodeHandleLengthRaw(rotNode.id, dist);
+                        }
+                        keyRotateOrbitPx = Math.max(36.0, Math.min(96.0, sdist));
+                    }
                     activeHandleSnap = hSnap;
                     activeHandleOrigin = rotNode.pos;
-                    activeHandleLen = keyRotateOrbitPx / Math.max(0.1, pixelsPerBlock);
+                    activeHandleLen = freeForm ? dist : (keyRotateOrbitPx / Math.max(0.1, pixelsPerBlock));
                 } else {
                     activeHandleSnap = null;
                     activeHandleOrigin = rotNode.pos;
                     activeHandleLen = 0.0;
                 }
 
-                // Circular orbit ring at keyRotateOrbitPx around node
+                // Circular orbit ring around node (dimmed when Alt free-form is active)
+                int ringCol = freeForm ? 0x33FFDD66 : 0x66FFDD66;
                 int ringSegs = 36;
                 for (int i = 0; i < ringSegs; i++) {
                     double a0 = (i * Math.PI * 2.0) / ringSegs;
@@ -2932,7 +2944,7 @@ public class TrackMapScreen extends Screen {
                     drawLine(gg,
                             nsx + Math.cos(a0) * keyRotateOrbitPx, nsy + Math.sin(a0) * keyRotateOrbitPx,
                             nsx + Math.cos(a1) * keyRotateOrbitPx, nsy + Math.sin(a1) * keyRotateOrbitPx,
-                            0x66FFDD66, 1);
+                            ringCol, 1);
                 }
 
                 // Node lock ring
@@ -2944,14 +2956,23 @@ public class TrackMapScreen extends Screen {
                 gg.fill(inx - rr, iny - rr, inx - rr + 1, iny + rr + 1, 0xFFFFDD44);
                 gg.fill(inx + rr, iny - rr, inx + rr + 1, iny + rr + 1, 0xFFFFDD44);
 
-                // Snapped handle spoke & knob on orbit ring
-                Vec3d knobDir = VecUtil.fromYaw(1.0, rotNode.yaw);
-                double kdx = dirToScreenX(knobDir.x, knobDir.z);
-                double kdy = dirToScreenY(knobDir.x, knobDir.z);
-                double kn = Math.hypot(kdx, kdy);
-                double knobSX = kn > 1e-4 ? nsx + (kdx / kn) * keyRotateOrbitPx : curMX;
-                double knobSY = kn > 1e-4 ? nsy + (kdy / kn) * keyRotateOrbitPx : curMY;
-                int spokeCol = activeHandleSnap != null ? 0xFF55FFFF : 0xFFFFAA22;
+                // Handle spoke & knob (follows cursor freely on Alt, locked to orbit ring otherwise)
+                double knobSX;
+                double knobSY;
+                int spokeCol;
+                if (freeForm) {
+                    knobSX = curMX;
+                    knobSY = curMY;
+                    spokeCol = 0xFFFFDD66;
+                } else {
+                    Vec3d knobDir = VecUtil.fromYaw(1.0, rotNode.yaw);
+                    double kdx = dirToScreenX(knobDir.x, knobDir.z);
+                    double kdy = dirToScreenY(knobDir.x, knobDir.z);
+                    double kn = Math.hypot(kdx, kdy);
+                    knobSX = kn > 1e-4 ? nsx + (kdx / kn) * keyRotateOrbitPx : curMX;
+                    knobSY = kn > 1e-4 ? nsy + (kdy / kn) * keyRotateOrbitPx : curMY;
+                    spokeCol = activeHandleSnap != null ? 0xFF55FFFF : 0xFFFFAA22;
+                }
                 drawLine(gg, nsx, nsy, knobSX, knobSY, 0xCC000000, 4);
                 drawLine(gg, nsx, nsy, knobSX, knobSY, spokeCol, 2);
 
@@ -2961,7 +2982,17 @@ public class TrackMapScreen extends Screen {
                 gg.fill(ikx - 4, iky - 4, ikx + 5, iky + 5, spokeCol);
                 gg.fill(ikx - 1, iky - 1, ikx + 2, iky + 2, 0xFFFFFFFF);
 
-                if (activeHandleSnap == null) {
+                if (freeForm) {
+                    double hLen = session.getSelectedHandleLength();
+                    String yLbl = Double.isFinite(hLen)
+                            ? String.format("∠ %.1f° · H:%.1fm [FREE]", rotNode.yaw, hLen)
+                            : String.format("∠ %.1f° [FREE]", rotNode.yaw);
+                    int bw = this.font.width(yLbl);
+                    int lx = ikx + 10;
+                    int ly = iky - 10;
+                    gg.fill(lx - 2, ly - 1, lx + bw + 2, ly + 9, 0xDD10141A);
+                    gg.drawString(this.font, yLbl, lx, ly, 0xFFFFDD66, false);
+                } else if (activeHandleSnap == null) {
                     String yLbl = String.format("∠ %.1f°", rotNode.yaw);
                     int bw = this.font.width(yLbl);
                     int lx = ikx + 10;
@@ -3936,7 +3967,7 @@ public class TrackMapScreen extends Screen {
         String bannerText = null;
         int bannerColor = 0xFF66FFAA;
         if (isKeyRotatingHandle) {
-            bannerText = "ROTATE HANDLE · Move mouse to aim · Scroll: length · Click/E: apply · Esc/RMB: cancel";
+            bannerText = "ROTATE HANDLE · Move: aim · Alt: freeform · Scroll: len · Click/E: apply · Esc/RMB: cancel";
             bannerColor = 0xFFFFDD66;
         } else if (session.getEdgeCount() > 0 && session.hasOriginConflict()) {
             bannerText = "CONFLICT: [ORIGIN OVERLAP] — nudge node 1 block!";
