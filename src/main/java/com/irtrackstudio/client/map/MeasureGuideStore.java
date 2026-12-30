@@ -105,15 +105,21 @@ public final class MeasureGuideStore {
         public double radius;
         public float baseYaw;
         public float rayYaw;
+        public final boolean edgeArc;
         public boolean lockBase = false;
         public boolean lockRay = false;
 
         MeasureProtractor(int id, Vec3d center, double radius, float baseYaw, float rayYaw) {
+            this(id, center, radius, baseYaw, rayYaw, false);
+        }
+
+        MeasureProtractor(int id, Vec3d center, double radius, float baseYaw, float rayYaw, boolean edgeArc) {
             this.id = id;
             this.center = center;
             this.radius = Math.max(3.0, radius);
             this.baseYaw = TrackNode.normalizeYaw(baseYaw);
             this.rayYaw = TrackNode.normalizeYaw(rayYaw);
+            this.edgeArc = edgeArc;
         }
 
         public Vec3d baseTip() {
@@ -132,6 +138,18 @@ public final class MeasureGuideStore {
             return Math.abs(signedSweepDeg());
         }
 
+        public double arcLength() {
+            return radius * Math.toRadians(absSweepDeg());
+        }
+
+        public float startTangentYaw() {
+            return TrackNode.normalizeYaw(baseYaw + (signedSweepDeg() >= 0.0 ? 90f : -90f));
+        }
+
+        public float exitTangentYaw() {
+            return TrackNode.normalizeYaw(rayYaw + (signedSweepDeg() >= 0.0 ? 90f : -90f));
+        }
+
         public boolean setSweepDeg(double sweepDeg) {
             if (lockBase && lockRay) {
                 return false;
@@ -146,7 +164,18 @@ public final class MeasureGuideStore {
         }
 
         public void setRadius(double newRadius) {
-            radius = Math.max(3.0, Math.min(500.0, newRadius));
+            double clamped = Math.max(3.0, Math.min(500.0, newRadius));
+            if (lockBase && !lockRay) {
+                Vec3d pinned = baseTip();
+                radius = clamped;
+                center = pinned.subtract(VecUtil.fromYaw(radius, baseYaw));
+            } else if (lockRay && !lockBase) {
+                Vec3d pinned = rayTip();
+                radius = clamped;
+                center = pinned.subtract(VecUtil.fromYaw(radius, rayYaw));
+            } else {
+                radius = clamped;
+            }
         }
 
         public boolean snapToGrid(double step) {
@@ -194,7 +223,11 @@ public final class MeasureGuideStore {
     }
 
     public MeasureProtractor addProtractor(Vec3d center, double radius, float baseYaw, float rayYaw) {
-        MeasureProtractor p = new MeasureProtractor(nextProtractorId++, center, radius, baseYaw, rayYaw);
+        return addProtractor(center, radius, baseYaw, rayYaw, false);
+    }
+
+    public MeasureProtractor addProtractor(Vec3d center, double radius, float baseYaw, float rayYaw, boolean edgeArc) {
+        MeasureProtractor p = new MeasureProtractor(nextProtractorId++, center, radius, baseYaw, rayYaw, edgeArc);
         protractors.put(p.id, p);
         selectProtractor(p.id);
         return p;

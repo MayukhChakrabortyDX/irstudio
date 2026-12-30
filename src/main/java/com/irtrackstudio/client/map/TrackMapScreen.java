@@ -79,6 +79,11 @@ public class TrackMapScreen extends Screen {
         }
     }
 
+    private enum AngleMode {
+        CENTER,
+        EDGE_ARC
+    }
+
     private static final int TOP_BAR_H = 26;
     private static final int BOTTOM_BAR_H = 26;
     private static final int RULER_SIZE = 12;
@@ -247,11 +252,18 @@ public class TrackMapScreen extends Screen {
     private TrackEdge hoveredEdge = null;
 
     private Vec3d pendingRulerStart = null;
+    private AngleMode angleMode = AngleMode.CENTER;
+    private Vec3d pendingEdgeArcStart = null;
+    private Float pendingEdgeArcTrackYaw = null;
     private Vec3d pendingProtCenter = null;
     private Double pendingProtRadius = null;
     private Float pendingProtBaseYaw = null;
     private MeasureGuideStore.HandleHit draggingGuide = null;
     private Vec3d guideDragLastWorld = null;
+    private final List<Button> angleModeWidgets = new ArrayList<>();
+    private Button angleCenterBtn;
+    private Button angleEdgeBtn;
+    private int angleBarX0, angleBarY0, angleBarW, angleBarH;
 
     private double lastMouseX;
     private double lastMouseY;
@@ -472,11 +484,40 @@ public class TrackMapScreen extends Screen {
 
     private void resetPendingGuidePlacement() {
         this.pendingRulerStart = null;
+        this.pendingEdgeArcStart = null;
+        this.pendingEdgeArcTrackYaw = null;
         this.pendingProtCenter = null;
         this.pendingProtRadius = null;
         this.pendingProtBaseYaw = null;
         this.draggingGuide = null;
         this.guideDragLastWorld = null;
+    }
+
+    private boolean isAngleBarVisible() {
+        return toolMode == ToolMode.PROTRACTOR && !presetsOpen;
+    }
+
+    private void setAngleMode(AngleMode mode) {
+        this.angleMode = mode;
+        resetPendingGuidePlacement();
+        syncAngleModeWidgets();
+        showToast(mode == AngleMode.EDGE_ARC
+                ? "Angle: Edge Arc (click Edge → pull Center → sweep Arc)"
+                : "Angle: Center (click Center → Base → Ray)");
+    }
+
+    private void syncAngleModeWidgets() {
+        boolean vis = isAngleBarVisible();
+        for (Button btn : angleModeWidgets) {
+            btn.visible = vis;
+            btn.active = vis;
+        }
+        if (angleCenterBtn != null) {
+            angleCenterBtn.setMessage(Component.literal(angleMode == AngleMode.CENTER ? "[1 Center]" : "1 Center"));
+        }
+        if (angleEdgeBtn != null) {
+            angleEdgeBtn.setMessage(Component.literal(angleMode == AngleMode.EDGE_ARC ? "[2 Edge Arc]" : "2 Edge Arc"));
+        }
     }
 
     private void resetPenDrawingState() {
@@ -597,6 +638,7 @@ public class TrackMapScreen extends Screen {
         }
         updateToolLabels();
         syncPenModeWidgets();
+        syncAngleModeWidgets();
     }
 
     private void showToast(String msg) {
@@ -711,6 +753,7 @@ public class TrackMapScreen extends Screen {
             presetsBtn.setMessage(Component.literal(open ? "Presets ▴" : "Presets ▾"));
         }
         syncPenModeWidgets();
+        syncAngleModeWidgets();
     }
 
     private void setOpenTopMenu(TopMenu menu) {
@@ -732,6 +775,7 @@ public class TrackMapScreen extends Screen {
                 presetsBtn.setMessage(Component.literal("Presets ▾"));
             }
             syncPenModeWidgets();
+            syncAngleModeWidgets();
         }
 
         TrackGraphSession session = TrackGraphSession.get();
@@ -1004,6 +1048,29 @@ public class TrackMapScreen extends Screen {
         penModeWidgets.add(penSingleBtn);
 
         syncPenModeWidgets();
+        // Floating Angle mode sub-bar (centered above bottom toolbar when O Angle is active)
+        angleModeWidgets.clear();
+        int wA1 = 68;
+        int wA2 = 76;
+        angleBarW = wA1 + wA2 + 10;
+        angleBarH = 22;
+        angleBarX0 = Math.max(4, Math.min(this.width - angleBarW - 4, toolsX + (toolsW - angleBarW) / 2));
+        angleBarY0 = this.height - BOTTOM_BAR_H - angleBarH - 4;
+        int abx = angleBarX0 + 4;
+        int aby = angleBarY0 + 3;
+
+        angleCenterBtn = Button.builder(Component.literal("1 Center"), b -> setAngleMode(AngleMode.CENTER))
+                .bounds(abx, aby, wA1, ph).build();
+        addRenderableWidget(angleCenterBtn);
+        angleModeWidgets.add(angleCenterBtn);
+        abx += wA1 + 2;
+
+        angleEdgeBtn = Button.builder(Component.literal("2 Edge Arc"), b -> setAngleMode(AngleMode.EDGE_ARC))
+                .bounds(abx, aby, wA2, ph).build();
+        addRenderableWidget(angleEdgeBtn);
+        angleModeWidgets.add(angleEdgeBtn);
+
+        syncAngleModeWidgets();
         updateToolLabels();
 
         // ===== 3. FLOATING PRESETS POPOVER (above bottom bar, right-aligned over Presets button) =====
@@ -1465,6 +1532,8 @@ public class TrackMapScreen extends Screen {
         addMenuWidget(editMenuWidgets, clearScaleGuidesBtn);
         clearAngleGuidesBtn = Button.builder(Component.literal("Clear Angle Guides"), b -> {
             int count = MeasureGuideStore.get().clearProtractors();
+            pendingEdgeArcStart = null;
+            pendingEdgeArcTrackYaw = null;
             pendingProtCenter = null;
             pendingProtRadius = null;
             pendingProtBaseYaw = null;
@@ -1963,7 +2032,9 @@ public class TrackMapScreen extends Screen {
             showToast(selR.lockA ? "Scale endpoint A locked" : "Scale endpoint A unlocked");
         } else if (selP != null) {
             selP.lockBase = !selP.lockBase;
-            showToast(selP.lockBase ? "Angle Base arm locked" : "Angle Base arm unlocked");
+            showToast(selP.edgeArc
+                    ? (selP.lockBase ? "Arc start edge locked" : "Arc start edge unlocked")
+                    : (selP.lockBase ? "Angle Base arm locked" : "Angle Base arm unlocked"));
         }
     }
 
@@ -1976,7 +2047,9 @@ public class TrackMapScreen extends Screen {
             showToast(selR.lockB ? "Scale endpoint B locked" : "Scale endpoint B unlocked");
         } else if (selP != null) {
             selP.lockRay = !selP.lockRay;
-            showToast(selP.lockRay ? "Angle Ray arm locked" : "Angle Ray arm unlocked");
+            showToast(selP.edgeArc
+                    ? (selP.lockRay ? "Arc end locked" : "Arc end unlocked")
+                    : (selP.lockRay ? "Angle Ray arm locked" : "Angle Ray arm unlocked"));
         }
     }
 
@@ -2066,8 +2139,16 @@ public class TrackMapScreen extends Screen {
                 if (guideNudge2A != null) guideNudge2A.setMessage(Component.literal("-1"));
                 if (guideNudge2B != null) guideNudge2B.setMessage(Component.literal("+1"));
                 if (guideNudge2C != null) guideNudge2C.setMessage(Component.literal("+5"));
-                if (guideLock1Btn != null) guideLock1Btn.setMessage(Component.literal(selP.lockBase ? "[Base: LOCK]" : "Lock Base"));
-                if (guideLock2Btn != null) guideLock2Btn.setMessage(Component.literal(selP.lockRay ? "[Ray: LOCK]" : "Lock Ray"));
+                if (guideLock1Btn != null) {
+                    guideLock1Btn.setMessage(Component.literal(selP.edgeArc
+                            ? (selP.lockBase ? "[Edge: LOCK]" : "Lock Edge")
+                            : (selP.lockBase ? "[Base: LOCK]" : "Lock Base")));
+                }
+                if (guideLock2Btn != null) {
+                    guideLock2Btn.setMessage(Component.literal(selP.edgeArc
+                            ? (selP.lockRay ? "[End: LOCK]" : "Lock End")
+                            : (selP.lockRay ? "[Ray: LOCK]" : "Lock Ray")));
+                }
             }
             boolean guideChanged = (key != lastGuideKey);
             if (guideVal1Input != null) {
@@ -2566,6 +2647,7 @@ public class TrackMapScreen extends Screen {
         boolean isMultiEarly = session.hasMultiSelection();
         TrackNode inspNodeEarly = isMultiEarly ? null : session.getNode(session.getSelectedNodeId());
         boolean overOverlayEarly = (isPenBarVisible() && isInsideRect(mouseX, mouseY, penBarX0, penBarY0, penBarW, penBarH))
+                || (isAngleBarVisible() && isInsideRect(mouseX, mouseY, angleBarX0, angleBarY0, angleBarW, angleBarH))
                 || (presetsOpen && isInsideRect(mouseX, mouseY, popX0, popY0, popW, popH))
                 || (openTopMenu != TopMenu.NONE && isInsideRect(mouseX, mouseY, menuPopX0, menuPopY0, menuPopW, menuPopH))
                 || (inspNodeEarly != null && !topMenuOverlapsLeftInspector() && isInsideRect(mouseX, mouseY, inspX0, inspY0, inspW, inspH))
@@ -2771,6 +2853,7 @@ public class TrackMapScreen extends Screen {
         boolean isMulti = session.hasMultiSelection();
         TrackNode inspNode = isMulti ? null : session.getNode(session.getSelectedNodeId());
         boolean overDock = (isPenBarVisible() && isInsideRect(mouseX, mouseY, penBarX0, penBarY0, penBarW, penBarH))
+                || (isAngleBarVisible() && isInsideRect(mouseX, mouseY, angleBarX0, angleBarY0, angleBarW, angleBarH))
                 || (presetsOpen && isInsideRect(mouseX, mouseY, popX0, popY0, popW, popH))
                 || (openTopMenu != TopMenu.NONE && isInsideRect(mouseX, mouseY, menuPopX0, menuPopY0, menuPopW, menuPopH))
                 || (inspNode != null && !topMenuOverlapsLeftInspector() && isInsideRect(mouseX, mouseY, inspX0, inspY0, inspW, inspH))
@@ -3090,6 +3173,7 @@ public class TrackMapScreen extends Screen {
         // Live snap & alignment cues for Scale / Angle placement and dragging
         Vec3d guidePreviewWorld = hoverWorld;
         ProtractorArmSnap guidePreviewArm = null;
+        EdgeArcCenterPreview edgeCenterPreview = null;
         if (mouseY >= mapTop && mouseY < mapBottom && !isPanning && !overDock) {
             if (draggingGuide != null) {
                 MeasureGuideStore store = MeasureGuideStore.get();
@@ -3110,7 +3194,7 @@ public class TrackMapScreen extends Screen {
                     }
                     case PROTRACTOR_CENTER -> {
                         MeasureGuideStore.MeasureProtractor p = store.getProtractor(draggingGuide.id());
-                        if (p != null) {
+                        if (p != null && !p.lockBase && !p.lockRay) {
                             guidePreviewWorld = snapGuidePoint(session, rawWX, rawWZ, p.center.y, null, draggingGuide, true);
                         }
                     }
@@ -3139,7 +3223,18 @@ public class TrackMapScreen extends Screen {
                 gg.fill(gsx - 5, gsy, gsx + 6, gsy + 1, 0xCCFFEE88);
                 gg.fill(gsx, gsy - 5, gsx + 1, gsy + 6, 0xCCFFEE88);
             } else if (toolMode == ToolMode.PROTRACTOR) {
-                if (pendingProtCenter == null) {
+                if (angleMode == AngleMode.EDGE_ARC && pendingProtCenter == null) {
+                    if (pendingEdgeArcStart == null) {
+                        guidePreviewWorld = snapGuidePoint(session, rawWX, rawWZ, baseY, null, null, true);
+                        int gsx = (int) Math.round(worldToScreenX(guidePreviewWorld.x, guidePreviewWorld.z));
+                        int gsy = (int) Math.round(worldToScreenY(guidePreviewWorld.x, guidePreviewWorld.z));
+                        gg.fill(gsx - 5, gsy, gsx + 6, gsy + 1, 0xCCFFFF88);
+                        gg.fill(gsx, gsy - 5, gsx + 1, gsy + 6, 0xCCFFFF88);
+                    } else {
+                        edgeCenterPreview = computeEdgeArcCenter(session, pendingEdgeArcStart, pendingEdgeArcTrackYaw, rawWX, rawWZ, true);
+                        guidePreviewWorld = edgeCenterPreview.center();
+                    }
+                } else if (pendingProtCenter == null) {
                     guidePreviewWorld = snapGuidePoint(session, rawWX, rawWZ, baseY, null, null, true);
                     int gsx = (int) Math.round(worldToScreenX(guidePreviewWorld.x, guidePreviewWorld.z));
                     int gsy = (int) Math.round(worldToScreenY(guidePreviewWorld.x, guidePreviewWorld.z));
@@ -3207,7 +3302,7 @@ public class TrackMapScreen extends Screen {
         }
 
         // 6c. Placeable Scales & Protractors (rendered persistently across edits/builds)
-        drawPlacedGuides(gg, guidePreviewWorld, guidePreviewArm, mouseY >= mapTop && mouseY < mapBottom && !overDock);
+        drawPlacedGuides(gg, guidePreviewWorld, guidePreviewArm, edgeCenterPreview, mouseY >= mapTop && mouseY < mapBottom && !overDock);
 
         // 7. Nodes + protractor ring + graduated tangent ruler + tangent arrows + labels
         Integer selId = session.getSelectedNodeId();
@@ -3552,6 +3647,10 @@ public class TrackMapScreen extends Screen {
                 gg.fill(penBarDivX + 1, penBarY0 + 4, penBarDivX + 2, penBarY0 + penBarH - 4, 0xFF5E5E5E);
             }
         }
+        // Floating Angle mode sub-bar (visible when O Angle tool is active)
+        if (isAngleBarVisible()) {
+            drawFloatingPanel(gg, angleBarX0, angleBarY0, angleBarW, angleBarH);
+        }
 
         // Floating presets popover
         if (presetsOpen) {
@@ -3647,20 +3746,25 @@ public class TrackMapScreen extends Screen {
                 gg.drawString(this.font, "Angle", guideCardX0 + 8, guideCardY0 + 70, 0xFFD0D8E0, false);
             } else if (selP != null) {
                 int locks = (selP.lockBase ? 1 : 0) + (selP.lockRay ? 1 : 0);
-                String statusLbl = locks == 0 ? "Free" : (locks == 2 ? "2 Locked" : (selP.lockBase ? "Base Lock" : "Ray Lock"));
+                String statusLbl = selP.edgeArc
+                        ? (locks == 0 ? "Free" : (locks == 2 ? "2 Locked" : (selP.lockBase ? "Edge Lock" : "End Lock")))
+                        : (locks == 0 ? "Free" : (locks == 2 ? "2 Locked" : (selP.lockBase ? "Base Lock" : "Ray Lock")));
                 int statusCol = locks > 0 ? 0xFFFF7777 : 0xFFAAAAAA;
-                gg.drawString(this.font, "ANGLE #" + selP.id, guideCardX0 + 8, guideCardY0 + 7, 0xFFFFCC55, false);
+                String titleLbl = (selP.edgeArc ? "ARC #" : "ANGLE #") + selP.id;
+                String summaryLbl = selP.edgeArc
+                        ? String.format("R:%.1fm · Δ%.1f° · L:%.1fm", selP.radius, selP.absSweepDeg(), selP.arcLength())
+                        : String.format("C:%.0f,%.0f · Δ%.1f° · R:%.0fm",
+                                selP.center.x, selP.center.z, selP.absSweepDeg(), selP.radius);
+                gg.drawString(this.font, titleLbl, guideCardX0 + 8, guideCardY0 + 7, 0xFFFFCC55, false);
                 gg.drawString(this.font, statusLbl, guideCardX0 + guideCardW - 8 - this.font.width(statusLbl), guideCardY0 + 7, statusCol, false);
-                gg.drawString(this.font, String.format("C:%.0f,%.0f · Δ%.1f° · R:%.0fm",
-                        selP.center.x, selP.center.z, selP.absSweepDeg(), selP.radius),
-                        guideCardX0 + 8, guideCardY0 + 18, 0xFFD0D8E0, false);
+                gg.drawString(this.font, summaryLbl, guideCardX0 + 8, guideCardY0 + 18, 0xFFD0D8E0, false);
 
                 drawMcDividerH(gg, guideCardX0 + 8, guideDiv1Y, guideCardX0 + guideCardW - 8);
                 gg.drawString(this.font, "MEASUREMENTS", guideCardX0 + 8, guideSec1Y, 0xFF55FFFF, false);
                 String unitHint = "deg / m";
                 gg.drawString(this.font, unitHint, guideCardX0 + guideCardW - 8 - this.font.width(unitHint), guideSec1Y, 0xFF888888, false);
                 gg.drawString(this.font, "Sweep", guideCardX0 + 8, guideCardY0 + 51, 0xFFD0D8E0, false);
-                gg.drawString(this.font, "Arm R", guideCardX0 + 8, guideCardY0 + 70, 0xFFD0D8E0, false);
+                gg.drawString(this.font, selP.edgeArc ? "Rad" : "Arm R", guideCardX0 + 8, guideCardY0 + 70, 0xFFD0D8E0, false);
             }
             drawMcDividerH(gg, guideCardX0 + 8, guideDiv2Y, guideCardX0 + guideCardW - 8);
             gg.drawString(this.font, "LOCK & ACTIONS", guideCardX0 + 8, guideSec2Y, 0xFFFFCC55, false);
@@ -5037,6 +5141,34 @@ public class TrackMapScreen extends Screen {
     private record ProtractorArmSnap(double radius, float yaw) {
     }
 
+    private record EdgeArcCenterPreview(Vec3d center, double radius, float baseYaw, boolean tangentLocked) {
+    }
+
+    private EdgeArcCenterPreview computeEdgeArcCenter(TrackGraphSession session, Vec3d edgeStart, Float trackYaw, double rawWX, double rawWZ, boolean preview) {
+        if (trackYaw != null && !Screen.hasAltDown()) {
+            float normalYaw = TrackNode.normalizeYaw(trackYaw + 90f);
+            Vec3d nDir = VecUtil.fromYaw(1.0, normalYaw);
+            double proj = (rawWX - edgeStart.x) * nDir.x + (rawWZ - edgeStart.z) * nDir.z;
+            double sign = proj >= 0.0 ? 1.0 : -1.0;
+            double absR = Math.max(3.0, Math.abs(proj));
+            if (gridStep > 0.0) {
+                absR = Math.max(3.0, Math.round(absR / gridStep) * gridStep);
+            }
+            Vec3d c = new Vec3d(edgeStart.x + nDir.x * sign * absR, edgeStart.y, edgeStart.z + nDir.z * sign * absR);
+            float baseYaw = TrackNode.normalizeYaw(normalYaw + (sign > 0.0 ? 180f : 0f));
+            return new EdgeArcCenterPreview(c, absR, baseYaw, true);
+        }
+        Vec3d c = snapGuidePoint(session, rawWX, rawWZ, edgeStart.y,
+                new TrackNode(-1, edgeStart, 0f, TrackNode.NodeKind.ENDPOINT), null, preview);
+        double dist = Math.hypot(edgeStart.x - c.x, edgeStart.z - c.z);
+        float baseYaw = dist >= 1e-4 ? TrackNode.normalizeYaw(VecUtil.toYaw(edgeStart.subtract(c))) : 0f;
+        double rad = Math.max(3.0, dist);
+        if (dist < 3.0) {
+            c = edgeStart.subtract(VecUtil.fromYaw(rad, baseYaw));
+        }
+        return new EdgeArcCenterPreview(c, rad, baseYaw, false);
+    }
+
     private Vec3d snapGuidePoint(
             TrackGraphSession session, double rawWX, double rawWZ, double y,
             TrackNode angleAnchor, MeasureGuideStore.HandleHit excludeGuide, boolean recordGuides
@@ -5179,7 +5311,7 @@ public class TrackMapScreen extends Screen {
         return new ProtractorArmSnap(rad, finalYaw);
     }
 
-    private void drawPlacedGuides(GuiGraphics gg, Vec3d hoverWorld, ProtractorArmSnap previewArm, boolean showPreview) {
+    private void drawPlacedGuides(GuiGraphics gg, Vec3d hoverWorld, ProtractorArmSnap previewArm, EdgeArcCenterPreview edgeCenterPreview, boolean showPreview) {
         MeasureGuideStore store = MeasureGuideStore.get();
         Integer selRulerId = store.getSelectedRulerId();
         Integer selProtId = store.getSelectedProtractorId();
@@ -5196,7 +5328,7 @@ public class TrackMapScreen extends Screen {
         }
         for (MeasureGuideStore.MeasureProtractor p : store.getProtractors()) {
             boolean selected = (selProtId != null && selProtId == p.id);
-            drawMeasureProtractor(gg, p.center, p.radius, p.baseYaw, p.rayYaw, selected, false);
+            drawMeasureProtractor(gg, p.center, p.radius, p.baseYaw, p.rayYaw, selected, false, p.edgeArc);
             if (p.lockBase) {
                 drawGuideLockBadge(gg, p.baseTip());
             }
@@ -5210,24 +5342,156 @@ public class TrackMapScreen extends Screen {
         }
         if (toolMode == ToolMode.RULER && pendingRulerStart != null) {
             drawMeasureRuler(gg, pendingRulerStart, hoverWorld, true, true);
-        } else if (toolMode == ToolMode.PROTRACTOR && pendingProtCenter != null) {
-            double rad;
-            float hYaw;
-            if (previewArm != null) {
-                rad = previewArm.radius();
-                hYaw = previewArm.yaw();
-            } else {
-                Vec3d d = hoverWorld.subtract(pendingProtCenter);
-                double dist = Math.hypot(d.x, d.z);
-                hYaw = dist > 0.25 ? VecUtil.toYaw(d) : 0f;
-                rad = Math.max(4.0, dist);
-            }
-            if (pendingProtRadius == null) {
-                drawMeasureProtractor(gg, pendingProtCenter, rad, hYaw, hYaw, true, true);
-            } else {
-                drawMeasureProtractor(gg, pendingProtCenter, pendingProtRadius, pendingProtBaseYaw, hYaw, true, true);
+        } else if (toolMode == ToolMode.PROTRACTOR) {
+            if (angleMode == AngleMode.EDGE_ARC && pendingEdgeArcStart != null && pendingProtCenter == null) {
+                if (edgeCenterPreview != null) {
+                    drawEdgeArcCenterPreview(gg, pendingEdgeArcStart, pendingEdgeArcTrackYaw, edgeCenterPreview);
+                }
+            } else if (pendingProtCenter != null) {
+                double rad;
+                float hYaw;
+                if (previewArm != null) {
+                    rad = previewArm.radius();
+                    hYaw = previewArm.yaw();
+                } else {
+                    Vec3d d = hoverWorld.subtract(pendingProtCenter);
+                    double dist = Math.hypot(d.x, d.z);
+                    hYaw = dist > 0.25 ? VecUtil.toYaw(d) : 0f;
+                    rad = Math.max(4.0, dist);
+                }
+                boolean isEdgeArc = (angleMode == AngleMode.EDGE_ARC);
+                if (pendingProtRadius == null) {
+                    drawMeasureProtractor(gg, pendingProtCenter, rad, hYaw, hYaw, true, true, isEdgeArc);
+                } else {
+                    drawMeasureProtractor(gg, pendingProtCenter, pendingProtRadius, pendingProtBaseYaw, hYaw, true, true, isEdgeArc);
+                }
             }
         }
+    }
+
+    private void drawDashedLine(GuiGraphics gg, double x0, double y0, double x1, double y1, int color, int thickness, double dashPx, double gapPx) {
+        double dx = x1 - x0;
+        double dy = y1 - y0;
+        double len = Math.hypot(dx, dy);
+        if (len < 1e-3) {
+            return;
+        }
+        double ux = dx / len;
+        double uy = dy / len;
+        double step = dashPx + gapPx;
+        for (double d = 0.0; d < len; d += step) {
+            double end = Math.min(len, d + dashPx);
+            drawLine(gg, x0 + ux * d, y0 + uy * d, x0 + ux * end, y0 + uy * end, color, thickness);
+        }
+    }
+
+    private void drawTangentArrow(GuiGraphics gg, Vec3d pos, float yaw, int color) {
+        Vec3d dir = VecUtil.fromYaw(1.0, yaw);
+        double sx = worldToScreenX(pos.x, pos.z);
+        double sy = worldToScreenY(pos.x, pos.z);
+        double dx = dirToScreenX(dir.x, dir.z);
+        double dy = dirToScreenY(dir.x, dir.z);
+        double norm = Math.hypot(dx, dy);
+        if (norm < 1e-4) {
+            return;
+        }
+        dx /= norm;
+        dy /= norm;
+        double ex = sx + dx * 16.0;
+        double ey = sy + dy * 16.0;
+        double px = -dy;
+        double py = dx;
+        drawLine(gg, sx, sy, ex, ey, 0xCC000000, 3);
+        drawLine(gg, sx, sy, ex, ey, color, 1);
+        drawLine(gg, ex, ey, ex - dx * 5.0 + px * 3.5, ey - dy * 5.0 + py * 3.5, color, 1);
+        drawLine(gg, ex, ey, ex - dx * 5.0 - px * 3.5, ey - dy * 5.0 - py * 3.5, color, 1);
+    }
+
+    private void drawEdgeArcCenterPreview(GuiGraphics gg, Vec3d edgeStart, Float trackYaw, EdgeArcCenterPreview cp) {
+        Vec3d c = cp.center();
+        double rad = cp.radius();
+        int col = cp.tangentLocked() ? 0xDD88FFEE : 0xDDFFEE88;
+        int dimCol = 0x5588FFEE;
+
+        // Ghosted reference circle centered at C passing through edgeStart
+        int segs = 48;
+        for (int i = 0; i < segs; i++) {
+            float y0 = (i * 360f) / segs;
+            float y1 = ((i + 1) * 360f) / segs;
+            Vec3d p0 = c.add(VecUtil.fromYaw(rad, y0));
+            Vec3d p1 = c.add(VecUtil.fromYaw(rad, y1));
+            drawLine(gg, worldToScreenX(p0.x, p0.z), worldToScreenY(p0.x, p0.z),
+                    worldToScreenX(p1.x, p1.z), worldToScreenY(p1.x, p1.z), dimCol, 1);
+        }
+        for (int deg = 0; deg < 360; deg += 15) {
+            float y = TrackNode.normalizeYaw(cp.baseYaw() + deg);
+            Vec3d d = VecUtil.fromYaw(1.0, y);
+            boolean major = (deg % 45 == 0);
+            double rIn = Math.max(0.5, rad - (major ? 6.0 : 3.0) / pixelsPerBlock);
+            Vec3d pIn = c.add(d.scale(rIn));
+            Vec3d pOut = c.add(d.scale(rad));
+            drawLine(gg, worldToScreenX(pIn.x, pIn.z), worldToScreenY(pIn.x, pIn.z),
+                    worldToScreenX(pOut.x, pOut.z), worldToScreenY(pOut.x, pOut.z), major ? 0x9988FFEE : dimCol, 1);
+        }
+
+        double ex = worldToScreenX(edgeStart.x, edgeStart.z);
+        double ey = worldToScreenY(edgeStart.x, edgeStart.z);
+        double cx = worldToScreenX(c.x, c.z);
+        double cy = worldToScreenY(c.x, c.z);
+
+        // Tangent & perpendicular normal guidelines when anchored to a track node
+        if (trackYaw != null) {
+            Vec3d tDir = VecUtil.fromYaw(12.0, trackYaw);
+            Vec3d tA = edgeStart.subtract(tDir);
+            Vec3d tB = edgeStart.add(tDir);
+            drawDashedLine(gg,
+                    worldToScreenX(tA.x, tA.z), worldToScreenY(tA.x, tA.z),
+                    worldToScreenX(tB.x, tB.z), worldToScreenY(tB.x, tB.z),
+                    0x8888FFEE, 1, 5.0, 4.0);
+
+            double ext = Math.max(rad + 10.0, 24.0);
+            Vec3d nDir = VecUtil.fromYaw(ext, TrackNode.normalizeYaw(trackYaw + 90f));
+            Vec3d nA = edgeStart.subtract(nDir);
+            Vec3d nB = edgeStart.add(nDir);
+            drawDashedLine(gg,
+                    worldToScreenX(nA.x, nA.z), worldToScreenY(nA.x, nA.z),
+                    worldToScreenX(nB.x, nB.z), worldToScreenY(nB.x, nB.z),
+                    0x8855FFFF, 1, 4.0, 4.0);
+
+            if (cp.tangentLocked()) {
+                double tsx = dirToScreenX(tDir.x, tDir.z);
+                double tsy = dirToScreenY(tDir.x, tDir.z);
+                double tn = Math.hypot(tsx, tsy);
+                double rsx = cx - ex;
+                double rsy = cy - ey;
+                double rn = Math.hypot(rsx, rsy);
+                if (tn > 1e-4 && rn > 1e-4) {
+                    double s = 7.0;
+                    double tx = (tsx / tn) * s;
+                    double ty = (tsy / tn) * s;
+                    double rx = (rsx / rn) * s;
+                    double ry = (rsy / rn) * s;
+                    drawLine(gg, ex + tx, ey + ty, ex + tx + rx, ey + ty + ry, 0xCC55FFFF, 1);
+                    drawLine(gg, ex + rx, ey + ry, ex + tx + rx, ey + ty + ry, 0xCC55FFFF, 1);
+                }
+            }
+        }
+
+        // Dashed radius spoke E <-> C + pill
+        drawDashedLine(gg, ex, ey, cx, cy, 0xDDFFEE88, 2, 5.0, 4.0);
+        Vec3d mid = new Vec3d((edgeStart.x + c.x) * 0.5, edgeStart.y, (edgeStart.z + c.z) * 0.5);
+        String pill = cp.tangentLocked()
+                ? String.format("R%.1fm · Tangent ✓", rad)
+                : String.format("R%.1fm", rad);
+        drawDimensionPill(gg, mid, pill, col);
+
+        // Anchor & center handles
+        int iex = (int) Math.round(ex), iey = (int) Math.round(ey);
+        int icx = (int) Math.round(cx), icy = (int) Math.round(cy);
+        gg.fill(iex - 4, iey - 4, iex + 5, iey + 5, 0xFF000000);
+        gg.fill(iex - 3, iey - 3, iex + 4, iey + 4, 0xFFFFEE88);
+        gg.fill(icx - 4, icy - 4, icx + 5, icy + 5, 0xFF000000);
+        gg.fill(icx - 3, icy - 3, icx + 4, icy + 4, col);
     }
 
     private void drawGuideLockBadge(GuiGraphics gg, Vec3d pos) {
@@ -5311,7 +5575,7 @@ public class TrackMapScreen extends Screen {
         gg.fill(ibx - 3, iby - 3, ibx + 4, iby + 4, mainCol);
     }
 
-    private void drawMeasureProtractor(GuiGraphics gg, Vec3d center, double radius, float baseYaw, float rayYaw, boolean selected, boolean preview) {
+    private void drawMeasureProtractor(GuiGraphics gg, Vec3d center, double radius, float baseYaw, float rayYaw, boolean selected, boolean preview, boolean edgeArc) {
         double cx = worldToScreenX(center.x, center.z);
         double cy = worldToScreenY(center.x, center.z);
         int col = preview ? 0xDD88FFEE : (selected ? 0xFF88FFEE : 0xFF44E6B8);
@@ -5340,35 +5604,67 @@ public class TrackMapScreen extends Screen {
                     worldToScreenX(pOut.x, pOut.z), worldToScreenY(pOut.x, pOut.z), major ? col : dimCol, 1);
         }
 
-        // Swept arc between baseYaw and rayYaw
         double sweep = ((rayYaw - baseYaw + 540.0) % 360.0) - 180.0;
         double absSweep = Math.abs(sweep);
-        if (absSweep > 0.5) {
-            int arcSegs = Math.max(8, (int) Math.ceil(absSweep / 5.0));
-            double arcR = radius * 0.7;
-            for (int i = 0; i < arcSegs; i++) {
-                float y0 = (float) (baseYaw + (sweep * i) / arcSegs);
-                float y1 = (float) (baseYaw + (sweep * (i + 1)) / arcSegs);
-                Vec3d p0 = center.add(VecUtil.fromYaw(arcR, y0));
-                Vec3d p1 = center.add(VecUtil.fromYaw(arcR, y1));
-                drawLine(gg, worldToScreenX(p0.x, p0.z), worldToScreenY(p0.x, p0.z),
-                        worldToScreenX(p1.x, p1.z), worldToScreenY(p1.x, p1.z), col, 2);
-            }
-            float midYaw = (float) (baseYaw + sweep * 0.5);
-            Vec3d pillPos = center.add(VecUtil.fromYaw(arcR * 1.15, midYaw));
-            drawDimensionPill(gg, pillPos, String.format("Δ%.1f°  R%.1fm", absSweep, radius), col);
-        } else {
-            Vec3d pillPos = center.add(VecUtil.fromYaw(radius * 0.5, baseYaw));
-            drawDimensionPill(gg, pillPos, String.format("∠%.1f°  R%.1fm", baseYaw, radius), col);
-        }
-
-        // Base reference arm & measured arm
         Vec3d bTip = center.add(VecUtil.fromYaw(radius, baseYaw));
         Vec3d rTip = center.add(VecUtil.fromYaw(radius, rayYaw));
-        drawLine(gg, cx, cy, worldToScreenX(bTip.x, bTip.z), worldToScreenY(bTip.x, bTip.z), 0xCC000000, 4);
-        drawLine(gg, cx, cy, worldToScreenX(bTip.x, bTip.z), worldToScreenY(bTip.x, bTip.z), col, 2);
-        drawLine(gg, cx, cy, worldToScreenX(rTip.x, rTip.z), worldToScreenY(rTip.x, rTip.z), 0xCC000000, 4);
-        drawLine(gg, cx, cy, worldToScreenX(rTip.x, rTip.z), worldToScreenY(rTip.x, rTip.z), 0xFFFFEE88, 2);
+
+        if (edgeArc) {
+            // Subtle radial spokes so the center stays readable without cluttering the outer curve
+            drawLine(gg, cx, cy, worldToScreenX(bTip.x, bTip.z), worldToScreenY(bTip.x, bTip.z), dimCol, 1);
+            drawLine(gg, cx, cy, worldToScreenX(rTip.x, rTip.z), worldToScreenY(rTip.x, rTip.z), dimCol, 1);
+
+            if (absSweep > 0.5) {
+                int arcSegs = Math.max(10, (int) Math.ceil(absSweep / 4.0));
+                for (int i = 0; i < arcSegs; i++) {
+                    float y0 = (float) (baseYaw + (sweep * i) / arcSegs);
+                    float y1 = (float) (baseYaw + (sweep * (i + 1)) / arcSegs);
+                    Vec3d p0 = center.add(VecUtil.fromYaw(radius, y0));
+                    Vec3d p1 = center.add(VecUtil.fromYaw(radius, y1));
+                    drawLine(gg, worldToScreenX(p0.x, p0.z), worldToScreenY(p0.x, p0.z),
+                            worldToScreenX(p1.x, p1.z), worldToScreenY(p1.x, p1.z), 0xCC000000, 4);
+                    drawLine(gg, worldToScreenX(p0.x, p0.z), worldToScreenY(p0.x, p0.z),
+                            worldToScreenX(p1.x, p1.z), worldToScreenY(p1.x, p1.z), 0xFFFFEE88, 2);
+                }
+                float midYaw = (float) (baseYaw + sweep * 0.5);
+                Vec3d pillPos = center.add(VecUtil.fromYaw(radius + 14.0 / pixelsPerBlock, midYaw));
+                double arcLen = radius * Math.toRadians(absSweep);
+                drawDimensionPill(gg, pillPos, String.format("R%.1fm · Δ%.1f° · L%.1fm", radius, absSweep, arcLen), 0xFFFFEE88);
+            } else {
+                Vec3d pillPos = center.add(VecUtil.fromYaw(radius * 0.5, baseYaw));
+                drawDimensionPill(gg, pillPos, String.format("R%.1fm · Sweep arc", radius), col);
+            }
+
+            float tanOffset = sweep >= 0.0 ? 90f : -90f;
+            drawTangentArrow(gg, bTip, TrackNode.normalizeYaw(baseYaw + tanOffset), col);
+            drawTangentArrow(gg, rTip, TrackNode.normalizeYaw(rayYaw + tanOffset), 0xFFFFEE88);
+        } else {
+            // Swept arc between baseYaw and rayYaw (classic inner wedge)
+            if (absSweep > 0.5) {
+                int arcSegs = Math.max(8, (int) Math.ceil(absSweep / 5.0));
+                double arcR = radius * 0.7;
+                for (int i = 0; i < arcSegs; i++) {
+                    float y0 = (float) (baseYaw + (sweep * i) / arcSegs);
+                    float y1 = (float) (baseYaw + (sweep * (i + 1)) / arcSegs);
+                    Vec3d p0 = center.add(VecUtil.fromYaw(arcR, y0));
+                    Vec3d p1 = center.add(VecUtil.fromYaw(arcR, y1));
+                    drawLine(gg, worldToScreenX(p0.x, p0.z), worldToScreenY(p0.x, p0.z),
+                            worldToScreenX(p1.x, p1.z), worldToScreenY(p1.x, p1.z), col, 2);
+                }
+                float midYaw = (float) (baseYaw + sweep * 0.5);
+                Vec3d pillPos = center.add(VecUtil.fromYaw(arcR * 1.15, midYaw));
+                drawDimensionPill(gg, pillPos, String.format("Δ%.1f°  R%.1fm", absSweep, radius), col);
+            } else {
+                Vec3d pillPos = center.add(VecUtil.fromYaw(radius * 0.5, baseYaw));
+                drawDimensionPill(gg, pillPos, String.format("∠%.1f°  R%.1fm", baseYaw, radius), col);
+            }
+
+            // Base reference arm & measured arm
+            drawLine(gg, cx, cy, worldToScreenX(bTip.x, bTip.z), worldToScreenY(bTip.x, bTip.z), 0xCC000000, 4);
+            drawLine(gg, cx, cy, worldToScreenX(bTip.x, bTip.z), worldToScreenY(bTip.x, bTip.z), col, 2);
+            drawLine(gg, cx, cy, worldToScreenX(rTip.x, rTip.z), worldToScreenY(rTip.x, rTip.z), 0xCC000000, 4);
+            drawLine(gg, cx, cy, worldToScreenX(rTip.x, rTip.z), worldToScreenY(rTip.x, rTip.z), 0xFFFFEE88, 2);
+        }
 
         // Draggable center & arm tip handles
         int icx = (int) Math.round(cx), icy = (int) Math.round(cy);
@@ -5659,6 +5955,7 @@ public class TrackMapScreen extends Screen {
         if (my < TOP_BAR_H
                 || my >= this.height - BOTTOM_BAR_H
                 || (isPenBarVisible() && isInsideRect(mx, my, penBarX0, penBarY0, penBarW, penBarH))
+                || (isAngleBarVisible() && isInsideRect(mx, my, angleBarX0, angleBarY0, angleBarW, angleBarH))
                 || overPop
                 || overTopMenu
                 || overInsp) {
@@ -6025,23 +6322,51 @@ public class TrackMapScreen extends Screen {
             }
 
             if (toolMode == ToolMode.PROTRACTOR) {
-                if (pendingProtCenter == null) {
-                    pendingProtCenter = snapGuidePoint(session, rawWX, rawWZ, y, null, null, false);
-                    pendingProtRadius = null;
-                    pendingProtBaseYaw = null;
-                    showToast("Protractor center set — click base arm");
-                } else if (pendingProtRadius == null) {
-                    ProtractorArmSnap arm = snapProtractorArm(session, pendingProtCenter, rawWX, rawWZ, null, null, false);
-                    pendingProtRadius = arm.radius();
-                    pendingProtBaseYaw = arm.yaw();
-                    showToast("Base arm set — click measured ray");
+                if (angleMode == AngleMode.EDGE_ARC) {
+                    if (pendingEdgeArcStart == null && pendingProtCenter == null) {
+                        Vec3d snapped = snapGuidePoint(session, rawWX, rawWZ, y, null, null, false);
+                        TrackNode nearNode = session.findNearestNode(snapped, 0.25);
+                        pendingEdgeArcStart = snapped;
+                        pendingEdgeArcTrackYaw = (nearNode != null) ? nearNode.yaw : null;
+                        showToast(pendingEdgeArcTrackYaw != null
+                                ? "Arc edge anchored (tangent locked) — pull center"
+                                : "Arc edge set — pull center for radius");
+                    } else if (pendingProtCenter == null) {
+                        EdgeArcCenterPreview cp = computeEdgeArcCenter(session, pendingEdgeArcStart, pendingEdgeArcTrackYaw, rawWX, rawWZ, false);
+                        pendingProtCenter = cp.center();
+                        pendingProtRadius = cp.radius();
+                        pendingProtBaseYaw = cp.baseYaw();
+                        showToast(String.format("Center set (R %.1fm) — click to sweep arc", cp.radius()));
+                    } else {
+                        ProtractorArmSnap arm = snapProtractorArm(session, pendingProtCenter, rawWX, rawWZ, pendingProtBaseYaw, null, false);
+                        MeasureGuideStore.MeasureProtractor p = MeasureGuideStore.get().addProtractor(
+                                pendingProtCenter, pendingProtRadius, pendingProtBaseYaw, arm.yaw(), true);
+                        showToast(String.format("Placed arc R%.1fm · Δ%.1f° · L%.1fm", p.radius, p.absSweepDeg(), p.arcLength()));
+                        pendingEdgeArcStart = null;
+                        pendingEdgeArcTrackYaw = null;
+                        pendingProtCenter = null;
+                        pendingProtRadius = null;
+                        pendingProtBaseYaw = null;
+                    }
                 } else {
-                    ProtractorArmSnap arm = snapProtractorArm(session, pendingProtCenter, rawWX, rawWZ, pendingProtBaseYaw, null, false);
-                    MeasureGuideStore.MeasureProtractor p = MeasureGuideStore.get().addProtractor(pendingProtCenter, pendingProtRadius, pendingProtBaseYaw, arm.yaw());
-                    showToast(String.format("Placed protractor Δ%.1f°", p.absSweepDeg()));
-                    pendingProtCenter = null;
-                    pendingProtRadius = null;
-                    pendingProtBaseYaw = null;
+                    if (pendingProtCenter == null) {
+                        pendingProtCenter = snapGuidePoint(session, rawWX, rawWZ, y, null, null, false);
+                        pendingProtRadius = null;
+                        pendingProtBaseYaw = null;
+                        showToast("Protractor center set — click base arm");
+                    } else if (pendingProtRadius == null) {
+                        ProtractorArmSnap arm = snapProtractorArm(session, pendingProtCenter, rawWX, rawWZ, null, null, false);
+                        pendingProtRadius = arm.radius();
+                        pendingProtBaseYaw = arm.yaw();
+                        showToast("Base arm set — click measured ray");
+                    } else {
+                        ProtractorArmSnap arm = snapProtractorArm(session, pendingProtCenter, rawWX, rawWZ, pendingProtBaseYaw, null, false);
+                        MeasureGuideStore.MeasureProtractor p = MeasureGuideStore.get().addProtractor(pendingProtCenter, pendingProtRadius, pendingProtBaseYaw, arm.yaw());
+                        showToast(String.format("Placed protractor Δ%.1f°", p.absSweepDeg()));
+                        pendingProtCenter = null;
+                        pendingProtRadius = null;
+                        pendingProtBaseYaw = null;
+                    }
                 }
                 return true;
             }
@@ -6185,7 +6510,45 @@ public class TrackMapScreen extends Screen {
                 case PROTRACTOR_CENTER -> {
                     MeasureGuideStore.MeasureProtractor p = store.getProtractor(draggingGuide.id());
                     if (p != null) {
-                        p.center = snapGuidePoint(session, rawWX, rawWZ, p.center.y, null, draggingGuide, false);
+                        if (p.lockBase && p.lockRay) {
+                            // Both endpoints/arms locked — center cannot move
+                        } else if (p.lockBase && !p.lockRay) {
+                            Vec3d pinned = p.baseTip();
+                            if (!Screen.hasAltDown()) {
+                                Vec3d nDir = VecUtil.fromYaw(1.0, TrackNode.normalizeYaw(p.baseYaw + 180f));
+                                double proj = (rawWX - pinned.x) * nDir.x + (rawWZ - pinned.z) * nDir.z;
+                                double newR = Math.max(3.0, proj);
+                                if (gridStep > 0.0) {
+                                    newR = Math.max(3.0, Math.round(newR / gridStep) * gridStep);
+                                }
+                                p.setRadius(newR);
+                            } else {
+                                double newR = Math.max(3.0, Math.min(500.0, Math.hypot(rawWX - pinned.x, rawWZ - pinned.z)));
+                                float newBaseYaw = TrackNode.normalizeYaw(VecUtil.toYaw(pinned.subtract(new Vec3d(rawWX, pinned.y, rawWZ))));
+                                p.baseYaw = newBaseYaw;
+                                p.radius = newR;
+                                p.center = pinned.subtract(VecUtil.fromYaw(p.radius, p.baseYaw));
+                            }
+                        } else if (p.lockRay && !p.lockBase) {
+                            Vec3d pinned = p.rayTip();
+                            if (!Screen.hasAltDown()) {
+                                Vec3d nDir = VecUtil.fromYaw(1.0, TrackNode.normalizeYaw(p.rayYaw + 180f));
+                                double proj = (rawWX - pinned.x) * nDir.x + (rawWZ - pinned.z) * nDir.z;
+                                double newR = Math.max(3.0, proj);
+                                if (gridStep > 0.0) {
+                                    newR = Math.max(3.0, Math.round(newR / gridStep) * gridStep);
+                                }
+                                p.setRadius(newR);
+                            } else {
+                                double newR = Math.max(3.0, Math.min(500.0, Math.hypot(rawWX - pinned.x, rawWZ - pinned.z)));
+                                float newRayYaw = TrackNode.normalizeYaw(VecUtil.toYaw(pinned.subtract(new Vec3d(rawWX, pinned.y, rawWZ))));
+                                p.rayYaw = newRayYaw;
+                                p.radius = newR;
+                                p.center = pinned.subtract(VecUtil.fromYaw(p.radius, p.rayYaw));
+                            }
+                        } else {
+                            p.center = snapGuidePoint(session, rawWX, rawWZ, p.center.y, null, draggingGuide, false);
+                        }
                     }
                 }
                 case PROTRACTOR_BASE -> {
@@ -6666,10 +7029,18 @@ public class TrackMapScreen extends Screen {
                     setPenMode(PenMode.STRAIGHT);
                     return true;
                 }
+                if (toolMode == ToolMode.PROTRACTOR) {
+                    setAngleMode(AngleMode.CENTER);
+                    return true;
+                }
                 break;
             case GLFW.GLFW_KEY_2:
                 if (toolMode == ToolMode.PEN) {
                     setPenMode(PenMode.ARC);
+                    return true;
+                }
+                if (toolMode == ToolMode.PROTRACTOR) {
+                    setAngleMode(AngleMode.EDGE_ARC);
                     return true;
                 }
                 break;
@@ -6790,7 +7161,7 @@ public class TrackMapScreen extends Screen {
                     resetScaleDragState();
                 } else if (penArcEndPos != null || penDraggingCurve) {
                     resetPenDrawingState();
-                } else if (pendingRulerStart != null || pendingProtCenter != null) {
+                } else if (pendingRulerStart != null || pendingEdgeArcStart != null || pendingProtCenter != null) {
                     resetPendingGuidePlacement();
                 } else if (isBoxSelecting) {
                     isBoxSelecting = false;
@@ -6990,6 +7361,35 @@ public class TrackMapScreen extends Screen {
             if (d4 <= bestDiff) {
                 bestDiff = d4;
                 best = new HandleGuideSnap(rOpp, "∥ ANGLE #" + p.id, p.center, rTip);
+            }
+            if (p.edgeArc) {
+                double sightLen = Math.min(12.0, p.radius * 0.5);
+                float st = p.startTangentYaw();
+                float stOpp = TrackNode.normalizeYaw(st + 180f);
+                float et = p.exitTangentYaw();
+                float etOpp = TrackNode.normalizeYaw(et + 180f);
+                Vec3d stEnd = bTip.add(VecUtil.fromYaw(sightLen, st));
+                Vec3d etEnd = rTip.add(VecUtil.fromYaw(sightLen, et));
+                float dt1 = GraphCompiler.angleDelta(rawYaw, st);
+                if (dt1 <= bestDiff) {
+                    bestDiff = dt1;
+                    best = new HandleGuideSnap(st, "∥ ARC #" + p.id, bTip, stEnd);
+                }
+                float dt2 = GraphCompiler.angleDelta(rawYaw, stOpp);
+                if (dt2 <= bestDiff) {
+                    bestDiff = dt2;
+                    best = new HandleGuideSnap(stOpp, "∥ ARC #" + p.id, bTip, stEnd);
+                }
+                float dt3 = GraphCompiler.angleDelta(rawYaw, et);
+                if (dt3 <= bestDiff) {
+                    bestDiff = dt3;
+                    best = new HandleGuideSnap(et, "∥ ARC #" + p.id, rTip, etEnd);
+                }
+                float dt4 = GraphCompiler.angleDelta(rawYaw, etOpp);
+                if (dt4 <= bestDiff) {
+                    bestDiff = dt4;
+                    best = new HandleGuideSnap(etOpp, "∥ ARC #" + p.id, rTip, etEnd);
+                }
             }
         }
         if (best != null) {
