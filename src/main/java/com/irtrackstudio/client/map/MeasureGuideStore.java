@@ -157,6 +157,52 @@ public final class MeasureGuideStore {
         return selectedRulerId != null || selectedProtractorId != null;
     }
 
+    public boolean hasRulers() {
+        return !rulers.isEmpty();
+    }
+
+    public boolean hasProtractors() {
+        return !protractors.isEmpty();
+    }
+
+    public MeasureRuler getSelectedRuler() {
+        return selectedRulerId != null ? rulers.get(selectedRulerId) : null;
+    }
+
+    public MeasureProtractor getSelectedProtractor() {
+        return selectedProtractorId != null ? protractors.get(selectedProtractorId) : null;
+    }
+
+    public boolean removeRuler(int id) {
+        boolean removed = rulers.remove(id) != null;
+        if (selectedRulerId != null && selectedRulerId == id) {
+            selectedRulerId = null;
+        }
+        return removed;
+    }
+
+    public boolean removeProtractor(int id) {
+        boolean removed = protractors.remove(id) != null;
+        if (selectedProtractorId != null && selectedProtractorId == id) {
+            selectedProtractorId = null;
+        }
+        return removed;
+    }
+
+    public int clearRulers() {
+        int count = rulers.size();
+        rulers.clear();
+        selectedRulerId = null;
+        return count;
+    }
+
+    public int clearProtractors() {
+        int count = protractors.size();
+        protractors.clear();
+        selectedProtractorId = null;
+        return count;
+    }
+
     public boolean deleteSelected() {
         if (selectedRulerId != null) {
             boolean removed = rulers.remove(selectedRulerId) != null;
