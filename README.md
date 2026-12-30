@@ -72,7 +72,7 @@ On Windows:
 .\gradlew.bat build
 ```
 
-The built JAR will be output to `build/libs/IRTrackStudio-1.21.1-neoforge-0.1.0.jar`.
+The built JAR will be output to `build/libs/IRTrackStudio-1.21.1-neoforge-0.1.1.jar`.
 
 ## License
 

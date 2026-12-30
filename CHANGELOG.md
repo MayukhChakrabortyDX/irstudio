@@ -2,6 +2,12 @@
 
 All notable changes to **IR Track Studio** will be documented in this file.
 
+## [0.1.1] - 2026-12-30
+
+### Fixed
+- **Closely Placed Switches Forcing Trains Straight**: Added `TileRailBaseMixin` to prefer a switch's diverging child leg (`CUSTOM`/`TURN`) over its parent `SWITCH` root when building Immersive Railroading's stacked-block overlap cache (`TileRailBase.tiles`). Previously, `BuilderBase.build()` burying a child gag beneath a short switch's midpoint `TileRail` caused `putIfAbsent` to drop the child leg and ignore `SwitchState.TURN`. Works retroactively on already-built tracks without rebuilding.
+- **Switch Parent `TileRail` Placement**: Updated `CommitGraphPacket.avoidTileRailCollision` and `ServerBuildQueue` to steer newly built switch parent `TileRail` blocks onto non-overlapping gag cells outside their child diverging leg's footprint whenever space permits.
+
 ## [0.1.0] - 2026-12-30
 
 ### Added
