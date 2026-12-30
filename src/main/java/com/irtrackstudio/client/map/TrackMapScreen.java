@@ -2891,6 +2891,16 @@ public class TrackMapScreen extends Screen {
                 }
                 double nsx = worldToScreenX(rotNode.pos.x, rotNode.pos.z);
                 double nsy = worldToScreenY(rotNode.pos.x, rotNode.pos.z);
+                double aimEndSX = mouseX;
+                double aimEndSY = mouseY;
+                if (dist > 0.25) {
+                    float drawYaw = (activeHandleSnap != null)
+                            ? activeHandleSnap.yaw()
+                            : TrackNode.normalizeYaw(VecUtil.toYaw(new Vec3d(aimWX - rotNode.pos.x, 0.0, aimWZ - rotNode.pos.z)));
+                    Vec3d aimTip = rotNode.pos.add(VecUtil.fromYaw(dist, drawYaw));
+                    aimEndSX = worldToScreenX(aimTip.x, aimTip.z);
+                    aimEndSY = worldToScreenY(aimTip.x, aimTip.z);
+                }
                 int inx = (int) Math.round(nsx);
                 int iny = (int) Math.round(nsy);
                 int rr = 8;
@@ -2898,12 +2908,12 @@ public class TrackMapScreen extends Screen {
                 gg.fill(inx - rr, iny + rr, inx + rr + 1, iny + rr + 1, 0xFFFFDD44);
                 gg.fill(inx - rr, iny - rr, inx - rr + 1, iny + rr + 1, 0xFFFFDD44);
                 gg.fill(inx + rr, iny - rr, inx + rr + 1, iny + rr + 1, 0xFFFFDD44);
-                drawDashedLine(gg, nsx, nsy, mouseX, mouseY, 0xDDFFCC44, 2, 5.0, 4.0);
+                drawDashedLine(gg, nsx, nsy, aimEndSX, aimEndSY, activeHandleSnap != null ? 0xFF55FFFF : 0xDDFFCC44, 2, 5.0, 4.0);
                 if (activeHandleSnap == null) {
                     String yLbl = String.format("∠ %.1f°", rotNode.yaw);
                     int bw = this.font.width(yLbl);
-                    int lx = (int) Math.round(mouseX) + 10;
-                    int ly = (int) Math.round(mouseY) - 10;
+                    int lx = (int) Math.round(aimEndSX) + 10;
+                    int ly = (int) Math.round(aimEndSY) - 10;
                     gg.fill(lx - 2, ly - 1, lx + bw + 2, ly + 9, 0xDD10141A);
                     gg.drawString(this.font, yLbl, lx, ly, 0xFFFFDD66, false);
                 }
@@ -7607,6 +7617,23 @@ public class TrackMapScreen extends Screen {
         if (Screen.hasAltDown()) {
             return null;
         }
+        TrackGraphSession session = TrackGraphSession.get();
+        double pickR = Math.max(0.8, 9.0 / pixelsPerBlock);
+        Vec3d cursorWorld = new Vec3d(rawWX, 0.0, rawWZ);
+
+        // Priority 1: Direct point aim at another node or guide point
+        TrackNode nearNode = session.findNearestNode(cursorWorld, pickR);
+        if (nearNode != null && Math.hypot(nearNode.pos.x - nodeX, nearNode.pos.z - nodeZ) > 0.5) {
+            float yaw = TrackNode.normalizeYaw(VecUtil.toYaw(new Vec3d(nearNode.pos.x - nodeX, 0.0, nearNode.pos.z - nodeZ)));
+            return new HandleGuideSnap(yaw, "→ NODE #" + nearNode.id, new Vec3d(nodeX, nearNode.pos.y, nodeZ), nearNode.pos);
+        }
+        Vec3d nearGuide = MeasureGuideStore.get().findNearestSnapPoint(cursorWorld, pickR);
+        if (nearGuide != null && Math.hypot(nearGuide.x - nodeX, nearGuide.z - nodeZ) > 0.5) {
+            float yaw = TrackNode.normalizeYaw(VecUtil.toYaw(new Vec3d(nearGuide.x - nodeX, 0.0, nearGuide.z - nodeZ)));
+            return new HandleGuideSnap(yaw, "→ GUIDE", new Vec3d(nodeX, nearGuide.y, nodeZ), nearGuide);
+        }
+
+        // Priority 2: Parallel to Scale / Angle / Edge Arc arms & tangents (within 4.0°)
         float rawYaw = TrackNode.normalizeYaw(VecUtil.toYaw(new Vec3d(rawWX - nodeX, 0.0, rawWZ - nodeZ)));
         float bestDiff = 4.0f;
         HandleGuideSnap best = null;
@@ -7651,42 +7678,111 @@ public class TrackMapScreen extends Screen {
                 bestDiff = d4;
                 best = new HandleGuideSnap(rOpp, "∥ ANGLE #" + p.id, p.center, rTip);
             }
-            if (p.edgeArc) {
-                double sightLen = Math.min(12.0, p.radius * 0.5);
-                float st = p.startTangentYaw();
-                float stOpp = TrackNode.normalizeYaw(st + 180f);
-                float et = p.exitTangentYaw();
-                float etOpp = TrackNode.normalizeYaw(et + 180f);
-                Vec3d stEnd = bTip.add(VecUtil.fromYaw(sightLen, st));
-                Vec3d etEnd = rTip.add(VecUtil.fromYaw(sightLen, et));
-                float dt1 = GraphCompiler.angleDelta(rawYaw, st);
-                if (dt1 <= bestDiff) {
-                    bestDiff = dt1;
-                    best = new HandleGuideSnap(st, "∥ ARC #" + p.id, bTip, stEnd);
+
+            // Tip tangents for ALL protractors (both Edge Arc and Center Angle guides)
+            double sightLen = Math.min(12.0, p.radius * 0.5);
+            String tanLbl = (p.edgeArc ? "∥ ARC #" : "⊥ ANGLE #") + p.id;
+            float st = p.startTangentYaw();
+            float stOpp = TrackNode.normalizeYaw(st + 180f);
+            float et = p.exitTangentYaw();
+            float etOpp = TrackNode.normalizeYaw(et + 180f);
+            Vec3d stEnd = bTip.add(VecUtil.fromYaw(sightLen, st));
+            Vec3d etEnd = rTip.add(VecUtil.fromYaw(sightLen, et));
+            float dt1 = GraphCompiler.angleDelta(rawYaw, st);
+            if (dt1 <= bestDiff) {
+                bestDiff = dt1;
+                best = new HandleGuideSnap(st, tanLbl, bTip, stEnd);
+            }
+            float dt2 = GraphCompiler.angleDelta(rawYaw, stOpp);
+            if (dt2 <= bestDiff) {
+                bestDiff = dt2;
+                best = new HandleGuideSnap(stOpp, tanLbl, bTip, stEnd);
+            }
+            float dt3 = GraphCompiler.angleDelta(rawYaw, et);
+            if (dt3 <= bestDiff) {
+                bestDiff = dt3;
+                best = new HandleGuideSnap(et, tanLbl, rTip, etEnd);
+            }
+            float dt4 = GraphCompiler.angleDelta(rawYaw, etOpp);
+            if (dt4 <= bestDiff) {
+                bestDiff = dt4;
+                best = new HandleGuideSnap(etOpp, tanLbl, rTip, etEnd);
+            }
+
+            // Local rim tangent when the rotated node sits directly on this guide's circumference
+            double ndx = nodeX - p.center.x;
+            double ndz = nodeZ - p.center.z;
+            double ndist = Math.hypot(ndx, ndz);
+            if (ndist >= 0.5 && Math.abs(ndist - p.radius) <= 0.35) {
+                float radYaw = TrackNode.normalizeYaw(VecUtil.toYaw(new Vec3d(ndx, 0.0, ndz)));
+                float cTan1 = TrackNode.normalizeYaw(radYaw + 90f);
+                float cTan2 = TrackNode.normalizeYaw(radYaw - 90f);
+                Vec3d originOnRim = new Vec3d(nodeX, p.center.y, nodeZ);
+                Vec3d tEnd1 = originOnRim.add(VecUtil.fromYaw(sightLen, cTan1));
+                Vec3d tEnd2 = originOnRim.add(VecUtil.fromYaw(sightLen, cTan2));
+                float dc1 = GraphCompiler.angleDelta(rawYaw, cTan1);
+                if (dc1 <= bestDiff) {
+                    bestDiff = dc1;
+                    best = new HandleGuideSnap(cTan1, "⊥ CIRCLE #" + p.id, originOnRim, tEnd1);
                 }
-                float dt2 = GraphCompiler.angleDelta(rawYaw, stOpp);
-                if (dt2 <= bestDiff) {
-                    bestDiff = dt2;
-                    best = new HandleGuideSnap(stOpp, "∥ ARC #" + p.id, bTip, stEnd);
-                }
-                float dt3 = GraphCompiler.angleDelta(rawYaw, et);
-                if (dt3 <= bestDiff) {
-                    bestDiff = dt3;
-                    best = new HandleGuideSnap(et, "∥ ARC #" + p.id, rTip, etEnd);
-                }
-                float dt4 = GraphCompiler.angleDelta(rawYaw, etOpp);
-                if (dt4 <= bestDiff) {
-                    bestDiff = dt4;
-                    best = new HandleGuideSnap(etOpp, "∥ ARC #" + p.id, rTip, etEnd);
+                float dc2 = GraphCompiler.angleDelta(rawYaw, cTan2);
+                if (dc2 <= bestDiff) {
+                    bestDiff = dc2;
+                    best = new HandleGuideSnap(cTan2, "⊥ CIRCLE #" + p.id, originOnRim, tEnd2);
                 }
             }
         }
         if (best != null) {
             return best;
         }
+
+        // Priority 3: Parallel to existing straight tracks (within 3.0°)
+        float bestTrackDiff = 3.0f;
+        HandleGuideSnap bestTrack = null;
+        for (TrackEdge e : session.getEdges()) {
+            if (e.kind != TrackEdge.EdgeKind.STRAIGHT) {
+                continue;
+            }
+            TrackNode a = session.getNode(e.nodeAId);
+            TrackNode b = session.getNode(e.nodeBId);
+            if (a == null || b == null || Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z) < 1.0) {
+                continue;
+            }
+            float ty = TrackNode.normalizeYaw(VecUtil.toYaw(b.pos.subtract(a.pos)));
+            float tyOpp = TrackNode.normalizeYaw(ty + 180f);
+            float d1 = GraphCompiler.angleDelta(rawYaw, ty);
+            if (d1 <= bestTrackDiff) {
+                bestTrackDiff = d1;
+                bestTrack = new HandleGuideSnap(ty, "∥ TRACK", a.pos, b.pos);
+            }
+            float d2 = GraphCompiler.angleDelta(rawYaw, tyOpp);
+            if (d2 <= bestTrackDiff) {
+                bestTrackDiff = d2;
+                bestTrack = new HandleGuideSnap(tyOpp, "∥ TRACK", a.pos, b.pos);
+            }
+        }
+        if (bestTrack != null) {
+            return bestTrack;
+        }
+
+        // Priority 4: Shift = 15° increments, otherwise magnetic cardinals & 45° (within 3.0°)
         if (Screen.hasShiftDown()) {
             float snapped = TrackNode.normalizeYaw((float) (Math.round(rawYaw / 15.0) * 15.0));
             return new HandleGuideSnap(snapped, String.format("%.0f°", snapped), null, null);
+        }
+        float[] magAngles = {0f, 45f, 90f, 135f, 180f, 225f, 270f, 315f};
+        float bestMagDiff = 3.0f;
+        Float bestMag = null;
+        for (float a : magAngles) {
+            float d = GraphCompiler.angleDelta(rawYaw, a);
+            if (d <= bestMagDiff) {
+                bestMagDiff = d;
+                bestMag = a;
+            }
+        }
+        if (bestMag != null) {
+            String lbl = (bestMag % 90f == 0f) ? "CARDINAL" : "45°";
+            return new HandleGuideSnap(bestMag, lbl, null, null);
         }
         return null;
     }
