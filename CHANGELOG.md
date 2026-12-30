@@ -2,6 +2,14 @@
 
 All notable changes to **IR Track Studio** will be documented in this file.
 
+## [0.1.2] - Unreleased
+
+### Changed
+- **Pen Single Default & Unified Tangent Arc**: Pen tool now defaults to `[5 Single]` structure mode, and `2 Arc` always previews & places tangent circular arcs from new nodes (automatically inheriting compass/guide tangent yaw when anchored on a guide).
+
+### Added
+- **Collinear Diameter Lineup & Surface-Touch Tangent Snapping**: Angle & Edge Arc guides now snap to existing circle rims (`[RIM]`), collinear diameter axes (`[DIAMETER]`), and exact external/internal/enclosing tangent radii (`[TANGENT]`) for S-curves and compound curves.
+
 ## [0.1.1] - 2026-12-30
 
 ### Fixed

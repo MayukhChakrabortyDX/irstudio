@@ -39,7 +39,7 @@ Design complex double crossovers, curved switches, multi-track yards, smooth slo
 | Open / Close 2D Track Studio | `M` |
 | Select / Pen / Switch tools | `V` / `P` / `S` |
 | Pen modes: Line / Arc / Curve / S-Curve | `1` / `2` / `3` / `4` (`X` cycles) |
-| Toggle Pen `Chain` / `Single` structure | `5` (in Pen mode) |
+| Toggle Pen `Chain` / `Single` structure | `5` (in Pen mode; defaults to `Single`) |
 | Start new Pen chain | `N` |
 | Placeable Scale / Angle guides | `T` / `O` (`1` Center / `2` Edge Arc in Angle mode) |
 | Straighten selected path | `L` (or `Straighten` in Structure Inspector) |
@@ -72,7 +72,11 @@ On Windows:
 .\gradlew.bat build
 ```
 
-The built JAR will be output to `build/libs/IRTrackStudio-1.21.1-neoforge-0.1.1.jar`.
+The built JAR will be output to `build/libs/IRTrackStudio-1.21.1-neoforge-0.1.2.jar`.
+
+## Release Cycle
+
+IR Track Studio follows a weekly release cycle with new updates published every **Sunday** (upcoming: **`v0.1.2`**). See [CHANGELOG.md](CHANGELOG.md) for unreleased changes queued for the next release.
 
 ## License
 
