@@ -61,7 +61,7 @@ public class TrackSettingsScreen extends Screen {
     }
 
     private static final int PANEL_W = 472;
-    private static final int PANEL_H = 282;
+    private static final int PANEL_H = 296;
     private static final int LEFT_COL_W = 174;
     private static final int ROW_H = 20;
 
@@ -184,28 +184,29 @@ public class TrackSettingsScreen extends Screen {
         panelY = (this.height - PANEL_H) / 2;
 
         int lx = panelX + 10;
-        int ly = panelY + 30;
-        int bh = 20;
+        int ly = panelY + 38;
+        int bh = 19;
 
         tabTrackBtn = Button.builder(Component.literal("Track Type"), b -> setCategory(Category.TRACK))
                 .bounds(lx, ly, LEFT_COL_W, bh).build();
         addRenderableWidget(tabTrackBtn);
-        ly += 24;
+        ly += 21;
 
         tabBedBtn = Button.builder(Component.literal("Rail Bed"), b -> setCategory(Category.RAIL_BED))
                 .bounds(lx, ly, LEFT_COL_W, bh).build();
         addRenderableWidget(tabBedBtn);
-        ly += 24;
+        ly += 21;
 
         tabFillBtn = Button.builder(Component.literal("Bed Fill"), b -> setCategory(Category.BED_FILL))
                 .bounds(lx, ly, LEFT_COL_W, bh).build();
         addRenderableWidget(tabFillBtn);
-        ly += 24;
+        ly += 21;
 
         tabGaugeBtn = Button.builder(Component.literal("Gauge"), b -> setCategory(Category.GAUGE))
                 .bounds(lx, ly, LEFT_COL_W, bh).build();
         addRenderableWidget(tabGaugeBtn);
-        ly += 30;
+
+        ly = panelY + 142;
 
         crossingBtn = Button.builder(Component.literal(""), b -> {
             TrackGraphSession s = TrackGraphSession.get();
@@ -214,7 +215,7 @@ public class TrackSettingsScreen extends Screen {
             syncLabels();
         }).bounds(lx, ly, LEFT_COL_W, 18).build();
         addRenderableWidget(crossingBtn);
-        ly += 21;
+        ly += 20;
 
         posTypeBtn = Button.builder(Component.literal(""), b -> {
             TrackGraphSession s = TrackGraphSession.get();
@@ -225,7 +226,7 @@ public class TrackSettingsScreen extends Screen {
             syncLabels();
         }).bounds(lx, ly, LEFT_COL_W, 18).build();
         addRenderableWidget(posTypeBtn);
-        ly += 21;
+        ly += 20;
 
         smoothingBtn = Button.builder(Component.literal(""), b -> {
             TrackGraphSession s = TrackGraphSession.get();
@@ -236,25 +237,25 @@ public class TrackSettingsScreen extends Screen {
             syncLabels();
         }).bounds(lx, ly, LEFT_COL_W, 18).build();
         addRenderableWidget(smoothingBtn);
-        ly += 24;
+        ly += 20;
 
         addRenderableWidget(Button.builder(Component.literal("Copy Offhand"), b -> copyFromOffhand())
                 .bounds(lx, ly, LEFT_COL_W, 18).build());
 
-        int by = panelY + PANEL_H - 28;
+        int by = panelY + PANEL_H - 27;
         addRenderableWidget(Button.builder(Component.literal("Reset"), b -> {
             TrackGraphSession.get().setBaseSettings(GraphCompiler.defaultSettings());
             syncLabels();
             showToast("Reset to default IR settings");
-        }).bounds(lx, by, 72, 20).build());
+        }).bounds(lx, by, 72, 19).build());
 
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
-                .bounds(lx + 76, by, LEFT_COL_W - 76, 20).build());
+                .bounds(lx + 76, by, LEFT_COL_W - 76, 19).build());
 
         // Right column: search box + scrollable list viewport
         listX = panelX + LEFT_COL_W + 22;
         listW = PANEL_W - LEFT_COL_W - 32;
-        searchBox = new EditBox(this.font, listX, panelY + 30, listW, 18, Component.literal("Search"));
+        searchBox = new EditBox(this.font, listX, panelY + 28, listW, 18, Component.literal("Search"));
         searchBox.setHint(Component.literal("Search..."));
         searchBox.setMaxLength(48);
         searchBox.setValue(searchQuery);
@@ -264,13 +265,13 @@ public class TrackSettingsScreen extends Screen {
         });
         addRenderableWidget(searchBox);
 
-        listY = panelY + 52;
-        listH = 122;
+        listY = panelY + 50;
+        listH = 128;
 
         prevX = listX;
-        prevY = listY + listH + 6;
+        prevY = listY + listH + 8;
         prevW = listW;
-        prevH = (panelY + PANEL_H - 10) - prevY;
+        prevH = (panelY + PANEL_H - 8) - prevY;
 
         syncLabels();
     }
@@ -405,16 +406,13 @@ public class TrackSettingsScreen extends Screen {
     public void render(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
         this.renderBackground(gg, mouseX, mouseY, partialTick);
 
-        // Uniform Minecraft dark-stone beveled panel frame
+        // Uniform sectioned Minecraft panel matching Presets popover
         TrackMapScreen.drawMcPanel(gg, panelX, panelY, PANEL_W, PANEL_H);
-
-        // Recessed header bar
-        TrackMapScreen.drawMcSlot(gg, panelX + 6, panelY + 6, PANEL_W - 12, 18);
-        gg.drawString(this.font, "Track Style, Rail Bed & Ballast", panelX + 12, panelY + 11, 0xFFFFCC55, true);
+        gg.drawString(this.font, "TRACK STYLE & BALLAST", panelX + 10, panelY + 9, 0xFF55FFFF, false);
 
         if (toastText != null && System.currentTimeMillis() < toastExpireMs) {
             int tw = this.font.width(toastText);
-            gg.drawString(this.font, toastText, panelX + PANEL_W - tw - 12, panelY + 11, 0xFF66FFAA, true);
+            gg.drawString(this.font, toastText, panelX + PANEL_W - tw - 10, panelY + 9, 0xFF66FFAA, false);
         } else {
             String catTitle = switch (activeCategory) {
                 case TRACK -> "Select Track Model";
@@ -423,12 +421,19 @@ public class TrackSettingsScreen extends Screen {
                 case GAUGE -> "Select Track Gauge";
             };
             int tw = this.font.width(catTitle);
-            gg.drawString(this.font, catTitle, panelX + PANEL_W - tw - 12, panelY + 11, 0xFFCCCCCC, false);
+            gg.drawString(this.font, catTitle, panelX + PANEL_W - tw - 10, panelY + 9, 0xFFD0D8E0, false);
         }
+        TrackMapScreen.drawMcDividerH(gg, panelX + 8, panelY + 21, panelX + PANEL_W - 8);
+
+        // Left column section headers & divider matching Presets
+        int lx = panelX + 10;
+        gg.drawString(this.font, "CATEGORY", lx, panelY + 27, 0xFF55FFFF, false);
+        TrackMapScreen.drawMcDividerH(gg, lx, panelY + 125, lx + LEFT_COL_W);
+        gg.drawString(this.font, "TRACK OPTIONS", lx, panelY + 131, 0xFFFFCC55, false);
 
         // Column divider
-        gg.fill(listX - 6, panelY + 28, listX - 5, panelY + PANEL_H - 8, 0xFF141414);
-        gg.fill(listX - 5, panelY + 28, listX - 4, panelY + PANEL_H - 8, 0xFF5E5E5E);
+        gg.fill(listX - 6, panelY + 26, listX - 5, panelY + PANEL_H - 8, 0xFF141414);
+        gg.fill(listX - 5, panelY + 26, listX - 4, panelY + PANEL_H - 8, 0xFF5E5E5E);
 
         // Recessed scrollable item slot panel
         TrackMapScreen.drawMcSlot(gg, listX, listY, listW, listH);
