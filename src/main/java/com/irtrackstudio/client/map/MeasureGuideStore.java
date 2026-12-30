@@ -25,6 +25,8 @@ public final class MeasureGuideStore {
         public final int id;
         public Vec3d a;
         public Vec3d b;
+        public boolean lockA = false;
+        public boolean lockB = false;
 
         MeasureRuler(int id, Vec3d a, Vec3d b) {
             this.id = id;
@@ -43,6 +45,58 @@ public final class MeasureGuideStore {
         public Vec3d midpoint() {
             return new Vec3d((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5);
         }
+
+        public boolean setLengthXZ(double newLen) {
+            if (lockA && lockB) {
+                return false;
+            }
+            double clamped = Math.max(0.5, Math.min(2000.0, newLen));
+            float yaw = lengthXZ() >= 1e-4 ? yawDeg() : 0f;
+            if (lockB && !lockA) {
+                a = b.subtract(VecUtil.fromYaw(clamped, yaw));
+            } else {
+                b = a.add(VecUtil.fromYaw(clamped, yaw));
+            }
+            return true;
+        }
+
+        public boolean setBearingYaw(float newYaw) {
+            if (lockA && lockB) {
+                return false;
+            }
+            float norm = TrackNode.normalizeYaw(newYaw);
+            double len = Math.max(0.5, lengthXZ());
+            if (lockB && !lockA) {
+                a = b.subtract(VecUtil.fromYaw(len, norm));
+            } else {
+                b = a.add(VecUtil.fromYaw(len, norm));
+            }
+            return true;
+        }
+
+        public boolean snapToGrid(double step) {
+            if (step <= 0.0) {
+                return false;
+            }
+            boolean moved = false;
+            if (!lockA) {
+                double sx = Math.round(a.x / step) * step;
+                double sz = Math.round(a.z / step) * step;
+                if (Math.abs(sx - a.x) > 1e-6 || Math.abs(sz - a.z) > 1e-6) {
+                    a = new Vec3d(sx, a.y, sz);
+                    moved = true;
+                }
+            }
+            if (!lockB) {
+                double sx = Math.round(b.x / step) * step;
+                double sz = Math.round(b.z / step) * step;
+                if (Math.abs(sx - b.x) > 1e-6 || Math.abs(sz - b.z) > 1e-6) {
+                    b = new Vec3d(sx, b.y, sz);
+                    moved = true;
+                }
+            }
+            return moved;
+        }
     }
 
     public static final class MeasureProtractor {
@@ -51,6 +105,8 @@ public final class MeasureGuideStore {
         public double radius;
         public float baseYaw;
         public float rayYaw;
+        public boolean lockBase = false;
+        public boolean lockRay = false;
 
         MeasureProtractor(int id, Vec3d center, double radius, float baseYaw, float rayYaw) {
             this.id = id;
@@ -74,6 +130,36 @@ public final class MeasureGuideStore {
 
         public double absSweepDeg() {
             return Math.abs(signedSweepDeg());
+        }
+
+        public boolean setSweepDeg(double sweepDeg) {
+            if (lockBase && lockRay) {
+                return false;
+            }
+            double clamped = Math.max(-180.0, Math.min(180.0, sweepDeg));
+            if (lockRay && !lockBase) {
+                baseYaw = TrackNode.normalizeYaw((float) (rayYaw - clamped));
+            } else {
+                rayYaw = TrackNode.normalizeYaw((float) (baseYaw + clamped));
+            }
+            return true;
+        }
+
+        public void setRadius(double newRadius) {
+            radius = Math.max(3.0, Math.min(500.0, newRadius));
+        }
+
+        public boolean snapToGrid(double step) {
+            if (step <= 0.0) {
+                return false;
+            }
+            double sx = Math.round(center.x / step) * step;
+            double sz = Math.round(center.z / step) * step;
+            if (Math.abs(sx - center.x) > 1e-6 || Math.abs(sz - center.z) > 1e-6) {
+                center = new Vec3d(sx, center.y, sz);
+                return true;
+            }
+            return false;
         }
     }
 

@@ -329,8 +329,19 @@ public class TrackMapScreen extends Screen {
     private Button clearScaleGuidesBtn;
     private Button clearAngleGuidesBtn;
     private Button clearAllGuidesBtn;
+    private final List<Button> guideInspectorWidgets = new ArrayList<>();
+    private EditBox guideVal1Input;
+    private EditBox guideVal2Input;
+    private Button guideNudge1A, guideNudge1B, guideNudge1C, guideNudge1D;
+    private Button guideNudge2A, guideNudge2B, guideNudge2C;
+    private Button guideLock1Btn;
+    private Button guideLock2Btn;
     private Button guideDeleteBtn;
     private int guideCardX0, guideCardY0, guideCardW, guideCardH;
+    private int guideDiv1Y, guideSec1Y, guideDiv2Y, guideSec2Y;
+    private int lastGuideKey = 0;
+    private double lastGuideVal1 = Double.NaN;
+    private double lastGuideVal2 = Double.NaN;
     private int inspX0, inspY0, inspW, inspH;
     private int inspDiv1Y, inspSec1Y, inspDiv2Y, inspSec2Y;
     private int multiInspX0, multiInspY0, multiInspW, multiInspH;
@@ -1342,17 +1353,83 @@ public class TrackMapScreen extends Screen {
         addMultiInspectorWidget(Button.builder(Component.literal("Delete"), b -> TrackGraphSession.get().deleteSelectedNode())
                 .bounds(mix + 106, miy5, 102, ih).build());
 
-        // ===== 4c. SELECTED GUIDE MINI-CARD (top-left when a scale or angle guide is selected) =====
-        guideCardX0 = inspX0;
-        guideCardY0 = inspY0;
-        guideCardW = 216;
-        guideCardH = 30;
+        // ===== 4c. SELECTED GUIDE INSPECTOR (bottom-right, sectioned Presets style) =====
+        guideInspectorWidgets.clear();
+        guideCardW = 224;
+        guideCardH = 148;
+        guideCardX0 = this.width - guideCardW - 8;
+        guideCardY0 = this.height - BOTTOM_BAR_H - guideCardH - 6;
+        int gix = guideCardX0 + 8;
+        guideDiv1Y = guideCardY0 + 29;
+        guideSec1Y = guideCardY0 + 35;
+        int giy1 = guideCardY0 + 47;
+        int giy2 = guideCardY0 + 66;
+        guideDiv2Y = guideCardY0 + 87;
+        guideSec2Y = guideCardY0 + 93;
+        int giy3 = guideCardY0 + 105;
+        int giy4 = guideCardY0 + 124;
+
+        // Row 1: Len (Scale) or Sweep (Angle) + ✓ + 4 nudges (flush 208px)
+        guideVal1Input = new EditBox(this.font, gix + 34, giy1, 48, ih, Component.literal("Guide1"));
+        guideVal1Input.setMaxLength(10);
+        guideVal1Input.setValue("0.0");
+        guideVal1Input.setTextColor(0xFFFFFFFF);
+        addRenderableWidget(guideVal1Input);
+        addGuideInspectorWidget(Button.builder(Component.literal("✓"), b -> applyGuideVal1Input())
+                .bounds(gix + 84, giy1, 18, ih).build());
+        guideNudge1A = Button.builder(Component.literal("-5"), b -> adjustGuideVal1(MeasureGuideStore.get().getSelectedRuler() != null ? -5.0 : -15.0))
+                .bounds(gix + 104, giy1, 25, ih).build();
+        addGuideInspectorWidget(guideNudge1A);
+        guideNudge1B = Button.builder(Component.literal("-1"), b -> adjustGuideVal1(MeasureGuideStore.get().getSelectedRuler() != null ? -1.0 : -5.0))
+                .bounds(gix + 131, giy1, 24, ih).build();
+        addGuideInspectorWidget(guideNudge1B);
+        guideNudge1C = Button.builder(Component.literal("+1"), b -> adjustGuideVal1(MeasureGuideStore.get().getSelectedRuler() != null ? 1.0 : 5.0))
+                .bounds(gix + 157, giy1, 24, ih).build();
+        addGuideInspectorWidget(guideNudge1C);
+        guideNudge1D = Button.builder(Component.literal("+5"), b -> adjustGuideVal1(MeasureGuideStore.get().getSelectedRuler() != null ? 5.0 : 15.0))
+                .bounds(gix + 183, giy1, 25, ih).build();
+        addGuideInspectorWidget(guideNudge1D);
+
+        // Row 2: Angle (Scale) or Arm R (Angle) + ✓ + 3 buttons (flush 208px)
+        guideVal2Input = new EditBox(this.font, gix + 34, giy2, 48, ih, Component.literal("Guide2"));
+        guideVal2Input.setMaxLength(10);
+        guideVal2Input.setValue("0.0");
+        guideVal2Input.setTextColor(0xFFFFFFFF);
+        addRenderableWidget(guideVal2Input);
+        addGuideInspectorWidget(Button.builder(Component.literal("✓"), b -> applyGuideVal2Input())
+                .bounds(gix + 84, giy2, 18, ih).build());
+        guideNudge2A = Button.builder(Component.literal("-15°"), b -> adjustGuideVal2(MeasureGuideStore.get().getSelectedRuler() != null ? -15.0 : -1.0))
+                .bounds(gix + 104, giy2, 33, ih).build();
+        addGuideInspectorWidget(guideNudge2A);
+        guideNudge2B = Button.builder(Component.literal("+15°"), b -> adjustGuideVal2(MeasureGuideStore.get().getSelectedRuler() != null ? 15.0 : 1.0))
+                .bounds(gix + 139, giy2, 33, ih).build();
+        addGuideInspectorWidget(guideNudge2B);
+        guideNudge2C = Button.builder(Component.literal("Snap"), b -> {
+            if (MeasureGuideStore.get().getSelectedRuler() != null) {
+                snapSelectedGuideBearing15();
+            } else {
+                adjustGuideVal2(5.0);
+            }
+        }).bounds(gix + 174, giy2, 34, ih).build();
+        addGuideInspectorWidget(guideNudge2C);
+
+        // Row 3: Lock A/B (Scale) or Lock Base/Ray (Angle) (flush 208px)
+        guideLock1Btn = Button.builder(Component.literal("Lock A"), b -> toggleGuideLock1())
+                .bounds(gix, giy3, 102, ih).build();
+        addGuideInspectorWidget(guideLock1Btn);
+        guideLock2Btn = Button.builder(Component.literal("Lock B"), b -> toggleGuideLock2())
+                .bounds(gix + 106, giy3, 102, ih).build();
+        addGuideInspectorWidget(guideLock2Btn);
+
+        // Row 4: Snap Grid / Delete (flush 208px)
+        addGuideInspectorWidget(Button.builder(Component.literal("Snap Grid"), b -> snapSelectedGuideToGrid())
+                .bounds(gix, giy4, 102, ih).build());
         guideDeleteBtn = Button.builder(Component.literal("Delete"), b -> {
             if (MeasureGuideStore.get().deleteSelected()) {
                 showToast("Removed selected guide");
             }
-        }).bounds(guideCardX0 + guideCardW - 50, guideCardY0 + 6, 44, 18).build();
-        addRenderableWidget(guideDeleteBtn);
+        }).bounds(gix + 106, giy4, 102, ih).build();
+        addGuideInspectorWidget(guideDeleteBtn);
 
         // ===== 5. TOP MENU BAR DROPDOWNS (registered last so they render on top & receive clicks first) =====
         int menuItemH = 18;
@@ -1748,6 +1825,183 @@ public class TrackMapScreen extends Screen {
         if (handleInput != null && handleInput.isFocused()) handleInput.setFocused(false);
         if (multiYInput != null && multiYInput.isFocused()) multiYInput.setFocused(false);
         if (radiusInput != null && radiusInput.isFocused()) radiusInput.setFocused(false);
+        if (guideVal1Input != null && guideVal1Input.isFocused()) guideVal1Input.setFocused(false);
+        if (guideVal2Input != null && guideVal2Input.isFocused()) guideVal2Input.setFocused(false);
+    }
+
+    private void addGuideInspectorWidget(Button btn) {
+        guideInspectorWidgets.add(btn);
+        addRenderableWidget(btn);
+    }
+
+    private void applyGuideVal1Input() {
+        if (guideVal1Input == null) {
+            return;
+        }
+        MeasureGuideStore store = MeasureGuideStore.get();
+        MeasureGuideStore.MeasureRuler selR = store.getSelectedRuler();
+        MeasureGuideStore.MeasureProtractor selP = store.getSelectedProtractor();
+        try {
+            double val = Double.parseDouble(guideVal1Input.getValue().trim());
+            if (!Double.isFinite(val)) {
+                showToast("Invalid value");
+                return;
+            }
+            if (selR != null) {
+                if (!selR.setLengthXZ(val)) {
+                    showToast("Unlock A or B to resize");
+                } else {
+                    lastGuideVal1 = selR.lengthXZ();
+                    guideVal1Input.setValue(String.format("%.1f", lastGuideVal1));
+                    showToast(String.format("Scale length → %.1fm", lastGuideVal1));
+                }
+            } else if (selP != null) {
+                if (!selP.setSweepDeg(val)) {
+                    showToast("Unlock Base or Ray to change sweep");
+                } else {
+                    lastGuideVal1 = selP.signedSweepDeg();
+                    guideVal1Input.setValue(String.format("%.1f", lastGuideVal1));
+                    showToast(String.format("Angle sweep → %.1f°", lastGuideVal1));
+                }
+            }
+        } catch (NumberFormatException e) {
+            showToast("Invalid number");
+        } finally {
+            guideVal1Input.setFocused(false);
+        }
+    }
+
+    private void applyGuideVal2Input() {
+        if (guideVal2Input == null) {
+            return;
+        }
+        MeasureGuideStore store = MeasureGuideStore.get();
+        MeasureGuideStore.MeasureRuler selR = store.getSelectedRuler();
+        MeasureGuideStore.MeasureProtractor selP = store.getSelectedProtractor();
+        try {
+            double val = Double.parseDouble(guideVal2Input.getValue().trim());
+            if (!Double.isFinite(val)) {
+                showToast("Invalid value");
+                return;
+            }
+            if (selR != null) {
+                if (!selR.setBearingYaw((float) val)) {
+                    showToast("Unlock A or B to rotate");
+                } else {
+                    lastGuideVal2 = selR.yawDeg();
+                    guideVal2Input.setValue(String.format("%.1f", lastGuideVal2));
+                    showToast(String.format("Scale bearing → %.1f°", lastGuideVal2));
+                }
+            } else if (selP != null) {
+                selP.setRadius(val);
+                lastGuideVal2 = selP.radius;
+                guideVal2Input.setValue(String.format("%.1f", lastGuideVal2));
+                showToast(String.format("Arm radius → %.1fm", lastGuideVal2));
+            }
+        } catch (NumberFormatException e) {
+            showToast("Invalid number");
+        } finally {
+            guideVal2Input.setFocused(false);
+        }
+    }
+
+    private void adjustGuideVal1(double delta) {
+        MeasureGuideStore store = MeasureGuideStore.get();
+        MeasureGuideStore.MeasureRuler selR = store.getSelectedRuler();
+        MeasureGuideStore.MeasureProtractor selP = store.getSelectedProtractor();
+        if (selR != null) {
+            if (!selR.setLengthXZ(selR.lengthXZ() + delta)) {
+                showToast("Unlock A or B to resize");
+            } else {
+                lastGuideVal1 = Double.NaN;
+            }
+        } else if (selP != null) {
+            if (!selP.setSweepDeg(selP.signedSweepDeg() + delta)) {
+                showToast("Unlock Base or Ray to change sweep");
+            } else {
+                lastGuideVal1 = Double.NaN;
+            }
+        }
+    }
+
+    private void adjustGuideVal2(double delta) {
+        MeasureGuideStore store = MeasureGuideStore.get();
+        MeasureGuideStore.MeasureRuler selR = store.getSelectedRuler();
+        MeasureGuideStore.MeasureProtractor selP = store.getSelectedProtractor();
+        if (selR != null) {
+            if (!selR.setBearingYaw((float) (selR.yawDeg() + delta))) {
+                showToast("Unlock A or B to rotate");
+            } else {
+                lastGuideVal2 = Double.NaN;
+            }
+        } else if (selP != null) {
+            selP.setRadius(selP.radius + delta);
+            lastGuideVal2 = Double.NaN;
+        }
+    }
+
+    private void snapSelectedGuideBearing15() {
+        MeasureGuideStore.MeasureRuler selR = MeasureGuideStore.get().getSelectedRuler();
+        if (selR == null) {
+            return;
+        }
+        float snapped = (float) (Math.round(selR.yawDeg() / 15.0) * 15.0);
+        if (!selR.setBearingYaw(snapped)) {
+            showToast("Unlock A or B to rotate");
+        } else {
+            lastGuideVal2 = Double.NaN;
+            showToast(String.format("Snapped bearing → %.0f°", TrackNode.normalizeYaw(snapped)));
+        }
+    }
+
+    private void toggleGuideLock1() {
+        MeasureGuideStore store = MeasureGuideStore.get();
+        MeasureGuideStore.MeasureRuler selR = store.getSelectedRuler();
+        MeasureGuideStore.MeasureProtractor selP = store.getSelectedProtractor();
+        if (selR != null) {
+            selR.lockA = !selR.lockA;
+            showToast(selR.lockA ? "Scale endpoint A locked" : "Scale endpoint A unlocked");
+        } else if (selP != null) {
+            selP.lockBase = !selP.lockBase;
+            showToast(selP.lockBase ? "Angle Base arm locked" : "Angle Base arm unlocked");
+        }
+    }
+
+    private void toggleGuideLock2() {
+        MeasureGuideStore store = MeasureGuideStore.get();
+        MeasureGuideStore.MeasureRuler selR = store.getSelectedRuler();
+        MeasureGuideStore.MeasureProtractor selP = store.getSelectedProtractor();
+        if (selR != null) {
+            selR.lockB = !selR.lockB;
+            showToast(selR.lockB ? "Scale endpoint B locked" : "Scale endpoint B unlocked");
+        } else if (selP != null) {
+            selP.lockRay = !selP.lockRay;
+            showToast(selP.lockRay ? "Angle Ray arm locked" : "Angle Ray arm unlocked");
+        }
+    }
+
+    private void snapSelectedGuideToGrid() {
+        double step = gridStep > 0.0 ? gridStep : 1.0;
+        MeasureGuideStore store = MeasureGuideStore.get();
+        MeasureGuideStore.MeasureRuler selR = store.getSelectedRuler();
+        MeasureGuideStore.MeasureProtractor selP = store.getSelectedProtractor();
+        if (selR != null) {
+            if (selR.lockA && selR.lockB) {
+                showToast("Both endpoints are locked");
+            } else if (selR.snapToGrid(step)) {
+                lastGuideVal1 = Double.NaN;
+                lastGuideVal2 = Double.NaN;
+                showToast(String.format("Snapped scale to %.1fm grid", step));
+            } else {
+                showToast("Scale already on grid");
+            }
+        } else if (selP != null) {
+            if (selP.snapToGrid(step)) {
+                showToast(String.format("Snapped center to %.1fm grid", step));
+            } else {
+                showToast("Center already on grid");
+            }
+        }
     }
 
     private void addInspectorWidget(Button btn) {
@@ -1765,9 +2019,7 @@ public class TrackMapScreen extends Screen {
     }
 
     private boolean isGuideCardVisible(TrackGraphSession session) {
-        return MeasureGuideStore.get().hasSelection()
-                && session.getSelectedCount() == 0
-                && !topMenuOverlapsLeftInspector();
+        return MeasureGuideStore.get().hasSelection() && !presetsOpen;
     }
 
     private void syncInspectorWidgets(TrackGraphSession session) {
@@ -1778,10 +2030,81 @@ public class TrackMapScreen extends Screen {
             btn.visible = single;
             btn.active = single;
         }
-        if (guideDeleteBtn != null) {
-            boolean showGuide = isGuideCardVisible(session);
-            guideDeleteBtn.visible = showGuide;
-            guideDeleteBtn.active = showGuide;
+        boolean showGuide = isGuideCardVisible(session);
+        for (Button btn : guideInspectorWidgets) {
+            btn.visible = showGuide;
+            btn.active = showGuide;
+        }
+        if (showGuide) {
+            MeasureGuideStore store = MeasureGuideStore.get();
+            MeasureGuideStore.MeasureRuler selR = store.getSelectedRuler();
+            MeasureGuideStore.MeasureProtractor selP = store.getSelectedProtractor();
+            int key = 0;
+            double v1 = Double.NaN;
+            double v2 = Double.NaN;
+            if (selR != null) {
+                key = selR.id;
+                v1 = selR.lengthXZ();
+                v2 = selR.yawDeg();
+                if (guideNudge1A != null) guideNudge1A.setMessage(Component.literal("-5"));
+                if (guideNudge1B != null) guideNudge1B.setMessage(Component.literal("-1"));
+                if (guideNudge1C != null) guideNudge1C.setMessage(Component.literal("+1"));
+                if (guideNudge1D != null) guideNudge1D.setMessage(Component.literal("+5"));
+                if (guideNudge2A != null) guideNudge2A.setMessage(Component.literal("-15°"));
+                if (guideNudge2B != null) guideNudge2B.setMessage(Component.literal("+15°"));
+                if (guideNudge2C != null) guideNudge2C.setMessage(Component.literal("Snap"));
+                if (guideLock1Btn != null) guideLock1Btn.setMessage(Component.literal(selR.lockA ? "[A: LOCK]" : "Lock A"));
+                if (guideLock2Btn != null) guideLock2Btn.setMessage(Component.literal(selR.lockB ? "[B: LOCK]" : "Lock B"));
+            } else if (selP != null) {
+                key = -selP.id;
+                v1 = selP.signedSweepDeg();
+                v2 = selP.radius;
+                if (guideNudge1A != null) guideNudge1A.setMessage(Component.literal("-15"));
+                if (guideNudge1B != null) guideNudge1B.setMessage(Component.literal("-5"));
+                if (guideNudge1C != null) guideNudge1C.setMessage(Component.literal("+5"));
+                if (guideNudge1D != null) guideNudge1D.setMessage(Component.literal("+15"));
+                if (guideNudge2A != null) guideNudge2A.setMessage(Component.literal("-1"));
+                if (guideNudge2B != null) guideNudge2B.setMessage(Component.literal("+1"));
+                if (guideNudge2C != null) guideNudge2C.setMessage(Component.literal("+5"));
+                if (guideLock1Btn != null) guideLock1Btn.setMessage(Component.literal(selP.lockBase ? "[Base: LOCK]" : "Lock Base"));
+                if (guideLock2Btn != null) guideLock2Btn.setMessage(Component.literal(selP.lockRay ? "[Ray: LOCK]" : "Lock Ray"));
+            }
+            boolean guideChanged = (key != lastGuideKey);
+            if (guideVal1Input != null) {
+                guideVal1Input.visible = true;
+                guideVal1Input.active = true;
+                guideVal1Input.setEditable(true);
+                if (!guideVal1Input.isFocused() && (guideChanged || Double.isNaN(lastGuideVal1) || Math.abs(v1 - lastGuideVal1) > 0.05)) {
+                    lastGuideVal1 = v1;
+                    guideVal1Input.setValue(String.format("%.1f", v1));
+                }
+            }
+            if (guideVal2Input != null) {
+                guideVal2Input.visible = true;
+                guideVal2Input.active = true;
+                guideVal2Input.setEditable(true);
+                if (!guideVal2Input.isFocused() && (guideChanged || Double.isNaN(lastGuideVal2) || Math.abs(v2 - lastGuideVal2) > 0.05)) {
+                    lastGuideVal2 = v2;
+                    guideVal2Input.setValue(String.format("%.1f", v2));
+                }
+            }
+            lastGuideKey = key;
+        } else {
+            lastGuideKey = 0;
+            lastGuideVal1 = Double.NaN;
+            lastGuideVal2 = Double.NaN;
+            if (guideVal1Input != null) {
+                guideVal1Input.visible = false;
+                guideVal1Input.active = false;
+                guideVal1Input.setEditable(false);
+                guideVal1Input.setFocused(false);
+            }
+            if (guideVal2Input != null) {
+                guideVal2Input.visible = false;
+                guideVal2Input.active = false;
+                guideVal2Input.setEditable(false);
+                guideVal2Input.setFocused(false);
+            }
         }
         if (single) {
             int deg = session.countEdgesForNode(sel.id);
@@ -3299,21 +3622,48 @@ public class TrackMapScreen extends Screen {
 
             drawMcDividerH(gg, inspX0 + 8, inspDiv2Y, inspX0 + inspW - 8);
             gg.drawString(this.font, "SNAP & ACTIONS", inspX0 + 8, inspSec2Y, 0xFFFFCC55, false);
-        } else if (isGuideCardVisible(session)) {
+        }
+
+        // Selected Guide inspector card — bottom-right (sectioned Presets style)
+        if (isGuideCardVisible(session)) {
             drawMcPanel(gg, guideCardX0, guideCardY0, guideCardW, guideCardH);
             MeasureGuideStore.MeasureRuler selR = MeasureGuideStore.get().getSelectedRuler();
             MeasureGuideStore.MeasureProtractor selP = MeasureGuideStore.get().getSelectedProtractor();
             if (selR != null) {
-                String lbl = "SCALE #" + selR.id;
-                gg.drawString(this.font, lbl, guideCardX0 + 8, guideCardY0 + 11, 0xFF55FFFF, false);
-                gg.drawString(this.font, String.format("· %.1fm", selR.lengthXZ()),
-                        guideCardX0 + 11 + this.font.width(lbl), guideCardY0 + 11, 0xFFD0D8E0, false);
+                int locks = (selR.lockA ? 1 : 0) + (selR.lockB ? 1 : 0);
+                String statusLbl = locks == 0 ? "Free" : (locks == 2 ? "2 Locked" : (selR.lockA ? "A Locked" : "B Locked"));
+                int statusCol = locks > 0 ? 0xFFFF7777 : 0xFFAAAAAA;
+                gg.drawString(this.font, "SCALE #" + selR.id, guideCardX0 + 8, guideCardY0 + 7, 0xFF55FFFF, false);
+                gg.drawString(this.font, statusLbl, guideCardX0 + guideCardW - 8 - this.font.width(statusLbl), guideCardY0 + 7, statusCol, false);
+                gg.drawString(this.font, String.format("A:%.0f,%.0f → B:%.0f,%.0f",
+                        selR.a.x, selR.a.z, selR.b.x, selR.b.z),
+                        guideCardX0 + 8, guideCardY0 + 18, 0xFFD0D8E0, false);
+
+                drawMcDividerH(gg, guideCardX0 + 8, guideDiv1Y, guideCardX0 + guideCardW - 8);
+                gg.drawString(this.font, "MEASUREMENTS", guideCardX0 + 8, guideSec1Y, 0xFF55FFFF, false);
+                String unitHint = "m / deg";
+                gg.drawString(this.font, unitHint, guideCardX0 + guideCardW - 8 - this.font.width(unitHint), guideSec1Y, 0xFF888888, false);
+                gg.drawString(this.font, "Len", guideCardX0 + 8, guideCardY0 + 51, 0xFFD0D8E0, false);
+                gg.drawString(this.font, "Angle", guideCardX0 + 8, guideCardY0 + 70, 0xFFD0D8E0, false);
             } else if (selP != null) {
-                String lbl = "ANGLE #" + selP.id;
-                gg.drawString(this.font, lbl, guideCardX0 + 8, guideCardY0 + 11, 0xFFFFCC55, false);
-                gg.drawString(this.font, String.format("· Δ%.1f°", selP.absSweepDeg()),
-                        guideCardX0 + 11 + this.font.width(lbl), guideCardY0 + 11, 0xFFD0D8E0, false);
+                int locks = (selP.lockBase ? 1 : 0) + (selP.lockRay ? 1 : 0);
+                String statusLbl = locks == 0 ? "Free" : (locks == 2 ? "2 Locked" : (selP.lockBase ? "Base Lock" : "Ray Lock"));
+                int statusCol = locks > 0 ? 0xFFFF7777 : 0xFFAAAAAA;
+                gg.drawString(this.font, "ANGLE #" + selP.id, guideCardX0 + 8, guideCardY0 + 7, 0xFFFFCC55, false);
+                gg.drawString(this.font, statusLbl, guideCardX0 + guideCardW - 8 - this.font.width(statusLbl), guideCardY0 + 7, statusCol, false);
+                gg.drawString(this.font, String.format("C:%.0f,%.0f · Δ%.1f° · R:%.0fm",
+                        selP.center.x, selP.center.z, selP.absSweepDeg(), selP.radius),
+                        guideCardX0 + 8, guideCardY0 + 18, 0xFFD0D8E0, false);
+
+                drawMcDividerH(gg, guideCardX0 + 8, guideDiv1Y, guideCardX0 + guideCardW - 8);
+                gg.drawString(this.font, "MEASUREMENTS", guideCardX0 + 8, guideSec1Y, 0xFF55FFFF, false);
+                String unitHint = "deg / m";
+                gg.drawString(this.font, unitHint, guideCardX0 + guideCardW - 8 - this.font.width(unitHint), guideSec1Y, 0xFF888888, false);
+                gg.drawString(this.font, "Sweep", guideCardX0 + 8, guideCardY0 + 51, 0xFFD0D8E0, false);
+                gg.drawString(this.font, "Arm R", guideCardX0 + 8, guideCardY0 + 70, 0xFFD0D8E0, false);
             }
+            drawMcDividerH(gg, guideCardX0 + 8, guideDiv2Y, guideCardX0 + guideCardW - 8);
+            gg.drawString(this.font, "LOCK & ACTIONS", guideCardX0 + 8, guideSec2Y, 0xFFFFCC55, false);
         }
 
         // Minimal top-center pill shown ONLY for conflicts, warnings, or active toasts
@@ -3810,7 +4160,7 @@ public class TrackMapScreen extends Screen {
         String txt = "Ref Y:" + (refY - 1) + "  CUT  LVL  FILL";
         int w = this.font.width(txt) + 34;
         int x0 = this.width - w - 8;
-        int y0 = mapBottom - 20;
+        int y0 = isGuideCardVisible(TrackGraphSession.get()) ? (guideCardY0 - 17) : (mapBottom - 20);
         drawMcSlot(gg, x0, y0, w, 13);
         int cx = x0 + 4;
         String p1 = "Ref Y:" + (refY - 1) + " ";
@@ -4837,10 +5187,22 @@ public class TrackMapScreen extends Screen {
         for (MeasureGuideStore.MeasureRuler r : store.getRulers()) {
             boolean selected = (selRulerId != null && selRulerId == r.id);
             drawMeasureRuler(gg, r.a, r.b, selected, false);
+            if (r.lockA) {
+                drawGuideLockBadge(gg, r.a);
+            }
+            if (r.lockB) {
+                drawGuideLockBadge(gg, r.b);
+            }
         }
         for (MeasureGuideStore.MeasureProtractor p : store.getProtractors()) {
             boolean selected = (selProtId != null && selProtId == p.id);
             drawMeasureProtractor(gg, p.center, p.radius, p.baseYaw, p.rayYaw, selected, false);
+            if (p.lockBase) {
+                drawGuideLockBadge(gg, p.baseTip());
+            }
+            if (p.lockRay) {
+                drawGuideLockBadge(gg, p.rayTip());
+            }
         }
 
         if (!showPreview) {
@@ -4866,6 +5228,20 @@ public class TrackMapScreen extends Screen {
                 drawMeasureProtractor(gg, pendingProtCenter, pendingProtRadius, pendingProtBaseYaw, hYaw, true, true);
             }
         }
+    }
+
+    private void drawGuideLockBadge(GuiGraphics gg, Vec3d pos) {
+        int sx = (int) Math.round(worldToScreenX(pos.x, pos.z));
+        int sy = (int) Math.round(worldToScreenY(pos.x, pos.z));
+        int r = 5;
+        gg.fill(sx - r - 1, sy - r - 1, sx + r + 2, sy - r, 0xCC000000);
+        gg.fill(sx - r - 1, sy + r + 1, sx + r + 2, sy + r + 2, 0xCC000000);
+        gg.fill(sx - r - 1, sy - r, sx - r, sy + r + 1, 0xCC000000);
+        gg.fill(sx + r + 1, sy - r, sx + r + 2, sy + r + 1, 0xCC000000);
+        gg.fill(sx - r, sy - r, sx + r + 1, sy - r + 1, 0xFFFF5555);
+        gg.fill(sx - r, sy + r, sx + r + 1, sy + r + 1, 0xFFFF5555);
+        gg.fill(sx - r, sy - r, sx - r + 1, sy + r + 1, 0xFFFF5555);
+        gg.fill(sx + r, sy - r, sx + r + 1, sy + r + 1, 0xFFFF5555);
     }
 
     private void drawMeasureRuler(GuiGraphics gg, Vec3d a, Vec3d b, boolean selected, boolean preview) {
@@ -5787,19 +6163,19 @@ public class TrackMapScreen extends Screen {
             switch (draggingGuide.kind()) {
                 case RULER_A -> {
                     MeasureGuideStore.MeasureRuler r = store.getRuler(draggingGuide.id());
-                    if (r != null) {
+                    if (r != null && !r.lockA) {
                         r.a = snapGuidePoint(session, rawWX, rawWZ, r.a.y, new TrackNode(-1, r.b, 0f, TrackNode.NodeKind.ENDPOINT), draggingGuide, false);
                     }
                 }
                 case RULER_B -> {
                     MeasureGuideStore.MeasureRuler r = store.getRuler(draggingGuide.id());
-                    if (r != null) {
+                    if (r != null && !r.lockB) {
                         r.b = snapGuidePoint(session, rawWX, rawWZ, r.b.y, new TrackNode(-1, r.a, 0f, TrackNode.NodeKind.ENDPOINT), draggingGuide, false);
                     }
                 }
                 case RULER_BODY -> {
                     MeasureGuideStore.MeasureRuler r = store.getRuler(draggingGuide.id());
-                    if (r != null && guideDragLastWorld != null) {
+                    if (r != null && !r.lockA && !r.lockB && guideDragLastWorld != null) {
                         double ddx = rawWX - guideDragLastWorld.x;
                         double ddz = rawWZ - guideDragLastWorld.z;
                         r.a = r.a.add(ddx, 0.0, ddz);
@@ -5814,7 +6190,7 @@ public class TrackMapScreen extends Screen {
                 }
                 case PROTRACTOR_BASE -> {
                     MeasureGuideStore.MeasureProtractor p = store.getProtractor(draggingGuide.id());
-                    if (p != null) {
+                    if (p != null && !p.lockBase) {
                         ProtractorArmSnap arm = snapProtractorArm(session, p.center, rawWX, rawWZ, null, draggingGuide, false);
                         p.baseYaw = arm.yaw();
                         p.radius = Math.max(3.0, arm.radius());
@@ -5822,7 +6198,7 @@ public class TrackMapScreen extends Screen {
                 }
                 case PROTRACTOR_RAY -> {
                     MeasureGuideStore.MeasureProtractor p = store.getProtractor(draggingGuide.id());
-                    if (p != null) {
+                    if (p != null && !p.lockRay) {
                         ProtractorArmSnap arm = snapProtractorArm(session, p.center, rawWX, rawWZ, p.baseYaw, draggingGuide, false);
                         p.rayYaw = arm.yaw();
                         p.radius = Math.max(3.0, arm.radius());
@@ -6215,6 +6591,30 @@ public class TrackMapScreen extends Screen {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 radiusInput.setValue(String.valueOf(presetRadius));
                 radiusInput.setFocused(false);
+                return true;
+            }
+            return super.keyPressed(keyCode, scanCode, modifiers);
+        }
+        if (guideVal1Input != null && guideVal1Input.isFocused()) {
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                applyGuideVal1Input();
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                guideVal1Input.setFocused(false);
+                lastGuideKey = 0;
+                return true;
+            }
+            return super.keyPressed(keyCode, scanCode, modifiers);
+        }
+        if (guideVal2Input != null && guideVal2Input.isFocused()) {
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                applyGuideVal2Input();
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                guideVal2Input.setFocused(false);
+                lastGuideKey = 0;
                 return true;
             }
             return super.keyPressed(keyCode, scanCode, modifiers);
