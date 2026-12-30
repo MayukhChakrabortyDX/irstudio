@@ -6,13 +6,16 @@ All notable changes to **IR Track Studio** will be documented in this file.
 
 ### Added
 - 2D top-down CAD Track Studio (`M`) with JourneyMap-style terrain rendering (`Topo`, `CutFill`, `Flat`), North-Up default orientation saved per client, and region-tile disk caching.
-- Compact CAD top menu bar (`IR Studio 0.1.0 │ Edit ▾ View ▾ Snap ▾ Track ▾` and right-aligned status summary `│ Build`) and balanced bottom tool bar with Minecraft-styled beveled panels and slots.
+- Compact CAD top menu bar (`IR Studio 1 │ Edit ▾ View ▾ Snap ▾ Track ▾` and right-aligned status summary `│ Build`) and balanced bottom tool bar with Minecraft-styled beveled panels and slots.
 - Persistent per-studio **GUI Scale** selector (`Auto`, `1x–4x`) in `View ▾` that adapts Track Studio screens for smaller displays without affecting vanilla Minecraft.
-- Pen tool shape selector (`1 Line`, `2 Arc` 3-point/tangent, `3 Curve` click-drag Bézier, `4 S-Curve`) and `5 Chain / Single` structure toggle (auto-releases to Select mode once a structure is placed).
-- Unified bidirected port-graph compiler for stub-free straight, curved, and close-range switches, crossings, and non-destructive presets (Circle, Ellipse, 45°/90° Arc, Single/Double Crossover, 2-Track Crossing, 4-Track Yard Ladder) with full undo/redo.
-- Interactive bottom-left **Height-Map / Elevation Profile** editor with live chain tracing, vertical draggable node handles, ground snapping, scroll nudging, double-click/RMB surface snap, `Flat` / `Surf` / `Smooth` quick actions, expandable plot, and 2D map cross-highlighting.
-- Elevation modes (`Y:Surface`, `Y:Chain`, `Y:Fix`), direct `Yaw`/`Y`/`H`/`R` inputs, and a pre-build elevation difference warning modal.
-- Placeable persistent Scale (`T`) and Protractor (`O`) guides with magnetic node, guide, track, orthogonal alignment, and angular ray snapping.
-- Searchable Track Style & Ballast modal (`B`) with deduplicated rail bed/fill lists, real block icons, gauge/crossing/smoothing options, and an interactive rotating 3D Track Preview.
+- Pen tool shape selector (`1 Line`, `2 Arc` 3-point/tangent, `3 Curve` click-drag Bézier, `4 S-Curve`) and `5 Chain / Single` structure toggle (selects the newly placed structure and switches to Select mode).
+- **Straighten** tool (`L` or Full-Structure Inspector button) that aligns selected intermediate nodes onto the XZ chord while preserving Y elevations and switch axes.
+- Unified bidirected port-graph compiler for stub-free straight, curved, and close-range switches, crossings, and non-destructive presets organized into **Curves & Arcs** (`Radius` control) and **Junctions & Yards** with full undo/redo.
+- Interactive bottom-left **Height-Map / Elevation Profile** editor with live chain tracing, vertical draggable node handles, ground snapping, scroll nudging, double-click/RMB surface snap, `Flat` / `Surf` / `Smooth` quick actions, and 2D map cross-highlighting.
+- Elevation modes (`Y:Surface`, `Y:Chain`, `Y:Fix`), direct `Yaw`/`Y`/`H`/`R` inputs, and a live **Height-Map Build Confirmation** overlay modal rendered over the studio when nodes span uneven elevations.
+- Placeable persistent Scale (`T`) and Angle (`O`) guides with a floating **`[1 Center] [2 Edge Arc]`** sub-bar. **Edge Arc** starts from an existing track edge, snaps the center along the perpendicular normal with tangent lock, highlights the outer circumference arc with entry/exit tangent arrows and `R / Δ / L` readout, and supports pinned-edge radius rescaling.
+- **Bottom-Right Guide Inspector** with custom Length/Bearing/Sweep/Radius inputs, quick nudges, endpoint/arm locks (`Lock A`/`B`, `Lock Base`/`Ray`, `Lock Edge`/`End`) marked with red lock rings and enforced during dragging, `Snap Grid`, and `Delete`. Also supports individual RMB guide deletion and type-specific clearing from `Edit ▾`.
+- **Parallel Yaw-Handle Snapping** that snaps track handles within `4°` parallel to Scale, Angle, and Edge Arc guides with a dashed cyan sight ray and angle badge (`Shift` = `15°`, `Alt` = freehand).
+- Searchable **Track Style & Ballast** overlay modal (`B`) rendered over the live studio with deduplicated rail bed/fill lists, real block icons, gauge/crossing/smoothing options, and an interactive rotating 3D Track Preview.
 - Optional civil-engineering cut-and-fill terrain grading (`1:1` / `1:2`) and tick-budgeted server build queue with safe retry on blocked placement.
 - 2D XZ hit-testing for nodes, handles, straight edges, and curves, plus a `3.5px` click-vs-drag deadzone and cyan node hover highlight.

@@ -9,7 +9,7 @@ displayName="${mod_name}"
 logoFile="logo.png"
 logoBlur=false
 authors="IRTrackStudio"
-description='''In-world track graph editor addon for Immersive Railroading (curves, crossovers, and crossings).'''
+description='''2D CAD track-planning and junction-building studio for Immersive Railroading — featuring vector curves, stub-free switches, interactive height-map editing, measurement guides, and cut-and-fill terrain grading.'''
 
 [[dependencies.${mod_id}]]
 modId="neoforge"

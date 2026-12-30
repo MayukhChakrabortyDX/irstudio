@@ -11,15 +11,16 @@ Design complex double crossovers, curved switches, multi-track yards, smooth slo
 ## Key Features
 
 - **2D Top-Down CAD Studio** — JourneyMap-style crisp terrain map (North-Up default, orientation saved per client) rendered from real block textures, biome tinting, directional relief shading, ground-only contours, and seabed-blended water.
-- **Compact CAD Menu Bar & Studio GUI Scale** — Left-grouped `IR Studio 0.1.0 │ Edit ▾ View ▾ Snap ▾ Track ▾` dropdowns, right-grouped status readout and `Build` action, and a persistent per-studio **GUI Scale** selector (`Auto`, `1x–4x`) that adapts cleanly for smaller screens without changing vanilla Minecraft's GUI scale.
-- **Pen Tool Track Modes & Single-Structure Mode** — Switch seamlessly between `1 Line`, `2 Arc` (3-point from scratch or tangent-continued on a chain), `3 Curve` (Figma-style click-and-drag Bézier handles), and `4 S-Curve` (parallel offset transitions), plus a `5 Chain / Single` toggle that automatically releases the connection and returns to Select mode once a single structure is placed.
-- **Figma-Style Vector Track Editing** — Marquee-select blocks, drag nodes/handles with a click-vs-drag deadzone and 2D XZ hit-testing, copy/cut/paste/duplicate, drag-to-scale from 4 bounding-box corners, and full undo/redo.
-- **Interactive Height-Map / Elevation Profile Editor** — Live connected-chain tracing with vertical draggable node handles, magnetic ground snapping (`Shift` for `0.5m` increments, `Alt` to bypass ground snap), mouse-wheel height nudging, double-click/RMB snap to surface, one-click `Flat` / `Surf` / `Smooth` (constant-grade ramp) controls, expandable plot view, and live 2D map cross-highlighting.
-- **Elevation Modes & Pre-Build Safety Warning** — Choose between `Y:Surface` (default terrain height), `Y:Chain`, and `Y:Fix`, with a pre-build warning modal whenever nodes span uneven elevations so you never accidentally grade or break tracks.
-- **Stub-Free Switches & Non-Destructive Presets** — Unified bidirected port-graph compiler supporting straight, curved, and close-range turnouts, plus non-destructive presets (Circle, Ellipse, 45°/90° Arc, Single/Double Crossover, 2-Track Crossing, 4-Track Yard Ladder) stamped alongside existing tracks with full undo/redo.
+- **Compact CAD Menu Bar & Studio GUI Scale** — Left-grouped `IR Studio 1 │ Edit ▾ View ▾ Snap ▾ Track ▾` dropdowns, right-grouped status readout and `Build` action, and a persistent per-studio **GUI Scale** selector (`Auto`, `1x–4x`) that adapts cleanly for smaller screens without changing vanilla Minecraft's GUI scale.
+- **Pen Tool Track Modes & Single-Structure Mode** — Switch seamlessly between `1 Line`, `2 Arc` (3-point from scratch or tangent-continued on a chain), `3 Curve` (Figma-style click-and-drag Bézier handles), and `4 S-Curve` (parallel offset transitions), plus a `5 Chain / Single` toggle that automatically selects the newly placed structure and switches to Select mode.
+- **Figma-Style Vector Track Editing & Straighten** — Marquee-select blocks, drag nodes/handles with a click-vs-drag deadzone and 2D XZ hit-testing, copy/cut/paste/duplicate, drag-to-scale from 4 bounding-box corners, straighten selected paths (`L` or the Full-Structure Inspector), and full undo/redo.
+- **Interactive Height-Map / Elevation Profile Editor** — Live connected-chain tracing with vertical draggable node handles, magnetic ground snapping (`Shift` for `0.5m` increments, `Alt` to bypass ground snap), mouse-wheel height nudging, double-click/RMB snap to surface, one-click `Flat` / `Surf` / `Smooth` (constant-grade ramp) controls, and live 2D map cross-highlighting.
+- **Elevation Modes & Height-Map Build Confirmation** — Choose between `Y:Surface` (default terrain height), `Y:Chain`, and `Y:Fix`, with a live **Height-Map Build Confirmation** modal rendered over the studio whenever nodes span uneven elevations so you can review cut/fill grades before building.
+- **Stub-Free Switches & Non-Destructive Presets** — Unified bidirected port-graph compiler supporting straight, curved, and close-range turnouts, plus non-destructive presets organized into **Curves & Arcs** (`Radius` control, Circle, Ellipse, 45°/90° Arc) and **Junctions & Yards** (Single/Double Crossover, 2-Track Crossing, 4-Track Yard Ladder) stamped alongside existing tracks with full undo/redo.
 - **Smooth Vertical Curves** — C¹-continuous Fritsch–Carlson vertical tangents across nodes with full `TrackSmoothing` (`BOTH`, `NEAR`, `FAR`, `NEITHER`) support.
-- **Placeable Scale & Protractor Guides with Snapping** — Place persistent rulers and protractors that snap to track nodes, other guides, tracks, orthogonal red alignment lines, and cardinal/45°/90°/15° sight rays.
-- **Track Style, Rail Bed & Ballast Picker** — Searchable modal with real block icons, deduplicated rail bed / bed fill lists, gauge selection, grade crossing toggle, and an interactive rotating **3D Track Preview**.
+- **Placeable Scale, Protractor & Edge Arc Guides** — Place persistent Scale (`T`) and Angle (`O`) guides with a floating **`[1 Center] [2 Edge Arc]`** sub-bar. **Edge Arc** starts directly from an existing track edge, snaps the center along the perpendicular normal with tangent lock, highlights the full outer circumference arc with entry/exit tangent arrows and `R / Δ / L` readout, and allows pinned-edge radius rescaling. All guides snap to track nodes, other guides, tracks, orthogonal alignment lines, and cardinal/45°/90°/15° sight rays, and track yaw handles snap parallel to Scale, Angle, and Edge Arc guides.
+- **Bottom-Right Guide Inspector & Guide Clearing** — Selecting any guide opens a sectioned inspector with custom `EditBox` inputs (Length/Bearing for Scale, Sweep/Radius for Angle/Edge Arc), quick nudges, endpoint/arm locks (`Lock A`/`B`, `Lock Base`/`Ray`, `Lock Edge`/`End`) enforced during dragging and marked with red lock rings, `Snap Grid`, and `Delete`. Guides can also be deleted individually with RMB or cleared by type from `Edit ▾`.
+- **Track Style, Rail Bed & Ballast Picker** — Searchable overlay modal rendered directly over the live studio with real block icons, deduplicated rail bed / bed fill lists, gauge selection, grade crossing toggle, and an interactive rotating **3D Track Preview**.
 - **Civil-Engineering Cut-and-Fill Grading** — Optional `1:1` / `1:2` sloped embankments and mountain valley cuts along the track corridor while protecting existing Immersive Railroading tracks.
 - **Kilometer-Scale Streaming & Safe Retry** — Region-tile streaming cache with disk persistence, adaptive zoom (`0.25–32 px/m`), tick-budgeted chunked server building, and preserved drafts highlighting any blocked block on the 2D map for quick retry.
 
@@ -40,7 +41,8 @@ Design complex double crossovers, curved switches, multi-track yards, smooth slo
 | Pen modes: Line / Arc / Curve / S-Curve | `1` / `2` / `3` / `4` (`X` cycles) |
 | Toggle Pen `Chain` / `Single` structure | `5` (in Pen mode) |
 | Start new Pen chain | `N` |
-| Placeable Scale / Protractor guides | `T` / `O` |
+| Placeable Scale / Angle guides | `T` / `O` (`1` Center / `2` Edge Arc in Angle mode) |
+| Straighten selected path | `L` (or `Straighten` in Structure Inspector) |
 | Track Style & Ballast picker | `B` (or `Track ▾ → Track Style...`) |
 | Cycle map view (`Topo` / `CutFill` / `Flat`) | `H` |
 | Cycle elevation mode (`Surface` / `Chain` / `Fix`) | `Y` |
@@ -49,7 +51,7 @@ Design complex double crossovers, curved switches, multi-track yards, smooth slo
 | Flip selected switch | `F` |
 | Fit view to graph | `Home` / `0` |
 | Build draft in-world | `Build` button or `Enter` |
-| Delete selected node / guide | `Delete` or `Backspace` |
+| Delete selected node / guide | `Delete` / `Backspace` (or RMB directly on a guide) |
 | Pan / Zoom map | `Space` / MMB / RMB drag · Mouse wheel |
 | Undo / Redo | `Ctrl+Z` / `Ctrl+Y` (`Ctrl+Shift+Z`) |
 | Copy / Cut / Paste / Duplicate / Select All | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+D` / `Ctrl+A` |
