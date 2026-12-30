@@ -204,6 +204,15 @@ public final class MeasureGuideStore {
     public record HandleHit(HandleKind kind, int id, Vec3d hitPos) {
     }
 
+    public record RimSnap(Vec3d point, Vec3d center, double radius, float radialYaw, float tangentYaw, int protractorId) {
+    }
+
+    public record DiameterLineSnap(Vec3d point, Vec3d refCenter, float axisYaw, int protractorId) {
+    }
+
+    public record TangentRadiusSnap(double radius, Vec3d touchPoint, Vec3d refCenter, boolean external, int protractorId) {
+    }
+
     private final Map<Integer, MeasureRuler> rulers = new LinkedHashMap<>();
     private final Map<Integer, MeasureProtractor> protractors = new LinkedHashMap<>();
     private int nextRulerId = 1;
@@ -435,6 +444,121 @@ public final class MeasureGuideStore {
             if (dSq < bestSq) {
                 bestSq = dSq;
                 best = pt;
+            }
+        }
+        return best;
+    }
+
+    private static boolean isExcludedProtractor(HandleHit exclude, int protId) {
+        return exclude != null
+                && exclude.id() == protId
+                && (exclude.kind() == HandleKind.PROTRACTOR_CENTER
+                || exclude.kind() == HandleKind.PROTRACTOR_BASE
+                || exclude.kind() == HandleKind.PROTRACTOR_RAY);
+    }
+
+    public RimSnap findNearestProtractorRim(Vec3d worldPos, double tolerance, HandleHit exclude) {
+        double bestErr = tolerance;
+        RimSnap best = null;
+        for (MeasureProtractor p : protractors.values()) {
+            if (isExcludedProtractor(exclude, p.id)) {
+                continue;
+            }
+            double dx = worldPos.x - p.center.x;
+            double dz = worldPos.z - p.center.z;
+            double dist = Math.hypot(dx, dz);
+            if (dist < 0.5) {
+                continue;
+            }
+            double err = Math.abs(dist - p.radius);
+            if (err <= bestErr) {
+                bestErr = err;
+                double s = p.radius / dist;
+                Vec3d pt = new Vec3d(p.center.x + dx * s, worldPos.y, p.center.z + dz * s);
+                float radialYaw = TrackNode.normalizeYaw(VecUtil.toYaw(new Vec3d(dx, 0.0, dz)));
+                float tangentYaw = TrackNode.normalizeYaw(radialYaw + 90f);
+                best = new RimSnap(pt, p.center, p.radius, radialYaw, tangentYaw, p.id);
+            }
+        }
+        return best;
+    }
+
+    public DiameterLineSnap findNearestDiameterLine(Vec3d worldPos, double tolerance, HandleHit exclude) {
+        double bestPerp = tolerance;
+        DiameterLineSnap best = null;
+        for (MeasureProtractor p : protractors.values()) {
+            if (isExcludedProtractor(exclude, p.id)) {
+                continue;
+            }
+            double diff = Math.abs(((p.rayYaw - p.baseYaw + 540.0) % 360.0) - 180.0);
+            boolean checkRay = diff > 0.5 && Math.abs(diff - 180.0) > 0.5;
+            int count = checkRay ? 2 : 1;
+            for (int i = 0; i < count; i++) {
+                float axisYaw = (i == 0) ? p.baseYaw : p.rayYaw;
+                Vec3d u = VecUtil.fromYaw(1.0, axisYaw);
+                double rx = worldPos.x - p.center.x;
+                double rz = worldPos.z - p.center.z;
+                double along = rx * u.x + rz * u.z;
+                double perp = Math.abs(rx * (-u.z) + rz * u.x);
+                if (Math.abs(along) >= 0.5 && perp <= bestPerp) {
+                    bestPerp = perp;
+                    Vec3d pt = new Vec3d(p.center.x + u.x * along, worldPos.y, p.center.z + u.z * along);
+                    best = new DiameterLineSnap(pt, p.center, axisYaw, p.id);
+                }
+            }
+        }
+        return best;
+    }
+
+    public TangentRadiusSnap findNearestTangentRadius(Vec3d center2, double rawRadius, double tolerance, HandleHit exclude) {
+        double bestErr = tolerance;
+        TangentRadiusSnap best = null;
+        for (MeasureProtractor p : protractors.values()) {
+            if (isExcludedProtractor(exclude, p.id)) {
+                continue;
+            }
+            double dx = center2.x - p.center.x;
+            double dz = center2.z - p.center.z;
+            double d = Math.hypot(dx, dz);
+            if (d < 0.5) {
+                continue;
+            }
+            double ux = dx / d;
+            double uz = dz / d;
+
+            // External touch (d > R1)
+            if (d > p.radius + 0.5) {
+                double rExt = d - p.radius;
+                if (rExt >= 3.0 && rExt <= 500.0) {
+                    double err = Math.abs(rawRadius - rExt);
+                    if (err <= bestErr) {
+                        bestErr = err;
+                        Vec3d touch = new Vec3d(p.center.x + ux * p.radius, center2.y, p.center.z + uz * p.radius);
+                        best = new TangentRadiusSnap(rExt, touch, p.center, true, p.id);
+                    }
+                }
+            }
+            // Internal touch (d < R1)
+            if (d < p.radius - 0.5) {
+                double rInt = p.radius - d;
+                if (rInt >= 3.0 && rInt <= 500.0) {
+                    double err = Math.abs(rawRadius - rInt);
+                    if (err <= bestErr) {
+                        bestErr = err;
+                        Vec3d touch = new Vec3d(p.center.x + ux * p.radius, center2.y, p.center.z + uz * p.radius);
+                        best = new TangentRadiusSnap(rInt, touch, p.center, false, p.id);
+                    }
+                }
+            }
+            // Enclosing touch on far side (R2 = d + R1)
+            double rEnc = d + p.radius;
+            if (rEnc >= 3.0 && rEnc <= 500.0) {
+                double err = Math.abs(rawRadius - rEnc);
+                if (err <= bestErr) {
+                    bestErr = err;
+                    Vec3d touch = new Vec3d(p.center.x - ux * p.radius, center2.y, p.center.z - uz * p.radius);
+                    best = new TangentRadiusSnap(rEnc, touch, p.center, false, p.id);
+                }
             }
         }
         return best;

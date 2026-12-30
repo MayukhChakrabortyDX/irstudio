@@ -255,6 +255,7 @@ public class TrackMapScreen extends Screen {
     private AngleMode angleMode = AngleMode.CENTER;
     private Vec3d pendingEdgeArcStart = null;
     private Float pendingEdgeArcTrackYaw = null;
+    private Vec3d pendingEdgeArcRefCenter = null;
     private Vec3d pendingProtCenter = null;
     private Double pendingProtRadius = null;
     private Float pendingProtBaseYaw = null;
@@ -486,6 +487,7 @@ public class TrackMapScreen extends Screen {
         this.pendingRulerStart = null;
         this.pendingEdgeArcStart = null;
         this.pendingEdgeArcTrackYaw = null;
+        this.pendingEdgeArcRefCenter = null;
         this.pendingProtCenter = null;
         this.pendingProtRadius = null;
         this.pendingProtBaseYaw = null;
@@ -1534,6 +1536,7 @@ public class TrackMapScreen extends Screen {
             int count = MeasureGuideStore.get().clearProtractors();
             pendingEdgeArcStart = null;
             pendingEdgeArcTrackYaw = null;
+            pendingEdgeArcRefCenter = null;
             pendingProtCenter = null;
             pendingProtRadius = null;
             pendingProtBaseYaw = null;
@@ -3180,7 +3183,7 @@ public class TrackMapScreen extends Screen {
                     case PROTRACTOR_CENTER -> {
                         MeasureGuideStore.MeasureProtractor p = store.getProtractor(draggingGuide.id());
                         if (p != null && !p.lockBase && !p.lockRay) {
-                            guidePreviewWorld = snapGuidePoint(session, rawWX, rawWZ, p.center.y, null, draggingGuide, true);
+                            guidePreviewWorld = snapProtractorCenterPoint(session, rawWX, rawWZ, p.center.y, draggingGuide, true);
                         }
                     }
                     case PROTRACTOR_BASE -> {
@@ -3220,7 +3223,7 @@ public class TrackMapScreen extends Screen {
                         guidePreviewWorld = edgeCenterPreview.center();
                     }
                 } else if (pendingProtCenter == null) {
-                    guidePreviewWorld = snapGuidePoint(session, rawWX, rawWZ, baseY, null, null, true);
+                    guidePreviewWorld = snapProtractorCenterPoint(session, rawWX, rawWZ, baseY, null, true);
                     int gsx = (int) Math.round(worldToScreenX(guidePreviewWorld.x, guidePreviewWorld.z));
                     int gsy = (int) Math.round(worldToScreenY(guidePreviewWorld.x, guidePreviewWorld.z));
                     gg.fill(gsx - 5, gsy, gsx + 6, gsy + 1, 0xCC88FFEE);
@@ -5187,6 +5190,14 @@ public class TrackMapScreen extends Screen {
                 }
                 return nearGuide;
             }
+            MeasureGuideStore.RimSnap rimSnap = MeasureGuideStore.get().findNearestProtractorRim(rawWorld, pickR * 0.75, excludeGuide);
+            if (rimSnap != null) {
+                if (recordGuides) {
+                    guideSnapPoint = rimSnap.point();
+                    guideSnapLabel = "[RIM]";
+                }
+                return rimSnap.point();
+            }
             double trackR = pickR * 0.75;
             TrackGraphSession.EdgeHit edgeHit = session.findNearestStraightEdge(rawWorld, trackR);
             if (edgeHit != null) {
@@ -5207,6 +5218,69 @@ public class TrackMapScreen extends Screen {
         }
         return applySnaps(session, rawWX, rawWZ, y, -1, angleAnchor, recordGuides, excludeGuide,
                 angleAnchor != null ? angleAnchor.pos : null);
+    }
+
+    private Vec3d snapProtractorCenterPoint(
+            TrackGraphSession session, double rawWX, double rawWZ, double y,
+            MeasureGuideStore.HandleHit excludeGuide, boolean recordGuides
+    ) {
+        double pickR = Math.max(0.8, 9.0 / pixelsPerBlock);
+        Vec3d rawWorld = new Vec3d(rawWX, y, rawWZ);
+        if (!Screen.hasAltDown()) {
+            TrackNode nearNode = session.findNearestNode(rawWorld, pickR);
+            if (nearNode != null) {
+                if (recordGuides) {
+                    guideSnapPoint = nearNode.pos;
+                    guideSnapLabel = "[NODE]";
+                }
+                return nearNode.pos;
+            }
+            Vec3d nearGuide = MeasureGuideStore.get().findNearestSnapPointExcluding(rawWorld, pickR, excludeGuide);
+            if (nearGuide != null) {
+                if (recordGuides) {
+                    guideSnapPoint = nearGuide;
+                    guideSnapLabel = "[GUIDE]";
+                }
+                return nearGuide;
+            }
+            double trackR = pickR * 0.75;
+            TrackGraphSession.EdgeHit edgeHit = session.findNearestStraightEdge(rawWorld, trackR);
+            if (edgeHit != null) {
+                if (recordGuides) {
+                    guideSnapPoint = edgeHit.projectedPos();
+                    guideSnapLabel = "[TRACK]";
+                }
+                return edgeHit.projectedPos();
+            }
+            TrackGraphSession.CurveHit curveHit = session.findNearestCurveEdge(rawWorld, trackR);
+            if (curveHit != null) {
+                if (recordGuides) {
+                    guideSnapPoint = curveHit.projectedPos();
+                    guideSnapLabel = "[TRACK]";
+                }
+                return curveHit.projectedPos();
+            }
+            MeasureGuideStore.DiameterLineSnap dSnap = MeasureGuideStore.get().findNearestDiameterLine(rawWorld, pickR * 0.85, excludeGuide);
+            if (dSnap != null) {
+                Vec3d u = VecUtil.fromYaw(1.0, dSnap.axisYaw());
+                double along = (dSnap.point().x - dSnap.refCenter().x) * u.x + (dSnap.point().z - dSnap.refCenter().z) * u.z;
+                if (gridStep > 0.0 && !Screen.hasShiftDown()) {
+                    double snappedAlong = Math.round(along / gridStep) * gridStep;
+                    if (Math.abs(snappedAlong) >= 0.5) {
+                        along = snappedAlong;
+                    }
+                }
+                Vec3d pt = new Vec3d(dSnap.refCenter().x + u.x * along, y, dSnap.refCenter().z + u.z * along);
+                if (recordGuides) {
+                    guideAngleRayOrigin = dSnap.refCenter();
+                    guideAngleRayYaw = dSnap.axisYaw();
+                    guideSnapPoint = pt;
+                    guideSnapLabel = "[DIAMETER]";
+                }
+                return pt;
+            }
+        }
+        return applySnaps(session, rawWX, rawWZ, y, -1, null, recordGuides, excludeGuide, null);
     }
 
     private ProtractorArmSnap snapProtractorArm(
@@ -5288,7 +5362,23 @@ public class TrackMapScreen extends Screen {
             }
         }
 
-        if (recordGuides && snapLbl != null) {
+        if (!Screen.hasAltDown()) {
+            MeasureGuideStore.TangentRadiusSnap tan = MeasureGuideStore.get().findNearestTangentRadius(center, rad, pickR * 0.85, excludeGuide);
+            if (tan != null) {
+                rad = tan.radius();
+                if (recordGuides) {
+                    guideSnapPoint = tan.touchPoint();
+                    guideSnapLabel = String.format("[TANGENT R%.1fm]", tan.radius());
+                    if (snapLbl == null) {
+                        guideAngleRayOrigin = tan.refCenter();
+                        guideAngleRayYaw = TrackNode.normalizeYaw(VecUtil.toYaw(center.subtract(tan.refCenter())));
+                    }
+                    snapLbl = guideSnapLabel;
+                }
+            }
+        }
+
+        if (recordGuides && snapLbl != null && guideSnapPoint == null) {
             guideAngleRayOrigin = center;
             guideAngleRayYaw = finalYaw;
             guideSnapLabel = snapLbl;
@@ -5462,11 +5552,21 @@ public class TrackMapScreen extends Screen {
             }
         }
 
+        // Collinear diameter line when anchored on an existing circle's rim/tip
+        if (pendingEdgeArcRefCenter != null && cp.tangentLocked()) {
+            double rx = worldToScreenX(pendingEdgeArcRefCenter.x, pendingEdgeArcRefCenter.z);
+            double ry = worldToScreenY(pendingEdgeArcRefCenter.x, pendingEdgeArcRefCenter.z);
+            drawDashedLine(gg, rx, ry, cx, cy, 0xCC55FFFF, 1, 5.0, 3.0);
+            int irx = (int) Math.round(rx), iry = (int) Math.round(ry);
+            gg.fill(irx - 3, iry - 3, irx + 4, iry + 4, 0xFF000000);
+            gg.fill(irx - 2, iry - 2, irx + 3, iry + 3, 0xFF55FFFF);
+        }
+
         // Dashed radius spoke E <-> C + pill
         drawDashedLine(gg, ex, ey, cx, cy, 0xDDFFEE88, 2, 5.0, 4.0);
         Vec3d mid = new Vec3d((edgeStart.x + c.x) * 0.5, edgeStart.y, (edgeStart.z + c.z) * 0.5);
         String pill = cp.tangentLocked()
-                ? String.format("R%.1fm · Tangent ✓", rad)
+                ? String.format(pendingEdgeArcRefCenter != null ? "R%.1fm · Collinear ✓" : "R%.1fm · Tangent ✓", rad)
                 : String.format("R%.1fm", rad);
         drawDimensionPill(gg, mid, pill, col);
 
@@ -6308,10 +6408,22 @@ public class TrackMapScreen extends Screen {
                         Vec3d snapped = snapGuidePoint(session, rawWX, rawWZ, y, null, null, false);
                         TrackNode nearNode = session.findNearestNode(snapped, 0.25);
                         pendingEdgeArcStart = snapped;
-                        pendingEdgeArcTrackYaw = (nearNode != null) ? nearNode.yaw : null;
-                        showToast(pendingEdgeArcTrackYaw != null
-                                ? "Arc edge anchored (tangent locked) — pull center"
-                                : "Arc edge set — pull center for radius");
+                        if (nearNode != null) {
+                            pendingEdgeArcTrackYaw = nearNode.yaw;
+                            pendingEdgeArcRefCenter = null;
+                            showToast("Arc edge anchored (tangent locked) — pull center");
+                        } else {
+                            MeasureGuideStore.RimSnap rim = MeasureGuideStore.get().findNearestProtractorRim(snapped, 0.35, null);
+                            if (rim != null) {
+                                pendingEdgeArcTrackYaw = rim.tangentYaw();
+                                pendingEdgeArcRefCenter = rim.center();
+                                showToast("Arc edge locked to circle surface — pull center along diameter");
+                            } else {
+                                pendingEdgeArcTrackYaw = null;
+                                pendingEdgeArcRefCenter = null;
+                                showToast("Arc edge set — pull center for radius");
+                            }
+                        }
                     } else if (pendingProtCenter == null) {
                         EdgeArcCenterPreview cp = computeEdgeArcCenter(session, pendingEdgeArcStart, pendingEdgeArcTrackYaw, rawWX, rawWZ, false);
                         pendingProtCenter = cp.center();
@@ -6325,13 +6437,14 @@ public class TrackMapScreen extends Screen {
                         showToast(String.format("Placed arc R%.1fm · Δ%.1f° · L%.1fm", p.radius, p.absSweepDeg(), p.arcLength()));
                         pendingEdgeArcStart = null;
                         pendingEdgeArcTrackYaw = null;
+                        pendingEdgeArcRefCenter = null;
                         pendingProtCenter = null;
                         pendingProtRadius = null;
                         pendingProtBaseYaw = null;
                     }
                 } else {
                     if (pendingProtCenter == null) {
-                        pendingProtCenter = snapGuidePoint(session, rawWX, rawWZ, y, null, null, false);
+                        pendingProtCenter = snapProtractorCenterPoint(session, rawWX, rawWZ, y, null, false);
                         pendingProtRadius = null;
                         pendingProtBaseYaw = null;
                         showToast("Protractor center set — click base arm");
@@ -6560,7 +6673,7 @@ public class TrackMapScreen extends Screen {
                                 p.center = pinned.subtract(VecUtil.fromYaw(p.radius, p.rayYaw));
                             }
                         } else {
-                            p.center = snapGuidePoint(session, rawWX, rawWZ, p.center.y, null, draggingGuide, false);
+                            p.center = snapProtractorCenterPoint(session, rawWX, rawWZ, p.center.y, draggingGuide, false);
                         }
                     }
                 }
