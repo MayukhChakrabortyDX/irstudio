@@ -153,7 +153,13 @@ public class TrackMapScreen extends Screen {
     private boolean draggingNodeUndoPushed = false;
     private double nodeDragStartMouseX = 0.0;
     private double nodeDragStartMouseY = 0.0;
+    private record HandleGuideSnap(float yaw, String badge, Vec3d guideSegA, Vec3d guideSegB) {
+    }
+
     private TrackGraphSession.HandleHit draggingHandle = null;
+    private HandleGuideSnap activeHandleSnap = null;
+    private Vec3d activeHandleOrigin = null;
+    private double activeHandleLen = 0.0;
     private TrackNode weldTarget = null;
     private boolean isPanning = false;
     private int panButton = -1;
@@ -561,6 +567,9 @@ public class TrackMapScreen extends Screen {
     private void setToolMode(ToolMode mode) {
         this.toolMode = mode;
         this.draggingHandle = null;
+        this.activeHandleSnap = null;
+        this.activeHandleOrigin = null;
+        this.activeHandleLen = 0.0;
         this.draggingNodeId = null;
         this.weldTarget = null;
         this.isBoxSelecting = false;
@@ -1251,7 +1260,7 @@ public class TrackMapScreen extends Screen {
         // ===== 4b. FLOATING FULL-STRUCTURE INSPECTOR (top-right, sectioned Presets style) =====
         multiInspectorWidgets.clear();
         multiInspW = 224;
-        multiInspH = 148;
+        multiInspH = 167;
         multiInspX0 = this.width - multiInspW - 8;
         multiInspY0 = TOP_BAR_H + RULER_SIZE + 8;
         int mix = multiInspX0 + 8;
@@ -1263,6 +1272,7 @@ public class TrackMapScreen extends Screen {
         multiSec2Y = multiInspY0 + 93;
         int miy3 = multiInspY0 + 105;
         int miy4 = multiInspY0 + 124;
+        int miy5 = multiInspY0 + 143;
 
         // Row 1: direct elevation Y field (levels all selected nodes, or +N / ~-N shifts) + ±1 + Surface (flush 208px)
         multiYInput = new EditBox(this.font, mix + 34, miy1, 48, ih, Component.literal("Multi Y"));
@@ -1303,30 +1313,34 @@ public class TrackMapScreen extends Screen {
         addMultiInspectorWidget(Button.builder(Component.literal("All → Surf"), b -> snapAllToSurface())
                 .bounds(mix + 106, miy2, 102, ih).build());
 
-        // Row 3: copy / dup / rotate (flush 208px)
-        addMultiInspectorWidget(Button.builder(Component.literal("Copy"), b -> copySelectionWithToast())
-                .bounds(mix, miy3, 42, ih).build());
-        addMultiInspectorWidget(Button.builder(Component.literal("Dup"), b -> duplicateSelectionWithToast())
-                .bounds(mix + 44, miy3, 38, ih).build());
-        addMultiInspectorWidget(Button.builder(Component.literal("-15°"), b -> TrackGraphSession.get().rotateSelectedNode(-15f))
-                .bounds(mix + 84, miy3, 40, ih).build());
-        addMultiInspectorWidget(Button.builder(Component.literal("+15°"), b -> TrackGraphSession.get().rotateSelectedNode(15f))
-                .bounds(mix + 126, miy3, 40, ih).build());
-        addMultiInspectorWidget(Button.builder(Component.literal("90°"), b -> TrackGraphSession.get().rotateSelectedNode(90f))
-                .bounds(mix + 168, miy3, 40, ih).build());
-
-        // Row 4: snap grid / paste / delete (flush 208px)
+        // Row 3: straighten / snap grid (flush 208px)
+        addMultiInspectorWidget(Button.builder(Component.literal("Straighten"), b -> straightenSelectedWithToast())
+                .bounds(mix, miy3, 102, ih).build());
         addMultiInspectorWidget(Button.builder(Component.literal("Snap Grid"), b -> {
             double step = gridStep > 0.0 ? gridStep : 1.0;
             if (TrackGraphSession.get().snapSelectedToGrid(step)) {
                 showToast(String.format("Snapped selection to %.1fm grid", step));
             }
-        }).bounds(mix, miy4, 68, ih).build());
+        }).bounds(mix + 106, miy3, 102, ih).build());
+
+        // Row 4: copy / dup / rotate (flush 208px)
+        addMultiInspectorWidget(Button.builder(Component.literal("Copy"), b -> copySelectionWithToast())
+                .bounds(mix, miy4, 42, ih).build());
+        addMultiInspectorWidget(Button.builder(Component.literal("Dup"), b -> duplicateSelectionWithToast())
+                .bounds(mix + 44, miy4, 38, ih).build());
+        addMultiInspectorWidget(Button.builder(Component.literal("-15°"), b -> TrackGraphSession.get().rotateSelectedNode(-15f))
+                .bounds(mix + 84, miy4, 40, ih).build());
+        addMultiInspectorWidget(Button.builder(Component.literal("+15°"), b -> TrackGraphSession.get().rotateSelectedNode(15f))
+                .bounds(mix + 126, miy4, 40, ih).build());
+        addMultiInspectorWidget(Button.builder(Component.literal("90°"), b -> TrackGraphSession.get().rotateSelectedNode(90f))
+                .bounds(mix + 168, miy4, 40, ih).build());
+
+        // Row 5: paste / delete (flush 208px)
         multiPasteBtn = Button.builder(Component.literal("Paste"), b -> pasteClipboardAt(false))
-                .bounds(mix + 70, miy4, 68, ih).build();
+                .bounds(mix, miy5, 102, ih).build();
         addMultiInspectorWidget(multiPasteBtn);
         addMultiInspectorWidget(Button.builder(Component.literal("Delete"), b -> TrackGraphSession.get().deleteSelectedNode())
-                .bounds(mix + 140, miy4, 68, ih).build());
+                .bounds(mix + 106, miy5, 102, ih).build());
 
         // ===== 4c. SELECTED GUIDE MINI-CARD (top-left when a scale or angle guide is selected) =====
         guideCardX0 = inspX0;
@@ -2374,6 +2388,41 @@ public class TrackMapScreen extends Screen {
             gg.fill(ix - 4, iy - 4, ix + 5, iy + 5, 0xFF000000);
             gg.fill(ix - 3, iy - 3, ix + 4, iy + 4, COLOR_HANDLE);
             gg.fill(ix - 1, iy - 1, ix + 2, iy + 2, 0xFFFFFFFF);
+        }
+
+        // 5b. Parallel sight ray & matched-guide highlight when dragging a yaw handle
+        if ((draggingHandle != null || (penDraggingCurve && penCurveDragged))
+                && activeHandleSnap != null && activeHandleOrigin != null) {
+            if (activeHandleSnap.guideSegA() != null && activeHandleSnap.guideSegB() != null) {
+                double gaX = worldToScreenX(activeHandleSnap.guideSegA().x, activeHandleSnap.guideSegA().z);
+                double gaY = worldToScreenY(activeHandleSnap.guideSegA().x, activeHandleSnap.guideSegA().z);
+                double gbX = worldToScreenX(activeHandleSnap.guideSegB().x, activeHandleSnap.guideSegB().z);
+                double gbY = worldToScreenY(activeHandleSnap.guideSegB().x, activeHandleSnap.guideSegB().z);
+                drawLine(gg, gaX, gaY, gbX, gbY, 0xCC55FFFF, 3);
+            }
+            double rayHalf = Math.max(40.0, activeHandleLen * 2.0);
+            Vec3d rDir = VecUtil.fromYaw(1.0, activeHandleSnap.yaw());
+            Vec3d rStart = activeHandleOrigin.add(rDir.scale(-rayHalf));
+            Vec3d rEnd = activeHandleOrigin.add(rDir.scale(rayHalf));
+            double sx0 = worldToScreenX(rStart.x, rStart.z);
+            double sy0 = worldToScreenY(rStart.x, rStart.z);
+            double sx1 = worldToScreenX(rEnd.x, rEnd.z);
+            double sy1 = worldToScreenY(rEnd.x, rEnd.z);
+            double segLen = Math.hypot(sx1 - sx0, sy1 - sy0);
+            int dashCount = Math.max(1, (int) (segLen / 8.0));
+            for (int i = 0; i < dashCount; i += 2) {
+                double t0 = i / (double) dashCount;
+                double t1 = Math.min(1.0, (i + 1) / (double) dashCount);
+                drawLine(gg, sx0 + (sx1 - sx0) * t0, sy0 + (sy1 - sy0) * t0,
+                        sx0 + (sx1 - sx0) * t1, sy0 + (sy1 - sy0) * t1, 0xDD55FFFF, 1);
+            }
+            Vec3d tip = activeHandleOrigin.add(rDir.scale(Math.max(4.0, activeHandleLen)));
+            int tx = (int) Math.round(worldToScreenX(tip.x, tip.z)) + 8;
+            int ty = (int) Math.round(worldToScreenY(tip.x, tip.z)) - 12;
+            String badge = String.format("[%s · %.1f°]", activeHandleSnap.badge(), activeHandleSnap.yaw());
+            int bw = this.font.width(badge);
+            gg.fill(tx - 2, ty - 1, tx + bw + 2, ty + 9, 0xDD10141A);
+            gg.drawString(this.font, badge, tx, ty, 0xFF55FFFF, false);
         }
 
         // 6. Mode-specific hover cues
@@ -5691,12 +5740,13 @@ public class TrackMapScreen extends Screen {
             double dist = Math.hypot(ddx, ddz);
             if (dist >= Math.max(0.8, 6.0 / pixelsPerBlock)) {
                 penCurveDragged = true;
-                float rawYaw = VecUtil.toYaw(new Vec3d(ddx, 0.0, ddz));
-                if (Screen.hasShiftDown()) {
-                    rawYaw = (float) (Math.round(rawYaw / 15.0) * 15.0);
-                }
-                penCurveDragYaw = TrackNode.normalizeYaw(rawYaw);
+                HandleGuideSnap hSnap = snapHandleBearing(penCurveTargetPos.x, penCurveTargetPos.z, rawWX, rawWZ);
+                float yaw = hSnap != null ? hSnap.yaw() : TrackNode.normalizeYaw(VecUtil.toYaw(new Vec3d(ddx, 0.0, ddz)));
+                penCurveDragYaw = TrackNode.normalizeYaw(yaw);
                 penCurveDragHandleLen = Math.max(1.5, Math.min(200.0, dist));
+                activeHandleSnap = hSnap;
+                activeHandleOrigin = penCurveTargetPos;
+                activeHandleLen = penCurveDragHandleLen;
             }
             return true;
         }
@@ -5813,7 +5863,23 @@ public class TrackMapScreen extends Screen {
         if (draggingHandle != null && button == 0) {
             double wx = screenToWorldX(mx, my);
             double wz = screenToWorldZ(mx, my);
-            TrackGraphSession.get().updateEdgeHandle(draggingHandle.edge(), draggingHandle.isStart(), new Vec3d(wx, draggingHandle.handlePos().y, wz));
+            TrackGraphSession session = TrackGraphSession.get();
+            TrackNode anchor = session.getNode(draggingHandle.isStart() ? draggingHandle.edge().nodeAId : draggingHandle.edge().nodeBId);
+            if (anchor != null && anchor.kind != TrackNode.NodeKind.SWITCH_ROOT) {
+                double dist = Math.hypot(wx - anchor.pos.x, wz - anchor.pos.z);
+                HandleGuideSnap hSnap = dist > 0.25 ? snapHandleBearing(anchor.pos.x, anchor.pos.z, wx, wz) : null;
+                activeHandleSnap = hSnap;
+                activeHandleOrigin = anchor.pos;
+                activeHandleLen = dist;
+                if (hSnap != null) {
+                    Vec3d tip = anchor.pos.add(VecUtil.fromYaw(dist, hSnap.yaw()));
+                    session.updateEdgeHandle(draggingHandle.edge(), draggingHandle.isStart(), new Vec3d(tip.x, draggingHandle.handlePos().y, tip.z));
+                    return true;
+                }
+            } else {
+                activeHandleSnap = null;
+            }
+            session.updateEdgeHandle(draggingHandle.edge(), draggingHandle.isStart(), new Vec3d(wx, draggingHandle.handlePos().y, wz));
             return true;
         }
         if (draggingNodeId != null && button == 0) {
@@ -5907,6 +5973,9 @@ public class TrackMapScreen extends Screen {
             } else {
                 resetPenDrawingState();
             }
+            activeHandleSnap = null;
+            activeHandleOrigin = null;
+            activeHandleLen = 0.0;
             return true;
         }
         if (button == 0 && draggingScaleCorner != -1) {
@@ -5968,6 +6037,9 @@ public class TrackMapScreen extends Screen {
         }
         if (button == 0 && draggingHandle != null) {
             draggingHandle = null;
+            activeHandleSnap = null;
+            activeHandleOrigin = null;
+            activeHandleLen = 0.0;
             return true;
         }
         if (button == 0 && draggingNodeId != null) {
@@ -6264,6 +6336,12 @@ public class TrackMapScreen extends Screen {
             case GLFW.GLFW_KEY_F:
                 session.flipSelectedSwitch();
                 return true;
+            case GLFW.GLFW_KEY_L:
+                if (session.getSelectedCount() >= 2) {
+                    straightenSelectedWithToast();
+                    return true;
+                }
+                break;
             case GLFW.GLFW_KEY_DELETE:
             case GLFW.GLFW_KEY_BACKSPACE:
                 if (MeasureGuideStore.get().hasSelection()) {
@@ -6458,6 +6536,70 @@ public class TrackMapScreen extends Screen {
                 minY, maxY, slopedEdges, maxGradePct, levelTargetY, session.getGradeMode(),
                 fullPts, nodeCumS, nodeTrackYs, runningS
         );
+    }
+
+    private void straightenSelectedWithToast() {
+        TrackGraphSession.StraightenResult res = TrackGraphSession.get().straightenSelectedPath();
+        showToast(res.message());
+    }
+
+    private HandleGuideSnap snapHandleBearing(double nodeX, double nodeZ, double rawWX, double rawWZ) {
+        if (Screen.hasAltDown()) {
+            return null;
+        }
+        float rawYaw = TrackNode.normalizeYaw(VecUtil.toYaw(new Vec3d(rawWX - nodeX, 0.0, rawWZ - nodeZ)));
+        float bestDiff = 4.0f;
+        HandleGuideSnap best = null;
+        MeasureGuideStore store = MeasureGuideStore.get();
+
+        for (MeasureGuideStore.MeasureRuler r : store.getRulers()) {
+            float ry = r.yawDeg();
+            float opp = TrackNode.normalizeYaw(ry + 180f);
+            float d1 = GraphCompiler.angleDelta(rawYaw, ry);
+            if (d1 <= bestDiff) {
+                bestDiff = d1;
+                best = new HandleGuideSnap(ry, "∥ SCALE #" + r.id, r.a, r.b);
+            }
+            float d2 = GraphCompiler.angleDelta(rawYaw, opp);
+            if (d2 <= bestDiff) {
+                bestDiff = d2;
+                best = new HandleGuideSnap(opp, "∥ SCALE #" + r.id, r.a, r.b);
+            }
+        }
+        for (MeasureGuideStore.MeasureProtractor p : store.getProtractors()) {
+            Vec3d bTip = p.baseTip();
+            Vec3d rTip = p.rayTip();
+            float bOpp = TrackNode.normalizeYaw(p.baseYaw + 180f);
+            float rOpp = TrackNode.normalizeYaw(p.rayYaw + 180f);
+            float d1 = GraphCompiler.angleDelta(rawYaw, p.baseYaw);
+            if (d1 <= bestDiff) {
+                bestDiff = d1;
+                best = new HandleGuideSnap(p.baseYaw, "∥ ANGLE #" + p.id, p.center, bTip);
+            }
+            float d2 = GraphCompiler.angleDelta(rawYaw, bOpp);
+            if (d2 <= bestDiff) {
+                bestDiff = d2;
+                best = new HandleGuideSnap(bOpp, "∥ ANGLE #" + p.id, p.center, bTip);
+            }
+            float d3 = GraphCompiler.angleDelta(rawYaw, p.rayYaw);
+            if (d3 <= bestDiff) {
+                bestDiff = d3;
+                best = new HandleGuideSnap(p.rayYaw, "∥ ANGLE #" + p.id, p.center, rTip);
+            }
+            float d4 = GraphCompiler.angleDelta(rawYaw, rOpp);
+            if (d4 <= bestDiff) {
+                bestDiff = d4;
+                best = new HandleGuideSnap(rOpp, "∥ ANGLE #" + p.id, p.center, rTip);
+            }
+        }
+        if (best != null) {
+            return best;
+        }
+        if (Screen.hasShiftDown()) {
+            float snapped = TrackNode.normalizeYaw((float) (Math.round(rawYaw / 15.0) * 15.0));
+            return new HandleGuideSnap(snapped, String.format("%.0f°", snapped), null, null);
+        }
+        return null;
     }
 
     private void commitAndClose() {

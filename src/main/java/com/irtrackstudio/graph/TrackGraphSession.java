@@ -9,6 +9,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -2274,9 +2275,225 @@ public class TrackGraphSession {
         return true;
     }
 
+    public record StraightenResult(boolean ok, int segmentsStraightened, String message) {
+    }
+
+    private record PathResult(List<Integer> nodes, List<TrackEdge> edges) {
+    }
+
+    private PathResult findPathBetween(int startId, int endId, Set<Integer> allowedNodes) {
+        if (!nodes.containsKey(startId) || !nodes.containsKey(endId) || startId == endId) {
+            return null;
+        }
+        Map<Integer, Integer> parentNode = new HashMap<>();
+        Map<Integer, TrackEdge> parentEdge = new HashMap<>();
+        ArrayDeque<Integer> queue = new ArrayDeque<>();
+        parentNode.put(startId, -1);
+        queue.add(startId);
+
+        while (!queue.isEmpty()) {
+            int curr = queue.poll();
+            if (curr == endId) {
+                break;
+            }
+            List<TrackEdge> incident = new ArrayList<>();
+            for (TrackEdge e : edges.values()) {
+                if (e.nodeAId != curr && e.nodeBId != curr) {
+                    continue;
+                }
+                int other = e.otherNodeId(curr);
+                if (allowedNodes != null && !allowedNodes.contains(other)) {
+                    continue;
+                }
+                incident.add(e);
+            }
+            incident.sort(Comparator
+                    .comparingInt((TrackEdge e) -> e.isSwitchMain ? 0 : (e.kind != TrackEdge.EdgeKind.SWITCH_DIVERGING ? 1 : 2))
+                    .thenComparingInt(e -> e.id));
+            for (TrackEdge e : incident) {
+                int next = e.otherNodeId(curr);
+                if (!parentNode.containsKey(next)) {
+                    parentNode.put(next, curr);
+                    parentEdge.put(next, e);
+                    queue.add(next);
+                }
+            }
+        }
+        if (!parentNode.containsKey(endId)) {
+            return null;
+        }
+        List<Integer> pathNodes = new ArrayList<>();
+        List<TrackEdge> pathEdges = new ArrayList<>();
+        int cur = endId;
+        while (cur != -1) {
+            pathNodes.add(cur);
+            TrackEdge pe = parentEdge.get(cur);
+            if (pe != null) {
+                pathEdges.add(pe);
+            }
+            cur = parentNode.get(cur);
+        }
+        Collections.reverse(pathNodes);
+        Collections.reverse(pathEdges);
+        return new PathResult(pathNodes, pathEdges);
+    }
+
+    private int findFarthestInSubgraph(int startId, Set<Integer> allowed) {
+        Map<Integer, Integer> dist = new HashMap<>();
+        ArrayDeque<Integer> queue = new ArrayDeque<>();
+        dist.put(startId, 0);
+        queue.add(startId);
+        int farthest = startId;
+        int maxD = 0;
+        while (!queue.isEmpty()) {
+            int curr = queue.poll();
+            int d = dist.get(curr);
+            if (d > maxD) {
+                maxD = d;
+                farthest = curr;
+            }
+            for (TrackEdge e : edges.values()) {
+                if (e.nodeAId != curr && e.nodeBId != curr) {
+                    continue;
+                }
+                int next = e.otherNodeId(curr);
+                if (allowed.contains(next) && !dist.containsKey(next)) {
+                    dist.put(next, d + 1);
+                    queue.add(next);
+                }
+            }
+        }
+        return farthest;
+    }
+
     /**
-     * Snaps the selected node's heading yaw to the nearest stepDeg increment (e.g., 45°).
+     * Straightens the selected pair or connected chain (Option A):
+     * projects intermediate nodes onto the horizontal line A → B (preserving Y),
+     * aligns non-switch yaws to the chord, promotes kinked adjacent straight edges
+     * to CUSTOM so outside tracks remain smooth, and converts path edges to STRAIGHT.
      */
+    public StraightenResult straightenSelectedPath() {
+        if (selectedNodeIds.size() < 2) {
+            return new StraightenResult(false, 0, "Select 2 connected nodes or a track chain");
+        }
+        PathResult pathResult = null;
+        if (selectedNodeIds.size() == 2) {
+            Iterator<Integer> it = selectedNodeIds.iterator();
+            int aId = it.next();
+            int bId = it.next();
+            pathResult = findPathBetween(aId, bId, null);
+            if (pathResult == null) {
+                return new StraightenResult(false, 0, "Selected nodes are not connected");
+            }
+        } else {
+            Set<Integer> allowed = new HashSet<>(selectedNodeIds);
+            int seed = allowed.iterator().next();
+            int endA = findFarthestInSubgraph(seed, allowed);
+            int endB = findFarthestInSubgraph(endA, allowed);
+            pathResult = findPathBetween(endA, endB, allowed);
+            if (pathResult == null || pathResult.nodes().size() < 2) {
+                return new StraightenResult(false, 0, "Selected nodes must form a connected path");
+            }
+        }
+
+        List<Integer> path = pathResult.nodes();
+        List<TrackEdge> pathEdges = pathResult.edges();
+        TrackNode first = nodes.get(path.get(0));
+        TrackNode last = nodes.get(path.get(path.size() - 1));
+        if (first == null || last == null) {
+            return new StraightenResult(false, 0, "Selected nodes not found");
+        }
+        double dx = last.pos.x - first.pos.x;
+        double dz = last.pos.z - first.pos.z;
+        double chordLen = Math.hypot(dx, dz);
+        if (chordLen < 0.5) {
+            return new StraightenResult(false, 0, "Endpoints are too close to straighten");
+        }
+        double ux = dx / chordLen;
+        double uz = dz / chordLen;
+        float chordYaw = VecUtil.toYaw(new Vec3d(dx, 0.0, dz));
+
+        pushUndoSnapshot();
+
+        // 1. Project intermediate nodes strictly along A → B in XZ (preserving Y)
+        double prevT = 0.0;
+        int intermediateCount = path.size() - 2;
+        for (int i = 1; i <= intermediateCount; i++) {
+            TrackNode mid = nodes.get(path.get(i));
+            if (mid == null) {
+                continue;
+            }
+            double projT = (mid.pos.x - first.pos.x) * ux + (mid.pos.z - first.pos.z) * uz;
+            double minT = Math.min(chordLen - 0.5, prevT + 0.5);
+            double maxT = Math.max(minT, chordLen - 0.5 * (intermediateCount - i + 1));
+            double clampedT = Math.max(minT, Math.min(maxT, projT));
+            prevT = clampedT;
+            mid.pos = new Vec3d(first.pos.x + ux * clampedT, mid.pos.y, first.pos.z + uz * clampedT);
+        }
+
+        // 2. Align non-switch node yaws & protect outside straight edges from kinking
+        Set<Integer> pathEdgeIds = new HashSet<>();
+        for (TrackEdge pe : pathEdges) {
+            pathEdgeIds.add(pe.id);
+        }
+        for (int id : path) {
+            TrackNode n = nodes.get(id);
+            if (n == null) {
+                continue;
+            }
+            if (n.kind != TrackNode.NodeKind.SWITCH_ROOT) {
+                n.yaw = GraphCompiler.orientToward(chordYaw, VecUtil.fromYaw(1.0, n.yaw));
+                n.yawManuallySet = true;
+            }
+            for (TrackEdge e : edges.values()) {
+                if (e.nodeAId != n.id && e.nodeBId != n.id) {
+                    continue;
+                }
+                TrackNode other = nodes.get(e.otherNodeId(n.id));
+                if (other == null) {
+                    continue;
+                }
+                e.setPortAt(n.id, portForDirection(n.yaw, other.pos.subtract(n.pos)));
+                if (!pathEdgeIds.contains(e.id) && e.kind == TrackEdge.EdgeKind.STRAIGHT) {
+                    float depYaw = (e.nodeAId == n.id) ? e.departureYawAtA(n) : e.departureYawAtB(n);
+                    float segYaw = VecUtil.toYaw(other.pos.subtract(n.pos));
+                    if (GraphCompiler.angleDelta(depYaw, segYaw) > 2.0f) {
+                        e.kind = TrackEdge.EdgeKind.CUSTOM;
+                        e.handleLenA = 0.0;
+                        e.handleLenB = 0.0;
+                    }
+                }
+            }
+        }
+
+        // 3. Re-sync ports and flatten path edges to STRAIGHT (preserving misaligned switch roots)
+        for (TrackEdge e : pathEdges) {
+            TrackNode a = nodes.get(e.nodeAId);
+            TrackNode b = nodes.get(e.nodeBId);
+            if (a == null || b == null) {
+                continue;
+            }
+            e.portA = portForDirection(a.yaw, b.pos.subtract(a.pos));
+            e.portB = portForDirection(b.yaw, a.pos.subtract(b.pos));
+            e.handleLenA = 0.0;
+            e.handleLenB = 0.0;
+            boolean misalignedSwitchA = a.kind == TrackNode.NodeKind.SWITCH_ROOT
+                    && GraphCompiler.angleDelta(a.yaw, chordYaw) > 5.0f
+                    && GraphCompiler.angleDelta(TrackNode.normalizeYaw(a.yaw + 180f), chordYaw) > 5.0f;
+            boolean misalignedSwitchB = b.kind == TrackNode.NodeKind.SWITCH_ROOT
+                    && GraphCompiler.angleDelta(b.yaw, chordYaw) > 5.0f
+                    && GraphCompiler.angleDelta(TrackNode.normalizeYaw(b.yaw + 180f), chordYaw) > 5.0f;
+            if (e.kind != TrackEdge.EdgeKind.SWITCH_DIVERGING && !misalignedSwitchA && !misalignedSwitchB) {
+                e.kind = TrackEdge.EdgeKind.STRAIGHT;
+            }
+        }
+
+        for (int id : path) {
+            markConnectedEdgesDirty(id);
+        }
+        return new StraightenResult(true, pathEdges.size(),
+                String.format("Straightened %d segment(s) (%.1f°)", pathEdges.size(), chordYaw));
+    }
     public boolean snapSelectedNodeYaw(float stepDeg) {
         TrackNode node = getNode(selectedNodeId);
         if (node == null || stepDeg <= 0f) {
