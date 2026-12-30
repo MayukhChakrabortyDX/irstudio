@@ -2044,6 +2044,7 @@ public class TrackGraphSession {
         float depYawA = (portA >= 0) ? prev.yaw : TrackNode.normalizeYaw(prev.yaw + 180f);
         ArcSolution arc = solveCircularArc(prev.pos, depYawA, worldPos);
         if (arc != null) {
+            prev.yawManuallySet = true;
             return addCustomCurveNode(worldPos, arc.endYaw(), arc.handleLen(), arc.handleLen(), true);
         }
         float chordYaw = VecUtil.toYaw(delta);

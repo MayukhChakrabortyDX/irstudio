@@ -302,7 +302,7 @@ public class TrackMapScreen extends Screen {
     private int topStatusLeftBound, topStatusRightBound;
     private int brandX0, brandW;
     private String brandText = "IR Studio 1";
-    private boolean penSingleStructure = false;
+    private boolean penSingleStructure = true;
     private Button penSingleBtn;
     private int penBarDivX = -1;
 
@@ -539,7 +539,7 @@ public class TrackMapScreen extends Screen {
         syncPenModeWidgets();
         String hint = switch (mode) {
             case STRAIGHT -> "Pen: Line (straight — Alt for free angle)";
-            case ARC -> "Pen: Arc (3-point from scratch, tangent-continued on chain)";
+            case ARC -> "Pen: Arc (circular arc — press R to rotate start yaw)";
             case CURVE -> "Pen: Curve (click & drag to pull Bézier handle)";
             case S_CURVE -> "Pen: S-Curve (parallel offset transition)";
         };
@@ -1042,7 +1042,7 @@ public class TrackMapScreen extends Screen {
         penBarDivX = pbx + 3;
         pbx += 8;
 
-        penSingleBtn = Button.builder(Component.literal("5 Chain"), b -> togglePenSingleStructure())
+        penSingleBtn = Button.builder(Component.literal("[5 Single]"), b -> togglePenSingleStructure())
                 .bounds(pbx, pby, wPSingle, ph).build();
         addRenderableWidget(penSingleBtn);
         penModeWidgets.add(penSingleBtn);
@@ -3042,56 +3042,41 @@ public class TrackMapScreen extends Screen {
                                         }
                                         case ARC -> {
                                             if (sel.pos.distanceTo(hoverWorld) >= 1.2) {
-                                                boolean freshStart = sel.kind != TrackNode.NodeKind.SWITCH_ROOT
-                                                        && !sel.yawManuallySet
-                                                        && session.countEdgesForNode(sel.id) == 0;
-                                                if (freshStart) {
+                                                int portA = TrackGraphSession.portForDirection(sel.yaw, hoverWorld.subtract(sel.pos));
+                                                float depYawA = (portA >= 0) ? sel.yaw : TrackNode.normalizeYaw(sel.yaw + 180f);
+                                                TrackGraphSession.ArcSolution previewArc = TrackGraphSession.solveCircularArc(sel.pos, depYawA, hoverWorld);
+                                                if (previewArc != null) {
+                                                    List<Vec3d> previewPts = sampleCubic(session, sel.pos, depYawA, hoverWorld,
+                                                            TrackNode.normalizeYaw(previewArc.endYaw() + 180f),
+                                                            previewArc.handleLen(), previewArc.handleLen());
+                                                    drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, mapTop, mapBottom, true);
+                                                    activeProfilePts = previewPts;
+                                                    if (showDimensions) {
+                                                        drawArcRadiusGuide(gg, previewArc, sel.pos, hoverWorld);
+                                                        CurveMetrics pm = computeMetrics(previewPts);
+                                                        String label = String.format("ARC L:%.1fm R%.0f (%.0f°)",
+                                                                pm.arcLength(), previewArc.radius(), previewArc.sweepDeg());
+                                                        int col = previewArc.radius() < 12.0 ? 0xFFFFB84D : COLOR_RUBBER_BAND;
+                                                        if (Math.abs(hoverWorld.y - sel.pos.y) >= 0.25 && pm.arcLength() >= 1.0) {
+                                                            double gPct = ((hoverWorld.y - sel.pos.y) / pm.arcLength()) * 100.0;
+                                                            label += String.format(" %+.1f%%", gPct);
+                                                            if (Math.abs(gPct) > 4.5) col = 0xFFFF6666;
+                                                            else if (Math.abs(gPct) > 2.5) col = 0xFFFFB84D;
+                                                        }
+                                                        drawDimensionPill(gg, pm.midPoint(), label, col);
+                                                    }
+                                                } else {
+                                                    float chordYaw = VecUtil.toYaw(hoverWorld.subtract(sel.pos));
+                                                    boolean collinear = GraphCompiler.angleDelta(depYawA, chordYaw) < 1.5f;
                                                     List<Vec3d> chordPts = List.of(sel.pos, hoverWorld);
-                                                    drawRealisticTrack(gg, chordPts, COLOR_RUBBER_BAND, gauge, gaugeScale, mapTop, mapBottom, true);
+                                                    drawRealisticTrack(gg, chordPts, collinear ? COLOR_RUBBER_BAND : 0xCCFFAA22, gauge, gaugeScale, mapTop, mapBottom, true);
                                                     activeProfilePts = chordPts;
                                                     if (showDimensions) {
                                                         CurveMetrics pm = computeMetrics(chordPts);
-                                                        drawDimensionPill(gg, pm.midPoint(),
-                                                                String.format("ARC END L:%.1fm (click, then bend)", pm.arcLength()),
-                                                                COLOR_RUBBER_BAND);
-                                                    }
-                                                } else {
-                                                    int portA = TrackGraphSession.portForDirection(sel.yaw, hoverWorld.subtract(sel.pos));
-                                                    float depYawA = (portA >= 0) ? sel.yaw : TrackNode.normalizeYaw(sel.yaw + 180f);
-                                                    TrackGraphSession.ArcSolution previewArc = TrackGraphSession.solveCircularArc(sel.pos, depYawA, hoverWorld);
-                                                    if (previewArc != null) {
-                                                        List<Vec3d> previewPts = sampleCubic(session, sel.pos, depYawA, hoverWorld,
-                                                                TrackNode.normalizeYaw(previewArc.endYaw() + 180f),
-                                                                previewArc.handleLen(), previewArc.handleLen());
-                                                        drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, mapTop, mapBottom, true);
-                                                        activeProfilePts = previewPts;
-                                                        if (showDimensions) {
-                                                            drawArcRadiusGuide(gg, previewArc, sel.pos, hoverWorld);
-                                                            CurveMetrics pm = computeMetrics(previewPts);
-                                                            String label = String.format("ARC L:%.1fm R%.0f (%.0f°)",
-                                                                    pm.arcLength(), previewArc.radius(), previewArc.sweepDeg());
-                                                            int col = previewArc.radius() < 12.0 ? 0xFFFFB84D : COLOR_RUBBER_BAND;
-                                                            if (Math.abs(hoverWorld.y - sel.pos.y) >= 0.25 && pm.arcLength() >= 1.0) {
-                                                                double gPct = ((hoverWorld.y - sel.pos.y) / pm.arcLength()) * 100.0;
-                                                                label += String.format(" %+.1f%%", gPct);
-                                                                if (Math.abs(gPct) > 4.5) col = 0xFFFF6666;
-                                                                else if (Math.abs(gPct) > 2.5) col = 0xFFFFB84D;
-                                                            }
-                                                            drawDimensionPill(gg, pm.midPoint(), label, col);
-                                                        }
-                                                    } else {
-                                                        float chordYaw = VecUtil.toYaw(hoverWorld.subtract(sel.pos));
-                                                        boolean collinear = GraphCompiler.angleDelta(depYawA, chordYaw) < 1.5f;
-                                                        List<Vec3d> chordPts = List.of(sel.pos, hoverWorld);
-                                                        drawRealisticTrack(gg, chordPts, collinear ? COLOR_RUBBER_BAND : 0xCCFFAA22, gauge, gaugeScale, mapTop, mapBottom, true);
-                                                        activeProfilePts = chordPts;
-                                                        if (showDimensions) {
-                                                            CurveMetrics pm = computeMetrics(chordPts);
-                                                            String msg = collinear
-                                                                    ? String.format("STRAIGHT L:%.1fm", pm.arcLength())
-                                                                    : "Sweep too sharp — shorten or split";
-                                                            drawDimensionPill(gg, pm.midPoint(), msg, collinear ? COLOR_RUBBER_BAND : 0xFFFFB84D);
-                                                        }
+                                                        String msg = collinear
+                                                                ? String.format("STRAIGHT L:%.1fm", pm.arcLength())
+                                                                : "Sweep too sharp — shorten or split";
+                                                        drawDimensionPill(gg, pm.midPoint(), msg, collinear ? COLOR_RUBBER_BAND : 0xFFFFB84D);
                                                     }
                                                 }
                                             }
@@ -6224,13 +6209,9 @@ public class TrackMapScreen extends Screen {
                     }
                     case ARC -> {
                         if (penAnchor == null) {
-                            session.addStartNode(snappedPos, defaultYaw, false);
+                            float startYaw = inferGuideStartYaw(snappedPos, defaultYaw);
+                            session.addStartNode(snappedPos, startYaw, true);
                             penStartCustomHandleLen = 0.0;
-                        } else if (penAnchor.kind != TrackNode.NodeKind.SWITCH_ROOT
-                                && !penAnchor.yawManuallySet
-                                && session.countEdgesForNode(penAnchor.id) == 0) {
-                            penArcEndPos = snappedPos;
-                            showToast("Move mouse to set arc radius, click to place");
                         } else {
                             Set<Integer> beforeIds = penSingleStructure ? captureNodeIds(session) : null;
                             boolean ok = session.addTangentArcNode(snappedPos);
@@ -6376,6 +6357,38 @@ public class TrackMapScreen extends Screen {
     }
 
     private record SCurveParams(float depYaw, double handleLen, double lateralOffset) {
+    }
+
+    private float inferGuideStartYaw(Vec3d pos, float fallbackYaw) {
+        final double threshSq = 0.35 * 0.35;
+        MeasureGuideStore store = MeasureGuideStore.get();
+        for (MeasureGuideStore.MeasureProtractor p : store.getProtractors()) {
+            Vec3d bTip = p.baseTip();
+            double dbx = pos.x - bTip.x, dbz = pos.z - bTip.z;
+            if (dbx * dbx + dbz * dbz <= threshSq) {
+                return p.edgeArc ? p.startTangentYaw() : p.baseYaw;
+            }
+            Vec3d rTip = p.rayTip();
+            double drx = pos.x - rTip.x, drz = pos.z - rTip.z;
+            if (drx * drx + drz * drz <= threshSq) {
+                return p.edgeArc ? p.exitTangentYaw() : p.rayYaw;
+            }
+            double dcx = pos.x - p.center.x, dcz = pos.z - p.center.z;
+            if (dcx * dcx + dcz * dcz <= threshSq) {
+                return p.baseYaw;
+            }
+        }
+        for (MeasureGuideStore.MeasureRuler r : store.getRulers()) {
+            double dax = pos.x - r.a.x, daz = pos.z - r.a.z;
+            if (dax * dax + daz * daz <= threshSq) {
+                return r.yawDeg();
+            }
+            double dbx = pos.x - r.b.x, dbz = pos.z - r.b.z;
+            if (dbx * dbx + dbz * dbz <= threshSq) {
+                return r.yawDeg();
+            }
+        }
+        return TrackNode.normalizeYaw((float) (Math.round(fallbackYaw / 15.0) * 15.0));
     }
 
     private Vec3d computeStraightTarget(TrackNode sel, double rawWX, double rawWZ, double baseY, TrackGraphSession session) {
