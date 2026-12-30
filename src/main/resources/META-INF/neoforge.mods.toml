@@ -6,6 +6,8 @@ license="MIT"
 modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
+logoFile="logo.png"
+logoBlur=false
 authors="IRTrackStudio"
 description='''In-world track graph editor addon for Immersive Railroading (curves, crossovers, and crossings).'''
 

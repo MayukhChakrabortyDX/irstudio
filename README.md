@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="src/main/resources/logo.png" alt="IR Track Studio Logo" width="128" height="128" />
+</p>
+
 # IR Track Studio
 
 A 2D CAD track-planning and junction-building addon for **Immersive Railroading** on **Minecraft 1.21.1 (NeoForge)**.
