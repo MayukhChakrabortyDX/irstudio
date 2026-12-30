@@ -48,6 +48,7 @@ Design complex double crossovers, curved switches, multi-track yards, smooth slo
 | Cycle elevation mode (`Surface` / `Chain` / `Fix`) | `Y` |
 | Cycle grid snap | `G` |
 | Rotate selected node (`Shift` reverse, `Alt` = `1°`) | `R` |
+| Interactive mouse-aim handle rotation (scroll: length) | `E` |
 | Flip selected switch | `F` |
 | Fit view to graph | `Home` / `0` |
 | Build draft in-world | `Build` button or `Enter` |

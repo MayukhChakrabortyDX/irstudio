@@ -1438,6 +1438,73 @@ public class TrackGraphSession {
         return true;
     }
 
+    public void setNodeYawRaw(int nodeId, float degrees, boolean yawManual) {
+        TrackNode node = nodes.get(nodeId);
+        if (node == null) {
+            return;
+        }
+        node.yaw = TrackNode.normalizeYaw(degrees);
+        node.yawManuallySet = yawManual;
+        markConnectedEdgesDirty(nodeId);
+    }
+
+    public Map<Integer, double[]> captureConnectedHandleLengths(int nodeId) {
+        Map<Integer, double[]> saved = new HashMap<>();
+        for (TrackEdge e : edges.values()) {
+            if (e.nodeAId == nodeId || e.nodeBId == nodeId) {
+                saved.put(e.id, new double[]{e.handleLenA, e.handleLenB});
+            }
+        }
+        return saved;
+    }
+
+    public void restoreConnectedHandleLengths(Map<Integer, double[]> saved) {
+        if (saved == null || saved.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<Integer, double[]> entry : saved.entrySet()) {
+            TrackEdge e = edges.get(entry.getKey());
+            if (e != null) {
+                double[] v = entry.getValue();
+                e.handleLenA = v[0];
+                e.handleLenB = v[1];
+            }
+        }
+        markDirty();
+    }
+
+    public boolean setNodeHandleLengthRaw(int nodeId, double targetLen) {
+        TrackNode node = nodes.get(nodeId);
+        if (node == null || !Double.isFinite(targetLen) || targetLen < 1.0) {
+            return false;
+        }
+        boolean any = false;
+        for (TrackEdge edge : edges.values()) {
+            if (edge.kind == TrackEdge.EdgeKind.STRAIGHT || (edge.nodeAId != node.id && edge.nodeBId != node.id)) {
+                continue;
+            }
+            TrackNode a = nodes.get(edge.nodeAId);
+            TrackNode b = nodes.get(edge.nodeBId);
+            if (a == null || b == null) {
+                continue;
+            }
+            double maxH = Math.min(600.0, Math.max(48.0, a.pos.distanceTo(b.pos) * 0.9));
+            double clamped = Math.max(1.0, Math.min(maxH, targetLen));
+            if (edge.nodeAId == node.id) {
+                edge.handleLenA = clamped;
+                any = true;
+            }
+            if (edge.nodeBId == node.id) {
+                edge.handleLenB = clamped;
+                any = true;
+            }
+        }
+        if (any) {
+            markDirty();
+        }
+        return any;
+    }
+
     public boolean scaleSelectedHandles(double factor) {
         TrackNode node = getNode(selectedNodeId);
         if (node == null || factor <= 0.1 || Double.isNaN(factor) || Double.isInfinite(factor)) {

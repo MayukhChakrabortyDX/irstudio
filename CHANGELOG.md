@@ -9,6 +9,7 @@ All notable changes to **IR Track Studio** will be documented in this file.
 
 ### Added
 - **Collinear Diameter Lineup & Surface-Touch Tangent Snapping**: Angle & Edge Arc guides now snap to existing circle rims (`[RIM]`), collinear diameter axes (`[DIAMETER]`), and exact external/internal/enclosing tangent radii (`[TANGENT]`) for S-curves and compound curves.
+- **Interactive Handle Rotation (`E`)**: Press `E` on a selected single node to aim its yaw handle directly with the mouse (with parallel guide snapping, scroll-wheel handle length adjustment, click/`E`/`Enter` to apply, and `Esc`/RMB to cancel).
 
 ## [0.1.1] - 2026-12-30
 
