@@ -282,10 +282,8 @@ public class TrackMapScreen extends Screen {
     private final List<Button> trackMenuWidgets = new ArrayList<>();
     private int menuPopX0, menuPopY0, menuPopW, menuPopH;
     private int topStatusLeftBound, topStatusRightBound;
-    private static String cachedModVersion = null;
     private int brandX0, brandW;
-    private String brandNameText = "IR Studio";
-    private String brandVerText = "";
+    private String brandText = "IR Studio 1";
     private boolean penSingleStructure = false;
     private Button penSingleBtn;
     private int penBarDivX = -1;
@@ -485,20 +483,6 @@ public class TrackMapScreen extends Screen {
     private void cyclePenMode() {
         PenMode[] vals = PenMode.values();
         setPenMode(vals[(penMode.ordinal() + 1) % vals.length]);
-    }
-
-    private static String resolveModVersion() {
-        if (cachedModVersion == null) {
-            try {
-                cachedModVersion = net.neoforged.fml.ModList.get()
-                        .getModContainerById(com.irtrackstudio.IRTrackStudioMod.MODID)
-                        .map(c -> c.getModInfo().getVersion().toString())
-                        .orElse("0.1.0");
-            } catch (Throwable ignored) {
-                cachedModVersion = "0.1.0";
-            }
-        }
-        return cachedModVersion;
     }
 
     private void togglePenSingleStructure() {
@@ -789,17 +773,19 @@ public class TrackMapScreen extends Screen {
         int wBuild = fitBtnW(44, "Build");
         int menusW = wEdit + 2 + wView + 2 + wSnap + 2 + wTrack;
 
-        brandVerText = resolveModVersion();
-        brandNameText = "IR Studio";
-        int fullBrandW = this.font.width(brandNameText) + 4 + this.font.width(brandVerText) + 12;
-        int shortBrandW = this.font.width("IR") + 4 + this.font.width(brandVerText) + 12;
-        brandX0 = 6;
-        if (6 + fullBrandW + 10 + menusW + 12 + wBuild + 6 <= this.width) {
+        String fullBrand = "IR Studio 1";
+        String shortBrand = "IR 1";
+        int fullBrandW = this.font.width(fullBrand) + 8;
+        int shortBrandW = this.font.width(shortBrand) + 8;
+        brandX0 = 8;
+        if (brandX0 + fullBrandW + 10 + menusW + 12 + wBuild + 6 <= this.width) {
+            brandText = fullBrand;
             brandW = fullBrandW;
-        } else if (6 + shortBrandW + 10 + menusW + 12 + wBuild + 6 <= this.width) {
-            brandNameText = "IR";
+        } else if (brandX0 + shortBrandW + 10 + menusW + 12 + wBuild + 6 <= this.width) {
+            brandText = shortBrand;
             brandW = shortBrandW;
         } else {
+            brandText = "";
             brandW = 0;
         }
 
@@ -808,8 +794,8 @@ public class TrackMapScreen extends Screen {
 
         int lx;
         if (brandW > 0) {
-            topBarDividers.add(brandX0 + brandW + 3);
-            lx = brandX0 + brandW + 8;
+            topBarDividers.add(brandX0 + brandW + 2);
+            lx = brandX0 + brandW + 7;
         } else {
             lx = 6;
         }
@@ -3040,11 +3026,7 @@ public class TrackMapScreen extends Screen {
             gg.fill(dx + 1, 5, dx + 2, TOP_BAR_H - 5, 0xFF5E5E5E);
         }
         if (brandW > 0) {
-            drawMcSlot(gg, brandX0, 4, brandW, 18);
-            gg.fill(brandX0 + 1, 5, brandX0 + 3, 21, 0xFF33E8FF);
-            int nameX = brandX0 + 7;
-            gg.drawString(this.font, brandNameText, nameX, 9, 0xFFFFFFFF, false);
-            gg.drawString(this.font, brandVerText, nameX + this.font.width(brandNameText) + 4, 9, 0xFF55FFFF, false);
+            gg.drawString(this.font, brandText, brandX0 + 2, 9, 0xFFE6E6E6, false);
         }
 
         // Right-aligned read-only quick-status summary slot beside Build (only when room allows)
