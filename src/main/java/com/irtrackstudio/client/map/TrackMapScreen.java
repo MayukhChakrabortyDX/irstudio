@@ -174,6 +174,11 @@ public class TrackMapScreen extends Screen {
     private boolean keyRotateFlip180 = false;
     private boolean keyRotateUndoPushed = false;
     private double keyRotateOrbitPx = 48.0;
+    private double keyRotateVirtDX = 48.0;
+    private double keyRotateVirtDY = 0.0;
+    private double keyRotateLastMouseX = 0.0;
+    private double keyRotateLastMouseY = 0.0;
+    private boolean cursorHiddenForRotate = false;
     private TrackNode weldTarget = null;
     private boolean isPanning = false;
     private int panButton = -1;
@@ -642,6 +647,18 @@ public class TrackMapScreen extends Screen {
         this.lastMouseY = clampedY;
     }
 
+    private void setCursorHiddenForRotate(boolean hidden) {
+        if (this.cursorHiddenForRotate == hidden) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.getWindow() != null) {
+            GLFW.glfwSetInputMode(mc.getWindow().getWindow(), GLFW.GLFW_CURSOR,
+                    hidden ? GLFW.GLFW_CURSOR_HIDDEN : GLFW.GLFW_CURSOR_NORMAL);
+        }
+        this.cursorHiddenForRotate = hidden;
+    }
+
     private void startKeyHandleRotate(TrackGraphSession session) {
         if (session.getSelectedCount() != 1) {
             showToast("Select a single node to rotate its handle (E)");
@@ -666,18 +683,48 @@ public class TrackMapScreen extends Screen {
         this.keyRotateFlip180 = false;
         double hLen = session.getSelectedHandleLength();
         this.keyRotateOrbitPx = Double.isFinite(hLen) ? Math.max(36.0, Math.min(96.0, hLen * pixelsPerBlock)) : 48.0;
-        double nsx = worldToScreenX(node.pos.x, node.pos.z);
-        double nsy = worldToScreenY(node.pos.x, node.pos.z);
         Vec3d fwd = VecUtil.fromYaw(1.0, node.yaw);
         double dsx = dirToScreenX(fwd.x, fwd.z);
         double dsy = dirToScreenY(fwd.x, fwd.z);
         double dn = Math.hypot(dsx, dsy);
         if (dn > 1e-4) {
-            warpCursorToGui(nsx + (dsx / dn) * keyRotateOrbitPx, nsy + (dsy / dn) * keyRotateOrbitPx);
+            this.keyRotateVirtDX = (dsx / dn) * keyRotateOrbitPx;
+            this.keyRotateVirtDY = (dsy / dn) * keyRotateOrbitPx;
+        } else {
+            this.keyRotateVirtDX = keyRotateOrbitPx;
+            this.keyRotateVirtDY = 0.0;
+        }
+        this.keyRotateLastMouseX = this.lastMouseX;
+        this.keyRotateLastMouseY = this.lastMouseY;
+        setCursorHiddenForRotate(true);
+        if (this.lastMouseX < 24.0 || this.lastMouseX > this.width - 24.0
+                || this.lastMouseY < TOP_BAR_H + 24.0 || this.lastMouseY > this.height - BOTTOM_BAR_H - 24.0) {
+            double cx = this.width * 0.5;
+            double cy = this.height * 0.5;
+            warpCursorToGui(cx, cy);
+            this.keyRotateLastMouseX = cx;
+            this.keyRotateLastMouseY = cy;
         }
     }
 
     private void confirmKeyHandleRotate() {
+        if (this.cursorHiddenForRotate) {
+            TrackNode n = TrackGraphSession.get().getNode(this.keyRotateNodeId);
+            if (n != null) {
+                double nsx = worldToScreenX(n.pos.x, n.pos.z);
+                double nsy = worldToScreenY(n.pos.x, n.pos.z);
+                if (nsx >= 0.0 && nsx <= this.width && nsy >= TOP_BAR_H && nsy <= this.height - BOTTOM_BAR_H) {
+                    Vec3d fwd = VecUtil.fromYaw(1.0, n.yaw);
+                    double dsx = dirToScreenX(fwd.x, fwd.z);
+                    double dsy = dirToScreenY(fwd.x, fwd.z);
+                    double dn = Math.hypot(dsx, dsy);
+                    if (dn > 1e-4) {
+                        warpCursorToGui(nsx + (dsx / dn) * keyRotateOrbitPx, nsy + (dsy / dn) * keyRotateOrbitPx);
+                    }
+                }
+            }
+            setCursorHiddenForRotate(false);
+        }
         this.isKeyRotatingHandle = false;
         this.keyRotateNodeId = -1;
         this.keyRotateOrigHandles = null;
@@ -687,6 +734,77 @@ public class TrackMapScreen extends Screen {
         this.activeHandleLen = 0.0;
         this.lastInspYaw = Float.NaN;
         this.lastInspHandle = Double.NaN;
+    }
+
+    private void updateKeyHandleRotate(TrackGraphSession session, double mouseX, double mouseY) {
+        if (!isKeyRotatingHandle) {
+            return;
+        }
+        TrackNode rotNode = session.getNode(keyRotateNodeId);
+        if (rotNode == null || session.getSelectedCount() != 1 || !Minecraft.getInstance().isWindowActive()) {
+            confirmKeyHandleRotate();
+            return;
+        }
+        double mdx = mouseX - keyRotateLastMouseX;
+        double mdy = mouseY - keyRotateLastMouseY;
+        keyRotateLastMouseX = mouseX;
+        keyRotateLastMouseY = mouseY;
+
+        if (!isPanning) {
+            boolean freeForm = Screen.hasAltDown();
+            keyRotateVirtDX += mdx;
+            keyRotateVirtDY += mdy;
+            double vdist = Math.hypot(keyRotateVirtDX, keyRotateVirtDY);
+            if (!freeForm && vdist > 1e-3) {
+                keyRotateVirtDX = (keyRotateVirtDX / vdist) * keyRotateOrbitPx;
+                keyRotateVirtDY = (keyRotateVirtDY / vdist) * keyRotateOrbitPx;
+            }
+
+            double nsx = worldToScreenX(rotNode.pos.x, rotNode.pos.z);
+            double nsy = worldToScreenY(rotNode.pos.x, rotNode.pos.z);
+            double aimWX = screenToWorldX(nsx + keyRotateVirtDX, nsy + keyRotateVirtDY);
+            double aimWZ = screenToWorldZ(nsx + keyRotateVirtDX, nsy + keyRotateVirtDY);
+            double dist = Math.hypot(aimWX - rotNode.pos.x, aimWZ - rotNode.pos.z);
+            if (dist > 0.25) {
+                HandleGuideSnap hSnap = freeForm ? null : snapHandleBearing(rotNode.pos.x, rotNode.pos.z, aimWX, aimWZ, false);
+                float aimYaw = (hSnap != null)
+                        ? hSnap.yaw()
+                        : TrackNode.normalizeYaw(VecUtil.toYaw(new Vec3d(aimWX - rotNode.pos.x, 0.0, aimWZ - rotNode.pos.z)));
+                float targetNodeYaw = TrackNode.normalizeYaw(aimYaw + (keyRotateFlip180 ? 180f : 0f));
+                if (!keyRotateUndoPushed && GraphCompiler.angleDelta(targetNodeYaw, keyRotateOrigYaw) > 0.05f) {
+                    session.pushUndoSnapshot();
+                    keyRotateUndoPushed = true;
+                }
+                session.setNodeYawRaw(rotNode.id, targetNodeYaw, true);
+                if (freeForm && dist >= 1.0) {
+                    if (Double.isFinite(session.getSelectedHandleLength())) {
+                        if (!keyRotateUndoPushed) {
+                            session.pushUndoSnapshot();
+                            keyRotateUndoPushed = true;
+                        }
+                        session.setNodeHandleLengthRaw(rotNode.id, dist);
+                    }
+                    keyRotateOrbitPx = Math.max(36.0, Math.min(96.0, Math.hypot(keyRotateVirtDX, keyRotateVirtDY)));
+                }
+                activeHandleSnap = hSnap;
+                activeHandleOrigin = rotNode.pos;
+                activeHandleLen = freeForm ? dist : (keyRotateOrbitPx / Math.max(0.1, pixelsPerBlock));
+            } else {
+                activeHandleSnap = null;
+                activeHandleOrigin = rotNode.pos;
+                activeHandleLen = 0.0;
+            }
+
+            // Re-center hidden OS cursor only near screen edges so user can spin endlessly without per-frame warping
+            if (mouseX < 20.0 || mouseX > this.width - 20.0
+                    || mouseY < TOP_BAR_H + 20.0 || mouseY > this.height - BOTTOM_BAR_H - 20.0) {
+                double cx = this.width * 0.5;
+                double cy = this.height * 0.5;
+                warpCursorToGui(cx, cy);
+                keyRotateLastMouseX = cx;
+                keyRotateLastMouseY = cy;
+            }
+        }
     }
 
     private void cancelKeyHandleRotate(TrackGraphSession session) {
@@ -2725,6 +2843,9 @@ public class TrackMapScreen extends Screen {
             }
         }
 
+        // 2b. Update E-key handle rotation BEFORE ensureGeometryCache so curves rebuild on the exact same frame
+        updateKeyHandleRotate(session, mouseX, mouseY);
+
         // 3. Draw cached edges with viewport AABB culling & 4-tier zoom LOD
         double gauge = session.getBaseSettings().gauge.value();
         double gaugeScale = session.getBaseSettings().gauge.scale();
@@ -2881,59 +3002,13 @@ public class TrackMapScreen extends Screen {
             gg.fill(ix - 1, iy - 1, ix + 2, iy + 2, 0xFFFFFFFF);
         }
 
-        // 5a. Interactive E-key handle rotation update (cursor locked radially onto handle orbit ring)
+        // 5a. Interactive E-key handle rotation dial (pure render — updated before ensureGeometryCache)
         if (isKeyRotatingHandle) {
             TrackNode rotNode = session.getNode(keyRotateNodeId);
-            if (rotNode == null || session.getSelectedCount() != 1 || !Minecraft.getInstance().isWindowActive()) {
-                confirmKeyHandleRotate();
-            } else {
+            if (rotNode != null) {
                 double nsx = worldToScreenX(rotNode.pos.x, rotNode.pos.z);
                 double nsy = worldToScreenY(rotNode.pos.x, rotNode.pos.z);
-                boolean nodeOnScreen = nsx >= 0.0 && nsx <= this.width && nsy >= mapTop && nsy <= mapBottom;
                 boolean freeForm = Screen.hasAltDown();
-                double curMX = mouseX;
-                double curMY = mouseY;
-                double sdx = curMX - nsx;
-                double sdy = curMY - nsy;
-                double sdist = Math.hypot(sdx, sdy);
-                if (!freeForm && nodeOnScreen && sdist > 2.0 && Math.abs(sdist - keyRotateOrbitPx) > 1.5) {
-                    curMX = nsx + (sdx / sdist) * keyRotateOrbitPx;
-                    curMY = nsy + (sdy / sdist) * keyRotateOrbitPx;
-                    warpCursorToGui(curMX, curMY);
-                }
-
-                double aimWX = screenToWorldX(curMX, curMY);
-                double aimWZ = screenToWorldZ(curMX, curMY);
-                double dist = Math.hypot(aimWX - rotNode.pos.x, aimWZ - rotNode.pos.z);
-                if (dist > 0.25) {
-                    HandleGuideSnap hSnap = freeForm ? null : snapHandleBearing(rotNode.pos.x, rotNode.pos.z, aimWX, aimWZ, false);
-                    float aimYaw = (hSnap != null)
-                            ? hSnap.yaw()
-                            : TrackNode.normalizeYaw(VecUtil.toYaw(new Vec3d(aimWX - rotNode.pos.x, 0.0, aimWZ - rotNode.pos.z)));
-                    float targetNodeYaw = TrackNode.normalizeYaw(aimYaw + (keyRotateFlip180 ? 180f : 0f));
-                    if (!keyRotateUndoPushed && GraphCompiler.angleDelta(targetNodeYaw, keyRotateOrigYaw) > 0.05f) {
-                        session.pushUndoSnapshot();
-                        keyRotateUndoPushed = true;
-                    }
-                    session.setNodeYawRaw(rotNode.id, targetNodeYaw, true);
-                    if (freeForm && dist >= 1.0) {
-                        if (Double.isFinite(session.getSelectedHandleLength())) {
-                            if (!keyRotateUndoPushed) {
-                                session.pushUndoSnapshot();
-                                keyRotateUndoPushed = true;
-                            }
-                            session.setNodeHandleLengthRaw(rotNode.id, dist);
-                        }
-                        keyRotateOrbitPx = Math.max(36.0, Math.min(96.0, sdist));
-                    }
-                    activeHandleSnap = hSnap;
-                    activeHandleOrigin = rotNode.pos;
-                    activeHandleLen = freeForm ? dist : (keyRotateOrbitPx / Math.max(0.1, pixelsPerBlock));
-                } else {
-                    activeHandleSnap = null;
-                    activeHandleOrigin = rotNode.pos;
-                    activeHandleLen = 0.0;
-                }
 
                 // Circular orbit ring around node (dimmed when Alt free-form is active)
                 int ringCol = freeForm ? 0x33FFDD66 : 0x66FFDD66;
@@ -2956,21 +3031,21 @@ public class TrackMapScreen extends Screen {
                 gg.fill(inx - rr, iny - rr, inx - rr + 1, iny + rr + 1, 0xFFFFDD44);
                 gg.fill(inx + rr, iny - rr, inx + rr + 1, iny + rr + 1, 0xFFFFDD44);
 
-                // Handle spoke & knob (follows cursor freely on Alt, locked to orbit ring otherwise)
+                // Handle spoke & knob (follows virtual cursor freely on Alt, locked to orbit ring otherwise)
                 double knobSX;
                 double knobSY;
                 int spokeCol;
                 if (freeForm) {
-                    knobSX = curMX;
-                    knobSY = curMY;
+                    knobSX = nsx + keyRotateVirtDX;
+                    knobSY = nsy + keyRotateVirtDY;
                     spokeCol = 0xFFFFDD66;
                 } else {
                     Vec3d knobDir = VecUtil.fromYaw(1.0, rotNode.yaw);
                     double kdx = dirToScreenX(knobDir.x, knobDir.z);
                     double kdy = dirToScreenY(knobDir.x, knobDir.z);
                     double kn = Math.hypot(kdx, kdy);
-                    knobSX = kn > 1e-4 ? nsx + (kdx / kn) * keyRotateOrbitPx : curMX;
-                    knobSY = kn > 1e-4 ? nsy + (kdy / kn) * keyRotateOrbitPx : curMY;
+                    knobSX = kn > 1e-4 ? nsx + (kdx / kn) * keyRotateOrbitPx : (nsx + keyRotateVirtDX);
+                    knobSY = kn > 1e-4 ? nsy + (kdy / kn) * keyRotateOrbitPx : (nsy + keyRotateVirtDY);
                     spokeCol = activeHandleSnap != null ? 0xFF55FFFF : 0xFFFFAA22;
                 }
                 drawLine(gg, nsx, nsy, knobSX, knobSY, 0xCC000000, 4);
@@ -3967,7 +4042,7 @@ public class TrackMapScreen extends Screen {
         String bannerText = null;
         int bannerColor = 0xFF66FFAA;
         if (isKeyRotatingHandle) {
-            bannerText = "ROTATE HANDLE · Move: aim · Alt: freeform · Scroll: len · Click/E: apply · Esc/RMB: cancel";
+            bannerText = "ROTATE HANDLE · Move: aim · Alt: freeform · Scroll: len · RMB: pan · Click/E: apply · Esc: cancel";
             bannerColor = 0xFFFFDD66;
         } else if (session.getEdgeCount() > 0 && session.hasOriginConflict()) {
             bannerText = "CONFLICT: [ORIGIN OVERLAP] — nudge node 1 block!";
@@ -6243,8 +6318,14 @@ public class TrackMapScreen extends Screen {
                 }
                 return true;
             }
-            if (button == 1) {
-                cancelKeyHandleRotate(TrackGraphSession.get());
+            if (button == 1 || button == 2) {
+                isPanning = true;
+                panButton = button;
+                panMoved = false;
+                panStartMouseX = mx;
+                panStartMouseY = my;
+                panLastX = mx;
+                panLastZ = my;
                 return true;
             }
             return true;
@@ -7151,6 +7232,11 @@ public class TrackMapScreen extends Screen {
             int releasedBtn = panButton;
             isPanning = false;
             panButton = -1;
+            if (isKeyRotatingHandle) {
+                keyRotateLastMouseX = mx;
+                keyRotateLastMouseY = my;
+                return true;
+            }
             if (releasedBtn == 1 && !panMoved) {
                 TrackGraphSession session = TrackGraphSession.get();
                 if (toolMode == ToolMode.PEN) {
@@ -7901,6 +7987,7 @@ public class TrackMapScreen extends Screen {
         if (isKeyRotatingHandle) {
             confirmKeyHandleRotate();
         }
+        setCursorHiddenForRotate(false);
         StudioGuiScale.restoreVanillaScale(Minecraft.getInstance());
         super.onClose();
     }
