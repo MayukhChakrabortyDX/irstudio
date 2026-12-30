@@ -141,11 +141,15 @@ public class CommitGraphPacket extends Packet {
     }
 
     static void avoidTileRailCollision(World world, BuilderBase builder, Set<Vec3i> claimed) {
+        avoidTileRailCollision(world, builder, claimed, null);
+    }
+
+    static void avoidTileRailCollision(World world, BuilderBase builder, Set<Vec3i> claimed, Set<Vec3i> avoidPositions) {
         if (builder instanceof BuilderSwitchAccess sw) {
             BuilderIterator sb = sw.irtrackstudio$getStraightBuilder();
             BuilderIterator tb = sw.irtrackstudio$getTurnBuilder();
-            avoidIteratorTileRailCollision(world, sb, claimed);
-            avoidIteratorTileRailCollision(world, tb, claimed);
+            avoidIteratorTileRailCollision(world, sb, claimed, avoidPositions);
+            avoidIteratorTileRailCollision(world, tb, claimed, null);
             Vec3i straightParent = sb.getParentPos();
             for (TrackBase t : tb.getTracksForRender()) {
                 if (t instanceof TrackRail) {
@@ -155,7 +159,7 @@ public class CommitGraphPacket extends Packet {
             return;
         }
         if (builder instanceof BuilderIterator it) {
-            avoidIteratorTileRailCollision(world, it, claimed);
+            avoidIteratorTileRailCollision(world, it, claimed, avoidPositions);
             return;
         }
         for (TrackBase t : builder.getTracksForRender()) {
@@ -165,7 +169,7 @@ public class CommitGraphPacket extends Packet {
         }
     }
 
-    private static void avoidIteratorTileRailCollision(World world, BuilderIterator builder, Set<Vec3i> claimed) {
+    private static void avoidIteratorTileRailCollision(World world, BuilderIterator builder, Set<Vec3i> claimed, Set<Vec3i> avoidPositions) {
         List<TrackBase> tracks = builder.getTracksForRender();
         int railIdx = -1;
         for (int i = 0; i < tracks.size(); i++) {
@@ -177,9 +181,13 @@ public class CommitGraphPacket extends Packet {
         if (railIdx >= 0) {
             TrackBase rail = tracks.get(railIdx);
             Vec3i railPos = rail.getPos();
-            if (claimed.contains(railPos) || world.getBlockEntity(railPos, TileRail.class) != null) {
-                int bestGagIdx = -1;
-                long bestDistSq = Long.MAX_VALUE;
+            boolean hardCollision = claimed.contains(railPos) || world.getBlockEntity(railPos, TileRail.class) != null;
+            boolean softAvoid = avoidPositions != null && avoidPositions.contains(railPos);
+            if (hardCollision || softAvoid) {
+                int bestCleanIdx = -1;
+                long bestCleanDistSq = Long.MAX_VALUE;
+                int bestFallbackIdx = -1;
+                long bestFallbackDistSq = Long.MAX_VALUE;
                 for (int i = 0; i < tracks.size(); i++) {
                     TrackBase candidate = tracks.get(i);
                     if (!(candidate instanceof TrackGag)) {
@@ -193,13 +201,20 @@ public class CommitGraphPacket extends Packet {
                     long dy = gagPos.y - railPos.y;
                     long dz = gagPos.z - railPos.z;
                     long distSq = dx * dx + dy * dy + dz * dz;
-                    if (distSq < bestDistSq) {
-                        bestDistSq = distSq;
-                        bestGagIdx = i;
+                    boolean avoided = avoidPositions != null && avoidPositions.contains(gagPos);
+                    if (!avoided) {
+                        if (distSq < bestCleanDistSq) {
+                            bestCleanDistSq = distSq;
+                            bestCleanIdx = i;
+                        }
+                    } else if (distSq < bestFallbackDistSq) {
+                        bestFallbackDistSq = distSq;
+                        bestFallbackIdx = i;
                     }
                 }
-                if (bestGagIdx >= 0) {
-                    TrackBase gag = tracks.get(bestGagIdx);
+                int chosenGagIdx = bestCleanIdx >= 0 ? bestCleanIdx : (hardCollision ? bestFallbackIdx : -1);
+                if (chosenGagIdx >= 0) {
+                    TrackBase gag = tracks.get(chosenGagIdx);
                     Vec3i gagPos = gag.getPos();
                     Vec3i oldRel = railPos.subtract(builder.pos);
                     Vec3i newRel = gagPos.subtract(builder.pos);
@@ -216,7 +231,7 @@ public class CommitGraphPacket extends Packet {
                     replacementRail.setScaleModel(gag.isScaleModel());
 
                     tracks.set(railIdx, replacementGag);
-                    tracks.set(bestGagIdx, replacementRail);
+                    tracks.set(chosenGagIdx, replacementRail);
                     builder.setParentPos(newRel);
                 }
             }

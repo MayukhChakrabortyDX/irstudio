@@ -1,6 +1,7 @@
 package com.irtrackstudio.net;
 
 import cam72cam.immersiverailroading.Config.ConfigDamage;
+import cam72cam.immersiverailroading.library.TrackItems;
 import cam72cam.immersiverailroading.track.BuilderBase;
 import cam72cam.immersiverailroading.track.TrackBase;
 import cam72cam.immersiverailroading.track.TrackGag;
@@ -238,7 +239,20 @@ public final class ServerBuildQueue {
                             stage = Stage.DONE;
                             return true;
                         }
-                        CommitGraphPacket.avoidTileRailCollision(world, builder, claimedTileRailPositions);
+                        Set<Vec3i> avoidPositions = null;
+                        if (info.settings.type == TrackItems.SWITCH && cursor + 1 < total) {
+                            CompiledPiece nextPiece = pieces.get(cursor + 1);
+                            if (nextPiece.attachToParentSwitch() && nextPiece.originPos().equals(piece.originPos())) {
+                                BuilderBase childPreview = nextPiece.info().getBuilder(world, nextPiece.originPos());
+                                if (childPreview != null) {
+                                    avoidPositions = new HashSet<>();
+                                    for (TrackBase t : childPreview.getTracksForRender()) {
+                                        avoidPositions.add(t.getPos());
+                                    }
+                                }
+                            }
+                        }
+                        CommitGraphPacket.avoidTileRailCollision(world, builder, claimedTileRailPositions, avoidPositions);
                         List<TrackBase> tracks = builder.getTracksForRender();
 
                         // Allow close-range junctions (different originPos with overlapping TrackGags)

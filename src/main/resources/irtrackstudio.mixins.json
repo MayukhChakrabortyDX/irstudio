@@ -6,7 +6,8 @@
   "mixins": [
     "RailInfoMixin",
     "BuilderIteratorMixin",
-    "BuilderSwitchMixin"
+    "BuilderSwitchMixin",
+    "TileRailBaseMixin"
   ],
   "client": [
     "RailBaseModelMixin"
