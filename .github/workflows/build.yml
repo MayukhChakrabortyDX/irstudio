@@ -7,8 +7,12 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  build-1-21-1-neoforge:
+    name: Build (1.21.1 NeoForge 21.1.216)
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 1.21.1_NeoForge_21.1.216
 
     steps:
       - name: Checkout repository
@@ -31,7 +35,7 @@ jobs:
       - name: Upload built JAR
         uses: actions/upload-artifact@v4
         with:
-          name: IRTrackStudio-jar
+          name: IRTrackStudio-1.21.1-neoforge-jar
           path: |
-            build/libs/*.jar
-            !build/libs/*-sources.jar
+            1.21.1_NeoForge_21.1.216/build/libs/*.jar
+            !1.21.1_NeoForge_21.1.216/build/libs/*-sources.jar

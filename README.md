@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src/main/resources/logo.png" alt="IR Track Studio Logo" width="128" height="128" />
+  <img src="1.21.1_NeoForge_21.1.216/src/main/resources/logo.png" alt="IR Track Studio Logo" width="128" height="128" />
 </p>
 
 # IR Track Studio
@@ -64,20 +64,22 @@ Design complex double crossovers, curved switches, multi-track yards, smooth slo
 Requires **JDK 21**.
 
 ```bash
+cd 1.21.1_NeoForge_21.1.216
 ./gradlew build
 ```
 
 On Windows:
 
 ```powershell
+cd 1.21.1_NeoForge_21.1.216
 .\gradlew.bat build
 ```
 
-The built JAR will be output to `build/libs/IRTrackStudio-1.21.1-neoforge-0.1.2.jar`.
+The built JAR will be output to `1.21.1_NeoForge_21.1.216/build/libs/IRTrackStudio-1.21.1-neoforge-0.1.2.jar`.
 
 ## Release Cycle
 
-IR Track Studio follows a weekly release cycle with new updates published every **Sunday** (upcoming: **`v0.1.2`**). See [CHANGELOG.md](CHANGELOG.md) for unreleased changes queued for the next release.
+IR Track Studio follows a weekly release cycle with new updates published every **Sunday**. See [CHANGELOG.md](CHANGELOG.md) for recent and unreleased changes.
 
 ## License
 

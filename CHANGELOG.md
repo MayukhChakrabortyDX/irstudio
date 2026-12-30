@@ -2,7 +2,7 @@
 
 All notable changes to **IR Track Studio** will be documented in this file.
 
-## [0.1.2] - Unreleased
+## [0.1.2] - 2026-12-30
 
 ### Changed
 - **Pen Single Default & Unified Tangent Arc**: Pen tool now defaults to `[5 Single]` structure mode, and `2 Arc` always previews & places tangent circular arcs from new nodes (automatically inheriting compass/guide tangent yaw when anchored on a guide).
