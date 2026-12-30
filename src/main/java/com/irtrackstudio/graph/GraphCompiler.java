@@ -1,0 +1,1116 @@
+package com.irtrackstudio.graph;
+
+import cam72cam.immersiverailroading.items.nbt.RailSettings;
+import cam72cam.immersiverailroading.library.Gauge;
+import cam72cam.immersiverailroading.library.SwitchState;
+import cam72cam.immersiverailroading.library.TrackDirection;
+import cam72cam.immersiverailroading.library.TrackItems;
+import cam72cam.immersiverailroading.library.TrackPositionType;
+import cam72cam.immersiverailroading.library.TrackSmoothing;
+import cam72cam.immersiverailroading.util.PlacementInfo;
+import cam72cam.immersiverailroading.util.RailInfo;
+import cam72cam.immersiverailroading.util.VecUtil;
+import cam72cam.mod.item.ItemStack;
+import cam72cam.mod.math.Vec3d;
+import cam72cam.mod.math.Vec3i;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Deterministic two-pass bidirected port-graph compiler for IR Track Studio.
+ *
+ * Every TrackNode defines an axial tangent (node.yaw) with two independent ports:
+ *   - port +1: departs along node.yaw
+ *   - port -1: departs along node.yaw + 180°
+ *
+ * Switches are derived purely from port incidence (degree >= 2 on a port),
+ * never from insertion order or chord-sign guessing:
+ *   - Pass 1: emits all turnout ports (parent strictly before child).
+ *   - Pass 2: emits every remaining unhandled edge exactly once.
+ */
+public final class GraphCompiler {
+    public static final double MAX_PIECE_LENGTH = 96.0;
+    private static final float COLLINEAR_DEG_THRESHOLD = 1.5f;
+    private static final double INTEGER_LEN_EPSILON = 0.05;
+
+    private GraphCompiler() {
+    }
+
+    public static RailSettings defaultSettings() {
+        return new RailSettings(
+                Gauge.from(Gauge.STANDARD),
+                "default",
+                TrackItems.CUSTOM,
+                10,
+                90f,
+                1f,
+                TrackPositionType.SMOOTH,
+                TrackSmoothing.BOTH,
+                TrackDirection.NONE,
+                ItemStack.EMPTY,
+                ItemStack.EMPTY,
+                false,
+                false,
+                1,
+                1
+        );
+    }
+
+    private record PortKey(int nodeId, int side) {
+    }
+
+    private record CubicGeom(Vec3d p0, Vec3d p1, Vec3d p2, Vec3d p3, float startYaw, float endYawBack) {
+    }
+
+    private record TurnoutPlan(
+            PortKey portKey,
+            TrackNode root,
+            float fwdYaw,
+            TrackEdge mainEdge,
+            TrackEdge divEdge
+    ) {
+    }
+
+    /**
+     * Returns all node IDs that have 3 or more edges sharing a single port
+     * (exceeding native IR's 2-way switch limit per TileRail parent).
+     */
+    public static Set<Integer> findOverloadedSwitchNodes(TrackGraphSession session) {
+        Map<PortKey, List<TrackEdge>> portEdges = buildPortMap(session);
+        Set<Integer> overloaded = new LinkedHashSet<>();
+        for (Map.Entry<PortKey, List<TrackEdge>> entry : portEdges.entrySet()) {
+            if (entry.getValue().size() >= 3) {
+                overloaded.add(entry.getKey().nodeId());
+            }
+        }
+        return overloaded;
+    }
+
+    private static Map<PortKey, List<TrackEdge>> buildPortMap(TrackGraphSession session) {
+        Map<PortKey, List<TrackEdge>> portEdges = new LinkedHashMap<>();
+        for (TrackEdge edge : session.getEdges()) {
+            TrackNode a = session.getNode(edge.nodeAId);
+            TrackNode b = session.getNode(edge.nodeBId);
+            if (a == null || b == null) {
+                continue;
+            }
+            if (b.pos.subtract(a.pos).lengthSquared() < 1.0) {
+                continue;
+            }
+            portEdges.computeIfAbsent(new PortKey(a.id, edge.portA), k -> new ArrayList<>()).add(edge);
+            portEdges.computeIfAbsent(new PortKey(b.id, edge.portB), k -> new ArrayList<>()).add(edge);
+        }
+        return portEdges;
+    }
+
+    public static List<CompiledPiece> compileSession(TrackGraphSession session) {
+        List<CompiledPiece> pieces = new ArrayList<>();
+        Set<Vec3i> usedOrigins = new HashSet<>();
+        Set<Integer> handledEdgeIds = new HashSet<>();
+        RailSettings baseSettings = session.getBaseSettings();
+        double curvosity = baseSettings.curvosity;
+
+        // Step A: Build port incidence map across all valid edges.
+        Map<PortKey, List<TrackEdge>> portEdges = buildPortMap(session);
+        Map<Integer, Double> nodeGrades = computeNodeVerticalGrades(session, portEdges);
+        TrackSmoothing smoothing = baseSettings.smoothing != null ? baseSettings.smoothing : TrackSmoothing.BOTH;
+
+        // Step B: Analyze every turnout port (degree >= 2) deterministically.
+        List<PortKey> turnoutKeys = new ArrayList<>();
+        for (Map.Entry<PortKey, List<TrackEdge>> entry : portEdges.entrySet()) {
+            if (entry.getValue().size() >= 2) {
+                turnoutKeys.add(entry.getKey());
+            }
+        }
+        turnoutKeys.sort(Comparator.comparingInt(PortKey::nodeId).thenComparingInt(PortKey::side));
+
+        List<TurnoutPlan> plans = new ArrayList<>(turnoutKeys.size());
+        Map<Integer, Set<PortKey>> edgeConsumers = new HashMap<>();
+        Set<Integer> turnoutNodeIds = new HashSet<>();
+
+        for (PortKey pk : turnoutKeys) {
+            TrackNode root = session.getNode(pk.nodeId());
+            if (root == null) {
+                continue;
+            }
+            float fwdYaw = pk.side() >= 0 ? root.yaw : TrackNode.normalizeYaw(root.yaw + 180f);
+            List<TrackEdge> incident = portEdges.get(pk);
+            if (incident == null || incident.size() < 2) {
+                continue;
+            }
+
+            TrackEdge mainEdge = selectMainEdge(session, root, incident, curvosity);
+            TrackEdge divEdge = selectDivergingEdge(incident, mainEdge);
+            if (mainEdge == null || divEdge == null) {
+                continue;
+            }
+
+            plans.add(new TurnoutPlan(pk, root, fwdYaw, mainEdge, divEdge));
+            turnoutNodeIds.add(root.id);
+
+            // Unified stub-free turnout model: ALWAYS consume both mainEdge and divEdge
+            // so no vanilla BuilderSwitch straight stock spears ever overshoot close switches.
+            edgeConsumers.computeIfAbsent(mainEdge.id, k -> new HashSet<>()).add(pk);
+            edgeConsumers.computeIfAbsent(divEdge.id, k -> new HashSet<>()).add(pk);
+        }
+
+        // Step C (Pass 1): Emit every turnout port in strict parent-before-child order
+        // through our unified RailInfoMixin path (exact length, zero overshoot spears).
+        for (TurnoutPlan tp : plans) {
+            TrackNode mainOther = session.getNode(tp.mainEdge().otherNodeId(tp.root().id));
+            TrackNode divOther = session.getNode(tp.divEdge().otherNodeId(tp.root().id));
+            if (mainOther == null || divOther == null) {
+                continue;
+            }
+            CubicGeom mainG = resolveLeg(tp.mainEdge(), tp.root(), mainOther, curvosity, edgeConsumers, smoothing, nodeGrades);
+            CubicGeom divG = resolveLeg(tp.divEdge(), tp.root(), divOther, curvosity, edgeConsumers, smoothing, nodeGrades);
+            handledEdgeIds.add(tp.mainEdge().id);
+            handledEdgeIds.add(tp.divEdge().id);
+
+            double mainArcLen = approximateArcLength(mainG);
+            List<CubicGeom> mainTail = java.util.Collections.emptyList();
+            if (mainArcLen > MAX_PIECE_LENGTH) {
+                int mainSegs = (int) Math.ceil(mainArcLen / MAX_PIECE_LENGTH);
+                List<CubicGeom> mainSubs = subdivideCubic(mainG, mainSegs);
+                mainG = mainSubs.get(0);
+                mainTail = mainSubs.subList(1, mainSubs.size());
+            }
+
+            double divArcLen = approximateArcLength(divG);
+            List<CubicGeom> divTail = java.util.Collections.emptyList();
+            if (divArcLen > MAX_PIECE_LENGTH) {
+                int divSegs = (int) Math.ceil(divArcLen / MAX_PIECE_LENGTH);
+                List<CubicGeom> divSubs = subdivideCubic(divG, divSegs);
+                divG = divSubs.get(0);
+                divTail = divSubs.subList(1, divSubs.size());
+            }
+
+            Vec3i originPos = floorVec(tp.root().pos);
+            Vec3d rel0 = tp.root().pos.subtract(originPos);
+
+            // Parent main route: SWITCH + customInfo.direction = LEFT triggers RailInfoMixin -> BuilderCubicCurve!
+            double mainDist = mainG.p3().subtract(mainG.p0()).length();
+            RailSettings parentSettings = baseSettings.with(b -> {
+                b.type = TrackItems.SWITCH;
+                b.length = Math.max(2, (int) Math.ceil(mainDist) + 1);
+            });
+            PlacementInfo parentStart = new PlacementInfo(rel0, TrackDirection.NONE, mainG.startYaw(), mainG.p1().subtract(originPos));
+            PlacementInfo parentEnd = new PlacementInfo(mainG.p3().subtract(originPos), TrackDirection.LEFT, mainG.endYawBack(), mainG.p2().subtract(originPos));
+            CompiledPiece parentPiece = new CompiledPiece(
+                    new RailInfo(parentSettings, parentStart, parentEnd, SwitchState.NONE, SwitchState.NONE, 0),
+                    originPos,
+                    false
+            );
+
+            // Child diverging leg: exact curvature-difference handedness, attaches onto parent immediately after!
+            double divDist = divG.p3().subtract(divG.p0()).length();
+            TrackDirection brDir = computeDirectionByCurvature(divG, mainG, mainG.startYaw());
+            RailSettings childSettings = baseSettings.with(b -> {
+                b.type = TrackItems.CUSTOM;
+                b.length = Math.max(2, (int) Math.ceil(divDist) + 1);
+            });
+            PlacementInfo childStart = new PlacementInfo(rel0, brDir, divG.startYaw(), divG.p1().subtract(originPos));
+            PlacementInfo childEnd = new PlacementInfo(divG.p3().subtract(originPos), TrackDirection.NONE, divG.endYawBack(), divG.p2().subtract(originPos));
+            CompiledPiece childPiece = new CompiledPiece(
+                    new RailInfo(childSettings, childStart, childEnd, SwitchState.NONE, SwitchState.NONE, 0),
+                    originPos,
+                    true
+            );
+
+            usedOrigins.add(originPos);
+            pieces.add(parentPiece);
+            pieces.add(childPiece);
+
+            for (CubicGeom tail : mainTail) {
+                CompiledPiece p = compileCubicPiece(tail, baseSettings);
+                if (p != null) {
+                    usedOrigins.add(p.originPos());
+                    pieces.add(p);
+                }
+            }
+            for (CubicGeom tail : divTail) {
+                CompiledPiece p = compileCubicPiece(tail, baseSettings);
+                if (p != null) {
+                    usedOrigins.add(p.originPos());
+                    pieces.add(p);
+                }
+            }
+        }
+
+        // Step D (Pass 2): Emit every remaining unhandled edge exactly once.
+        for (TrackEdge edge : session.getEdges()) {
+            if (handledEdgeIds.contains(edge.id)) {
+                continue;
+            }
+            handledEdgeIds.add(edge.id);
+            TrackNode a = session.getNode(edge.nodeAId);
+            TrackNode b = session.getNode(edge.nodeBId);
+            if (a == null || b == null) {
+                continue;
+            }
+
+            boolean preferReverse = turnoutNodeIds.contains(a.id) && !turnoutNodeIds.contains(b.id);
+            List<CompiledPiece> emitted = preferReverse
+                    ? compilePlainEdgeSubdivided(edge, b, a, false, baseSettings, nodeGrades)
+                    : compilePlainEdgeSubdivided(edge, a, b, true, baseSettings, nodeGrades);
+
+            if (emitted.size() == 1) {
+                CompiledPiece piece = emitted.get(0);
+                if (usedOrigins.contains(piece.originPos())) {
+                    CompiledPiece flipped = preferReverse
+                            ? compilePlainEdge(edge, a, b, true, baseSettings, nodeGrades)
+                            : compilePlainEdge(edge, b, a, false, baseSettings, nodeGrades);
+                    if (flipped != null && !usedOrigins.contains(flipped.originPos())) {
+                        piece = flipped;
+                    }
+                }
+                usedOrigins.add(piece.originPos());
+                pieces.add(piece);
+            } else {
+                for (CompiledPiece piece : emitted) {
+                    usedOrigins.add(piece.originPos());
+                    pieces.add(piece);
+                }
+            }
+        }
+
+        return pieces;
+    }
+
+    private static TrackEdge selectMainEdge(TrackGraphSession session, TrackNode root, List<TrackEdge> incident, double curvosity) {
+        List<TrackEdge> sorted = new ArrayList<>(incident);
+        sorted.sort(Comparator.comparingInt(e -> e.id));
+
+        // 1. Prefer any geometrically straight edge (isSwitchMain first, then longest).
+        TrackEdge bestStraight = null;
+        double bestStraightLen = -1.0;
+        for (TrackEdge e : sorted) {
+            TrackNode other = session.getNode(e.otherNodeId(root.id));
+            if (other == null || !isGeometricallyStraight(e, root, other)) {
+                continue;
+            }
+            double len = other.pos.subtract(root.pos).lengthSquared();
+            boolean better = (bestStraight == null)
+                    || (e.isSwitchMain && !bestStraight.isSwitchMain)
+                    || (e.isSwitchMain == bestStraight.isSwitchMain && len > bestStraightLen);
+            if (better) {
+                bestStraight = e;
+                bestStraightLen = len;
+            }
+        }
+        if (bestStraight != null) {
+            return bestStraight;
+        }
+
+        // 2. Curved turnout: prefer non-SWITCH_DIVERGING, then isSwitchMain, then lowest |kappa(0)|.
+        TrackEdge bestCurve = null;
+        double bestAbsK = Double.POSITIVE_INFINITY;
+        for (TrackEdge e : sorted) {
+            TrackNode other = session.getNode(e.otherNodeId(root.id));
+            if (other == null) {
+                continue;
+            }
+            CubicGeom g = edgeCubicFrom(e, root, other, curvosity);
+            double absK = Math.abs(signedInitialCurvature(g.p0(), g.p1(), g.p2(), g.startYaw()));
+            if (bestCurve == null) {
+                bestCurve = e;
+                bestAbsK = absK;
+                continue;
+            }
+            boolean eNonDiv = e.kind != TrackEdge.EdgeKind.SWITCH_DIVERGING;
+            boolean bNonDiv = bestCurve.kind != TrackEdge.EdgeKind.SWITCH_DIVERGING;
+            if (eNonDiv != bNonDiv) {
+                if (eNonDiv) {
+                    bestCurve = e;
+                    bestAbsK = absK;
+                }
+                continue;
+            }
+            if (e.isSwitchMain != bestCurve.isSwitchMain) {
+                if (e.isSwitchMain) {
+                    bestCurve = e;
+                    bestAbsK = absK;
+                }
+                continue;
+            }
+            if (absK < bestAbsK - 1e-6) {
+                bestCurve = e;
+                bestAbsK = absK;
+            }
+        }
+        return bestCurve;
+    }
+
+    private static TrackEdge selectDivergingEdge(List<TrackEdge> incident, TrackEdge mainEdge) {
+        TrackEdge best = null;
+        for (TrackEdge e : incident) {
+            if (mainEdge != null && e.id == mainEdge.id) {
+                continue;
+            }
+            if (best == null || e.id < best.id) {
+                best = e;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Computes a C1-continuous axial vertical grade (dy / dxz) for every node along +node.yaw
+     * (port -1 -> node -> port +1) using Fritsch-Carlson monotone harmonic means and clamping.
+     */
+    public static Map<Integer, Double> computeNodeVerticalGrades(TrackGraphSession session) {
+        return computeNodeVerticalGrades(session, buildPortMap(session));
+    }
+
+    private static Map<Integer, Double> computeNodeVerticalGrades(
+            TrackGraphSession session,
+            Map<PortKey, List<TrackEdge>> portEdges
+    ) {
+        double curvosity = session.getBaseSettings().curvosity;
+        Map<Integer, Double> grades = new HashMap<>();
+        for (TrackNode node : session.getNodes()) {
+            List<TrackEdge> plusEdges = portEdges.get(new PortKey(node.id, 1));
+            List<TrackEdge> minusEdges = portEdges.get(new PortKey(node.id, -1));
+            if (plusEdges == null || plusEdges.isEmpty() || minusEdges == null || minusEdges.isEmpty()) {
+                grades.put(node.id, 0.0);
+                continue;
+            }
+
+            Double gPlus = representativePortGrade(session, node, plusEdges, 1, curvosity);
+            Double gMinus = representativePortGrade(session, node, minusEdges, -1, curvosity);
+            if (gPlus == null || gMinus == null
+                    || Math.abs(gMinus) < 1e-4
+                    || Math.abs(gPlus) < 1e-4
+                    || gMinus * gPlus <= 0.0) {
+                grades.put(node.id, 0.0);
+                continue;
+            }
+
+            double m = (2.0 * gMinus * gPlus) / (gMinus + gPlus);
+            double maxAbsM = Double.POSITIVE_INFINITY;
+            for (TrackEdge e : plusEdges) {
+                maxAbsM = Math.min(maxAbsM, maxNodeGradeForEdge(session, node, e, curvosity));
+            }
+            for (TrackEdge e : minusEdges) {
+                maxAbsM = Math.min(maxAbsM, maxNodeGradeForEdge(session, node, e, curvosity));
+            }
+            if (m > maxAbsM) {
+                m = maxAbsM;
+            } else if (m < -maxAbsM) {
+                m = -maxAbsM;
+            }
+            grades.put(node.id, m);
+        }
+        return grades;
+    }
+
+    private static Double representativePortGrade(
+            TrackGraphSession session,
+            TrackNode node,
+            List<TrackEdge> edges,
+            int portSign,
+            double curvosity
+    ) {
+        Double best = null;
+        for (TrackEdge e : edges) {
+            TrackNode other = session.getNode(e.otherNodeId(node.id));
+            if (other == null) {
+                continue;
+            }
+            double lenXZ = approximateHorizontalArcLength(e, node, other, curvosity);
+            double g = portSign >= 0
+                    ? (other.pos.y - node.pos.y) / lenXZ
+                    : (node.pos.y - other.pos.y) / lenXZ;
+            if (best == null || Math.abs(g) < Math.abs(best)) {
+                best = g;
+            }
+        }
+        return best;
+    }
+
+    private static double maxNodeGradeForEdge(
+            TrackGraphSession session,
+            TrackNode node,
+            TrackEdge e,
+            double curvosity
+    ) {
+        TrackNode other = session.getNode(e.otherNodeId(node.id));
+        if (other == null) {
+            return Double.POSITIVE_INFINITY;
+        }
+        double absDy = Math.abs(other.pos.y - node.pos.y);
+        if (absDy < 0.05) {
+            return 0.0;
+        }
+        boolean forward = (e.nodeAId == node.id);
+        double hN;
+        if (e.kind == TrackEdge.EdgeKind.STRAIGHT) {
+            double distXZ = Math.hypot(other.pos.x - node.pos.x, other.pos.z - node.pos.z);
+            hN = Math.max(1.0, distXZ / 3.0);
+        } else {
+            double rawH = forward ? e.handleLenA : e.handleLenB;
+            if (rawH > 0.1) {
+                hN = rawH;
+            } else {
+                float yawFrom = forward ? e.departureYawAtA(node) : e.departureYawAtB(node);
+                float yawToBack = forward ? e.departureYawAtB(other) : e.departureYawAtA(other);
+                hN = defaultHandles(node.pos, yawFrom, other.pos, yawToBack, curvosity)[0];
+            }
+        }
+        return (0.65 * absDy) / Math.max(0.5, hN);
+    }
+
+    private static double approximateHorizontalArcLength(TrackEdge e, TrackNode from, TrackNode to, double curvosity) {
+        if (e.kind == TrackEdge.EdgeKind.STRAIGHT) {
+            return Math.max(1.0, Math.hypot(to.pos.x - from.pos.x, to.pos.z - from.pos.z));
+        }
+        CubicGeom g = edgeCubicFrom(e, from, to, curvosity);
+        double len = 0.0;
+        Vec3d prev = g.p0();
+        int steps = 24;
+        for (int i = 1; i <= steps; i++) {
+            Vec3d curr = TrackGraphSession.evalCubic(g.p0(), g.p1(), g.p2(), g.p3(), i / (double) steps);
+            len += Math.hypot(curr.x - prev.x, curr.z - prev.z);
+            prev = curr;
+        }
+        return Math.max(1.0, len);
+    }
+
+    /**
+     * Returns the exact compiled cubic Bézier control points {p0, p1, p2, p3} for an edge
+     * so previews and elevation profile charts match server-side track geometry identically.
+     */
+    public static Vec3d[] computeEdgeControlPoints(
+            TrackGraphSession session,
+            TrackEdge edge,
+            Map<Integer, Double> nodeGrades
+    ) {
+        TrackNode a = session.getNode(edge.nodeAId);
+        TrackNode b = session.getNode(edge.nodeBId);
+        if (a == null || b == null) {
+            return null;
+        }
+        var settings = session.getBaseSettings();
+        TrackSmoothing smoothing = settings.smoothing != null ? settings.smoothing : TrackSmoothing.BOTH;
+        CubicGeom g = edgeCubicFrom(edge, a, b, settings.curvosity, smoothing, nodeGrades);
+        return new Vec3d[]{g.p0(), g.p1(), g.p2(), g.p3()};
+    }
+
+    private static CubicGeom applyVerticalProfile(
+            CubicGeom flatGeom,
+            TrackEdge e,
+            TrackNode from,
+            TrackNode to,
+            TrackSmoothing smoothing,
+            Map<Integer, Double> nodeGrades
+    ) {
+        Vec3d p0 = flatGeom.p0();
+        Vec3d p1 = flatGeom.p1();
+        Vec3d p2 = flatGeom.p2();
+        Vec3d p3 = flatGeom.p3();
+        double dy = p3.y - p0.y;
+        if (Math.abs(dy) < 0.05) {
+            return flatGeom;
+        }
+
+        double d1 = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+        double d2 = Math.hypot(p2.x - p1.x, p2.z - p1.z);
+        double d3 = Math.hypot(p3.x - p2.x, p3.z - p2.z);
+        double total = d1 + d2 + d3;
+
+        TrackSmoothing mode = smoothing != null ? smoothing : TrackSmoothing.BOTH;
+        double dy1;
+        double dy2;
+        switch (mode) {
+            case NEITHER -> {
+                dy1 = (total > 1e-6) ? (d1 / total) * dy : dy / 3.0;
+                dy2 = (total > 1e-6) ? -(d3 / total) * dy : -dy / 3.0;
+            }
+            case NEAR -> {
+                dy1 = 0.0;
+                dy2 = (d2 + d3 > 1e-6) ? -(d3 / (d2 + d3)) * dy : 0.0;
+            }
+            case FAR -> {
+                dy1 = (d1 + d2 > 1e-6) ? (d1 / (d1 + d2)) * dy : 0.0;
+                dy2 = 0.0;
+            }
+            case BOTH -> {
+                boolean forward = (e != null && e.nodeAId == from.id);
+                int portFrom = (e != null) ? (forward ? e.portA : e.portB) : 1;
+                int portTo = (e != null) ? (forward ? e.portB : e.portA) : -1;
+                double mFromNode = (nodeGrades != null && from != null) ? nodeGrades.getOrDefault(from.id, 0.0) : 0.0;
+                double mToNode = (nodeGrades != null && to != null) ? nodeGrades.getOrDefault(to.id, 0.0) : 0.0;
+                double mStart = portFrom >= 0 ? mFromNode : -mFromNode;
+                double mEnd = portTo < 0 ? mToNode : -mToNode;
+                dy1 = mStart * d1;
+                dy2 = -mEnd * d3;
+                if (dy1 * dy < 0.0) {
+                    dy1 = 0.0;
+                }
+                if ((-dy2) * dy < 0.0) {
+                    dy2 = 0.0;
+                }
+            }
+            default -> {
+                dy1 = 0.0;
+                dy2 = 0.0;
+            }
+        }
+
+        return new CubicGeom(p0, p1.add(0, dy1, 0), p2.add(0, dy2, 0), p3, flatGeom.startYaw(), flatGeom.endYawBack());
+    }
+
+    private static CubicGeom resolveLeg(
+            TrackEdge e,
+            TrackNode from,
+            TrackNode to,
+            double curvosity,
+            Map<Integer, Set<PortKey>> edgeConsumers,
+            TrackSmoothing smoothing,
+            Map<Integer, Double> nodeGrades
+    ) {
+        CubicGeom g = edgeCubicFrom(e, from, to, curvosity, smoothing, nodeGrades);
+        Set<PortKey> consumers = edgeConsumers.get(e.id);
+        if (consumers != null && consumers.size() >= 2) {
+            return splitHalfFromStart(g);
+        }
+        return g;
+    }
+
+    private static CubicGeom edgeCubicFrom(TrackEdge e, TrackNode from, TrackNode to, double curvosity) {
+        return edgeCubicFrom(e, from, to, curvosity, TrackSmoothing.BOTH, java.util.Collections.emptyMap());
+    }
+
+    private static CubicGeom edgeCubicFrom(
+            TrackEdge e,
+            TrackNode from,
+            TrackNode to,
+            double curvosity,
+            TrackSmoothing smoothing,
+            Map<Integer, Double> nodeGrades
+    ) {
+        boolean forward = (e.nodeAId == from.id);
+        Vec3d delta = to.pos.subtract(from.pos);
+        float yawFrom;
+        float yawToBack;
+        double hFrom;
+        double hTo;
+        if (e.kind == TrackEdge.EdgeKind.STRAIGHT) {
+            yawFrom = VecUtil.toYaw(delta);
+            yawToBack = TrackNode.normalizeYaw(yawFrom + 180f);
+            double distXZ = Math.hypot(delta.x, delta.z);
+            hFrom = Math.max(1.0, distXZ / 3.0);
+            hTo = hFrom;
+        } else {
+            yawFrom = forward ? e.departureYawAtA(from) : e.departureYawAtB(from);
+            yawToBack = forward ? e.departureYawAtB(to) : e.departureYawAtA(to);
+            double rawHFrom = forward ? e.handleLenA : e.handleLenB;
+            double rawHTo = forward ? e.handleLenB : e.handleLenA;
+            double[] defH = defaultHandles(from.pos, yawFrom, to.pos, yawToBack, curvosity);
+            hFrom = rawHFrom > 0.1 ? rawHFrom : defH[0];
+            hTo = rawHTo > 0.1 ? rawHTo : defH[1];
+        }
+        Vec3d p1 = from.pos.add(VecUtil.fromYaw(hFrom, yawFrom));
+        Vec3d p2 = to.pos.add(VecUtil.fromYaw(hTo, yawToBack));
+        CubicGeom flatGeom = new CubicGeom(from.pos, p1, p2, to.pos, yawFrom, yawToBack);
+        return applyVerticalProfile(flatGeom, e, from, to, smoothing, nodeGrades);
+    }
+
+    private static CubicGeom splitHalfFromStart(CubicGeom g) {
+        Vec3d p0 = g.p0();
+        Vec3d p1 = g.p1();
+        Vec3d p2 = g.p2();
+        Vec3d p3 = g.p3();
+        Vec3d q0 = p0.add(p1).scale(0.5);
+        Vec3d q1 = p1.add(p2).scale(0.5);
+        Vec3d q2 = p2.add(p3).scale(0.5);
+        Vec3d r0 = q0.add(q1).scale(0.5);
+        Vec3d r1 = q1.add(q2).scale(0.5);
+        Vec3d m = r0.add(r1).scale(0.5);
+        Vec3d backVec = r0.subtract(m);
+        float endYawBack = backVec.lengthSquared() > 1e-6
+                ? VecUtil.toYaw(backVec)
+                : TrackNode.normalizeYaw(VecUtil.toYaw(m.subtract(p0)) + 180f);
+        return new CubicGeom(p0, q0, r0, m, g.startYaw(), endYawBack);
+    }
+
+    private static boolean isGeometricallyStraight(TrackEdge e, TrackNode from, TrackNode to) {
+        if (e.kind == TrackEdge.EdgeKind.STRAIGHT) {
+            return true;
+        }
+        Vec3d delta = to.pos.subtract(from.pos);
+        if (Math.abs(delta.y) >= 0.05) {
+            return false;
+        }
+        boolean forward = (e.nodeAId == from.id);
+        float yawFrom = forward ? e.departureYawAtA(from) : e.departureYawAtB(from);
+        float yawToBack = forward ? e.departureYawAtB(to) : e.departureYawAtA(to);
+        float chordYaw = VecUtil.toYaw(delta);
+        float chordBack = TrackNode.normalizeYaw(chordYaw + 180f);
+        return angleDelta(yawFrom, chordYaw) < COLLINEAR_DEG_THRESHOLD
+                && angleDelta(yawToBack, chordBack) < COLLINEAR_DEG_THRESHOLD;
+    }
+
+    private static Vec3d lerp(Vec3d a, Vec3d b, double t) {
+        return a.add(b.subtract(a).scale(t));
+    }
+
+    private static CubicGeom[] splitCubicAt(CubicGeom g, double t) {
+        Vec3d p0 = g.p0();
+        Vec3d p1 = g.p1();
+        Vec3d p2 = g.p2();
+        Vec3d p3 = g.p3();
+        Vec3d q0 = lerp(p0, p1, t);
+        Vec3d q1 = lerp(p1, p2, t);
+        Vec3d q2 = lerp(p2, p3, t);
+        Vec3d r0 = lerp(q0, q1, t);
+        Vec3d r1 = lerp(q1, q2, t);
+        Vec3d m = lerp(r0, r1, t);
+        Vec3d tanFwd = r1.subtract(r0);
+        float midFwdYaw = tanFwd.lengthSquared() > 1e-6
+                ? VecUtil.toYaw(tanFwd)
+                : VecUtil.toYaw(p3.subtract(p0));
+        float midBackYaw = TrackNode.normalizeYaw(midFwdYaw + 180f);
+        return new CubicGeom[]{
+                new CubicGeom(p0, q0, r0, m, g.startYaw(), midBackYaw),
+                new CubicGeom(m, r1, q2, p3, midFwdYaw, g.endYawBack())
+        };
+    }
+
+    private static List<CubicGeom> subdivideCubic(CubicGeom g, int segments) {
+        if (segments <= 1) {
+            return List.of(g);
+        }
+        List<CubicGeom> result = new ArrayList<>(segments);
+        CubicGeom cur = g;
+        for (int remaining = segments; remaining >= 2; remaining--) {
+            double t = 1.0 / remaining;
+            CubicGeom[] pair = splitCubicAt(cur, t);
+            result.add(pair[0]);
+            cur = pair[1];
+        }
+        result.add(cur);
+        return result;
+    }
+
+    private static CompiledPiece compileCubicPiece(CubicGeom g, RailSettings baseSettings) {
+        double chord = g.p3().subtract(g.p0()).length();
+        if (chord < 0.5) {
+            return null;
+        }
+        Vec3i originPos = floorVec(g.p0());
+        Vec3d rel0 = g.p0().subtract(originPos);
+        Vec3d rel3 = g.p3().subtract(originPos);
+        double len = Math.max(chord, approximateArcLength(g));
+        RailSettings curveSettings = baseSettings.with(b -> {
+            b.type = TrackItems.CUSTOM;
+            b.length = Math.max(2, (int) Math.ceil(len) + 1);
+        });
+        PlacementInfo startInfo = new PlacementInfo(rel0, TrackDirection.NONE, g.startYaw(), g.p1().subtract(originPos));
+        PlacementInfo endInfo = new PlacementInfo(rel3, TrackDirection.NONE, g.endYawBack(), g.p2().subtract(originPos));
+        RailInfo info = new RailInfo(curveSettings, startInfo, endInfo, SwitchState.NONE, SwitchState.NONE, 0);
+        return new CompiledPiece(info, originPos);
+    }
+
+    private static List<CompiledPiece> compilePlainEdgeSubdivided(
+            TrackEdge edge,
+            TrackNode from,
+            TrackNode to,
+            boolean forward,
+            RailSettings baseSettings,
+            Map<Integer, Double> nodeGrades
+    ) {
+        Vec3d delta = to.pos.subtract(from.pos);
+        double dist = delta.length();
+        if (dist < 1.0) {
+            return java.util.Collections.emptyList();
+        }
+        TrackSmoothing smoothing = baseSettings.smoothing != null ? baseSettings.smoothing : TrackSmoothing.BOTH;
+
+        if (edge.kind == TrackEdge.EdgeKind.STRAIGHT) {
+            if (dist <= MAX_PIECE_LENGTH) {
+                CompiledPiece single = compilePlainEdge(edge, from, to, forward, baseSettings, nodeGrades);
+                return single == null ? java.util.Collections.emptyList() : List.of(single);
+            }
+            int segments = (int) Math.ceil(dist / MAX_PIECE_LENGTH);
+            float yawA = VecUtil.toYaw(delta);
+            boolean flat = Math.abs(delta.y) < 0.05;
+            boolean integerLength = Math.abs(dist - Math.round(dist)) < INTEGER_LEN_EPSILON;
+            List<CompiledPiece> out = new ArrayList<>(segments);
+
+            if (flat && integerLength) {
+                int totalInt = (int) Math.round(dist);
+                int base = totalInt / segments;
+                int rem = totalInt % segments;
+                Vec3d unit = delta.scale(1.0 / dist);
+                Vec3d curPos = from.pos;
+                for (int i = 0; i < segments; i++) {
+                    int segDist = base + (i < rem ? 1 : 0);
+                    Vec3i originPos = floorVec(curPos);
+                    Vec3d relA = curPos.subtract(originPos);
+                    int length = Math.max(2, segDist + 1);
+                    RailSettings straightSettings = baseSettings.with(b -> {
+                        b.type = TrackItems.STRAIGHT;
+                        b.length = length;
+                    });
+                    PlacementInfo startInfo = new PlacementInfo(relA, TrackDirection.NONE, yawA, null);
+                    RailInfo info = new RailInfo(straightSettings, startInfo, null, SwitchState.NONE, SwitchState.NONE, 0);
+                    out.add(new CompiledPiece(info, originPos));
+                    curPos = curPos.add(unit.scale(segDist));
+                }
+            } else {
+                CubicGeom g = edgeCubicFrom(edge, from, to, baseSettings.curvosity, smoothing, nodeGrades);
+                List<CubicGeom> subs = subdivideCubic(g, segments);
+                for (CubicGeom sub : subs) {
+                    CompiledPiece p = compileCubicPiece(sub, baseSettings);
+                    if (p != null) {
+                        out.add(p);
+                    }
+                }
+            }
+            return out;
+        }
+
+        CubicGeom g = edgeCubicFrom(edge, from, to, baseSettings.curvosity, smoothing, nodeGrades);
+        double arcLen = approximateArcLength(g);
+        if (arcLen <= MAX_PIECE_LENGTH) {
+            CompiledPiece single = compilePlainEdge(edge, from, to, forward, baseSettings, nodeGrades);
+            return single == null ? java.util.Collections.emptyList() : List.of(single);
+        }
+        int segments = (int) Math.ceil(arcLen / MAX_PIECE_LENGTH);
+        List<CubicGeom> subs = subdivideCubic(g, segments);
+        List<CompiledPiece> out = new ArrayList<>(subs.size());
+        for (CubicGeom sub : subs) {
+            CompiledPiece p = compileCubicPiece(sub, baseSettings);
+            if (p != null) {
+                out.add(p);
+            }
+        }
+        return out;
+    }
+
+    private static CompiledPiece compilePlainEdge(
+            TrackEdge edge,
+            TrackNode from,
+            TrackNode to,
+            boolean forward,
+            RailSettings baseSettings,
+            Map<Integer, Double> nodeGrades
+    ) {
+        Vec3d delta = to.pos.subtract(from.pos);
+        double dist = delta.length();
+        if (dist < 1.0) {
+            return null;
+        }
+
+        float yawA;
+        float yawBBack;
+        if (edge.kind == TrackEdge.EdgeKind.STRAIGHT) {
+            yawA = VecUtil.toYaw(delta);
+            yawBBack = TrackNode.normalizeYaw(yawA + 180f);
+        } else {
+            yawA = forward ? edge.departureYawAtA(from) : edge.departureYawAtB(from);
+            yawBBack = forward ? edge.departureYawAtB(to) : edge.departureYawAtA(to);
+        }
+
+        Vec3i originPos = floorVec(from.pos);
+        Vec3d relA = from.pos.subtract(originPos);
+
+        float chordYaw = VecUtil.toYaw(delta);
+        float chordBack = TrackNode.normalizeYaw(chordYaw + 180f);
+        boolean flat = Math.abs(delta.y) < 0.05;
+        boolean collinear = flat
+                && (edge.kind == TrackEdge.EdgeKind.STRAIGHT
+                    || (angleDelta(yawA, chordYaw) < COLLINEAR_DEG_THRESHOLD
+                        && angleDelta(yawBBack, chordBack) < COLLINEAR_DEG_THRESHOLD));
+        boolean integerLength = Math.abs(dist - Math.round(dist)) < INTEGER_LEN_EPSILON;
+
+        if (collinear && integerLength) {
+            int length = Math.max(2, (int) Math.round(dist) + 1);
+            RailSettings straightSettings = baseSettings.with(b -> {
+                b.type = TrackItems.STRAIGHT;
+                b.length = length;
+            });
+            PlacementInfo startInfo = new PlacementInfo(relA, TrackDirection.NONE, yawA, null);
+            RailInfo info = new RailInfo(straightSettings, startInfo, null, SwitchState.NONE, SwitchState.NONE, 0);
+            return new CompiledPiece(info, originPos);
+        }
+
+        TrackSmoothing smoothing = baseSettings.smoothing != null ? baseSettings.smoothing : TrackSmoothing.BOTH;
+        CubicGeom g = edgeCubicFrom(edge, from, to, baseSettings.curvosity, smoothing, nodeGrades);
+        return compileCubicPiece(g, baseSettings);
+    }
+
+    public static CompiledPiece compileEdge(TrackNode nodeA, TrackNode nodeB, double handleLenA, double handleLenB, RailSettings baseSettings) {
+        return compileSingleEdge(nodeA, nodeB, handleLenA, handleLenB, baseSettings, TrackEdge.EdgeKind.CUSTOM, false);
+    }
+
+    /**
+     * Compiles a single standalone edge (used by the 3D rubber-band preview).
+     * Uses VecUtil.fromYaw / toYaw matching IR's BuilderCubicCurve tangent convention.
+     */
+    public static CompiledPiece compileSingleEdge(
+            TrackNode nodeA,
+            TrackNode nodeB,
+            double handleLenA,
+            double handleLenB,
+            RailSettings baseSettings,
+            TrackEdge.EdgeKind edgeKind,
+            boolean isSwitchMain
+    ) {
+        Vec3d startPos = nodeA.pos;
+        Vec3d delta = nodeB.pos.subtract(startPos);
+        double dist = delta.length();
+        if (dist < 1.0) {
+            return null;
+        }
+
+        float yawA = (edgeKind == TrackEdge.EdgeKind.STRAIGHT) ? VecUtil.toYaw(delta) : nodeA.yaw;
+        Vec3i originPos = floorVec(startPos);
+        Vec3d relA = startPos.subtract(originPos);
+        Vec3d relB = nodeB.pos.subtract(originPos);
+
+        float chordYaw = VecUtil.toYaw(delta);
+        float yawBBack = (edgeKind == TrackEdge.EdgeKind.STRAIGHT)
+                ? TrackNode.normalizeYaw(chordYaw + 180f)
+                : TrackNode.normalizeYaw(nodeB.yaw + 180f);
+
+        boolean flat = Math.abs(delta.y) < 0.05;
+        boolean collinear = flat
+                && (edgeKind == TrackEdge.EdgeKind.STRAIGHT
+                    || (angleDelta(yawA, chordYaw) < COLLINEAR_DEG_THRESHOLD
+                        && angleDelta(nodeB.yaw, chordYaw) < COLLINEAR_DEG_THRESHOLD));
+        boolean integerLength = Math.abs(dist - Math.round(dist)) < INTEGER_LEN_EPSILON;
+
+        if (edgeKind != TrackEdge.EdgeKind.SWITCH_DIVERGING && collinear && integerLength) {
+            int length = Math.max(2, (int) Math.round(dist) + 1);
+            RailSettings straightSettings = baseSettings.with(b -> {
+                b.type = TrackItems.STRAIGHT;
+                b.length = length;
+            });
+            PlacementInfo startInfo = new PlacementInfo(relA, TrackDirection.NONE, yawA, null);
+            RailInfo info = new RailInfo(straightSettings, startInfo, null, SwitchState.NONE, SwitchState.NONE, 0);
+            return new CompiledPiece(info, originPos);
+        }
+
+        double hA;
+        double hB;
+        if (edgeKind == TrackEdge.EdgeKind.STRAIGHT) {
+            double distXZ = Math.hypot(delta.x, delta.z);
+            hA = Math.max(1.0, distXZ / 3.0);
+            hB = hA;
+        } else {
+            double[] defH = defaultHandles(relA, yawA, relB, yawBBack, baseSettings.curvosity);
+            hA = handleLenA > 0.1 ? handleLenA : defH[0];
+            hB = handleLenB > 0.1 ? handleLenB : defH[1];
+        }
+
+        Vec3d rawCtrlA = relA.add(VecUtil.fromYaw(hA, yawA));
+        Vec3d rawCtrlB = relB.add(VecUtil.fromYaw(hB, yawBBack));
+        CubicGeom shaped = applyVerticalProfile(
+                new CubicGeom(relA, rawCtrlA, rawCtrlB, relB, yawA, yawBBack),
+                null,
+                nodeA,
+                nodeB,
+                baseSettings.smoothing,
+                java.util.Collections.emptyMap()
+        );
+        Vec3d ctrlA = shaped.p1();
+        Vec3d ctrlB = shaped.p2();
+
+        TrackItems targetType = (edgeKind == TrackEdge.EdgeKind.SWITCH_DIVERGING)
+                ? TrackItems.SWITCH
+                : TrackItems.CUSTOM;
+
+        RailSettings curveSettings = baseSettings.with(b -> {
+            b.type = targetType;
+            b.length = Math.max(2, (int) Math.ceil(dist) + 1);
+        });
+
+        TrackDirection dir = TrackDirection.NONE;
+        if (edgeKind == TrackEdge.EdgeKind.SWITCH_DIVERGING) {
+            dir = computeDirectionByCurvature(shaped, null, yawA);
+        }
+
+        PlacementInfo startInfo = new PlacementInfo(relA, dir, yawA, ctrlA);
+        PlacementInfo endInfo = new PlacementInfo(relB, TrackDirection.NONE, yawBBack, ctrlB);
+        RailInfo info = new RailInfo(curveSettings, startInfo, endInfo, SwitchState.NONE, SwitchState.NONE, 0);
+        return new CompiledPiece(info, originPos);
+    }
+
+    public static boolean hasOriginConflict(List<CompiledPiece> pieces) {
+        return !findConflictOrigins(pieces).isEmpty();
+    }
+
+    public static Set<Vec3i> findConflictOrigins(List<CompiledPiece> pieces) {
+        // Shared origins are stacked natively via IR's overrideFlexible + replaced TileRail NBT.
+        return java.util.Collections.emptySet();
+    }
+
+    /**
+     * Exact length-invariant initial signed curvature at t = 0 for a cubic Bézier leaving p0 along startYaw.
+     * Positive = curving LEFT (+leftVec), negative = curving RIGHT (-leftVec).
+     */
+    public static double signedInitialCurvature(Vec3d p0, Vec3d p1, Vec3d p2, float startYaw) {
+        double hSq = p1.subtract(p0).lengthSquared();
+        if (hSq < 1e-6) {
+            return 0.0;
+        }
+        Vec3d leftVec = VecUtil.fromYaw(1.0, TrackNode.normalizeYaw(startYaw + 90f));
+        Vec3d d2 = p2.subtract(p0);
+        return (2.0 / 3.0) * (d2.x * leftVec.x + d2.z * leftVec.z) / hSq;
+    }
+
+    private static double approximateArcLength(CubicGeom g) {
+        double len = 0.0;
+        Vec3d prev = g.p0();
+        int steps = 32;
+        for (int i = 1; i <= steps; i++) {
+            Vec3d curr = TrackGraphSession.evalCubic(g.p0(), g.p1(), g.p2(), g.p3(), i / (double) steps);
+            len += curr.subtract(prev).length();
+            prev = curr;
+        }
+        return len;
+    }
+
+    private static Vec3d evalCubicAtArcLength(CubicGeom g, double targetDist) {
+        if (targetDist <= 0.0) {
+            return g.p0();
+        }
+        double walked = 0.0;
+        Vec3d prev = g.p0();
+        int steps = 32;
+        for (int i = 1; i <= steps; i++) {
+            Vec3d curr = TrackGraphSession.evalCubic(g.p0(), g.p1(), g.p2(), g.p3(), i / (double) steps);
+            double seg = curr.subtract(prev).length();
+            if (walked + seg >= targetDist && seg > 1e-6) {
+                double f = (targetDist - walked) / seg;
+                return prev.add(curr.subtract(prev).scale(f));
+            }
+            walked += seg;
+            prev = curr;
+        }
+        return g.p3();
+    }
+
+    /**
+     * Exact curvature-difference turnout handedness:
+     * IR's TrackDirection.RIGHT shifts the blade LEFT (+leftVec), TrackDirection.LEFT shifts RIGHT (-leftVec).
+     * Compares kappa(0) first (invariant to leg length), falling back to equal physical arc lengths.
+     */
+    private static TrackDirection computeDirectionByCurvature(CubicGeom divG, CubicGeom mainG, float startYaw) {
+        double kBr = signedInitialCurvature(divG.p0(), divG.p1(), divG.p2(), startYaw);
+        double kMain = (mainG == null) ? 0.0 : signedInitialCurvature(mainG.p0(), mainG.p1(), mainG.p2(), startYaw);
+        double dk = kBr - kMain;
+        if (Math.abs(dk) > 1e-4) {
+            return dk > 0.0 ? TrackDirection.RIGHT : TrackDirection.LEFT;
+        }
+
+        Vec3d leftVec = VecUtil.fromYaw(1.0, TrackNode.normalizeYaw(startYaw + 90f));
+        double brLen = approximateArcLength(divG);
+        double maxS = (mainG == null) ? brLen : Math.min(brLen, approximateArcLength(mainG));
+        for (double s : new double[]{2.0, 4.0, 8.0}) {
+            double sampleS = Math.min(s, maxS);
+            if (sampleS < 0.25) {
+                break;
+            }
+            Vec3d brPt = evalCubicAtArcLength(divG, sampleS);
+            Vec3d mainPt = (mainG == null)
+                    ? divG.p0().add(VecUtil.fromYaw(sampleS, startYaw))
+                    : evalCubicAtArcLength(mainG, sampleS);
+            double diff = (brPt.x - mainPt.x) * leftVec.x + (brPt.z - mainPt.z) * leftVec.z;
+            if (Math.abs(diff) > 1e-4) {
+                return diff > 0.0 ? TrackDirection.RIGHT : TrackDirection.LEFT;
+            }
+        }
+
+        Vec3d dEnd = divG.p3().subtract(divG.p0());
+        double sideEnd = dEnd.x * leftVec.x + dEnd.z * leftVec.z;
+        return sideEnd >= 0.0 ? TrackDirection.RIGHT : TrackDirection.LEFT;
+    }
+
+    /**
+     * Computes tangent-intersection-aware default Bézier handle lengths for a cubic between
+     * p0 (departing along yawA) and p3 (with back-tangent yawBBack pointing toward p0).
+     * Prevents handle overshoot, S-wobbles, and crossing blades on angled curved-to-straight switches.
+     */
+    public static double[] defaultHandles(Vec3d p0, float yawA, Vec3d p3, float yawBBack, double curvosity) {
+        Vec3d delta = p3.subtract(p0);
+        double dist = delta.length();
+        double c = Math.max(0.1, curvosity);
+        double fallback = Math.max(1.0, dist / 2.0 * c);
+        if (dist < 1.0) {
+            return new double[]{fallback, fallback};
+        }
+
+        Vec3d dirA = VecUtil.fromYaw(1.0, yawA);
+        Vec3d dirB = VecUtil.fromYaw(1.0, yawBBack);
+        double det = dirA.z * dirB.x - dirA.x * dirB.z;
+        if (Math.abs(det) > 1e-4) {
+            double u = (delta.z * dirB.x - delta.x * dirB.z) / det;
+            double v = (dirA.x * delta.z - dirA.z * delta.x) / det;
+            if (u >= 1.0 && v >= 1.0 && u < 2.0 * dist && v < 2.0 * dist) {
+                double cosTheta = Math.max(-1.0, Math.min(1.0, -(dirA.x * dirB.x + dirA.z * dirB.z)));
+                double theta = Math.acos(cosTheta);
+                double k = (theta < 0.05)
+                        ? (2.0 / 3.0)
+                        : (4.0 / 3.0) * Math.tan(theta / 4.0) / Math.tan(theta / 2.0);
+                double hA = Math.max(1.0, Math.min(0.9 * u, k * u * c));
+                double hB = Math.max(1.0, Math.min(0.9 * v, k * v * c));
+                return new double[]{hA, hB};
+            }
+        }
+        return new double[]{fallback, fallback};
+    }
+
+    public static float angleDelta(float a, float b) {
+        float diff = Math.abs(a - b) % 360f;
+        return diff > 180f ? 360f - diff : diff;
+    }
+
+    public static float orientToward(float baseYaw, Vec3d dirToTarget) {
+        float targetYaw = VecUtil.toYaw(dirToTarget);
+        float opposite = TrackNode.normalizeYaw(baseYaw + 180f);
+        return angleDelta(baseYaw, targetYaw) <= angleDelta(opposite, targetYaw) ? baseYaw : opposite;
+    }
+
+    /**
+     * Estimates the exact straight stock-rail length that IR's BuilderSwitch will generate
+     * (matching BuilderSwitch.lambda$new$1: ceil(maxOverlapDist * 1.2) + 3).
+     */
+    public static double estimateSwitchStraightLength(
+            Vec3d p0, float yawA, Vec3d ctrl1, Vec3d ctrl2, Vec3d p3, double gaugeScale
+    ) {
+        Vec3d fwd = VecUtil.fromYaw(1.0, yawA);
+        Vec3d left = VecUtil.fromYaw(1.0, TrackNode.normalizeYaw(yawA + 90f));
+        double overlapWidth = 2.2 * gaugeScale + 0.35;
+        double maxAlong = 0.0;
+        int samples = 32;
+        for (int i = 0; i <= samples; i++) {
+            Vec3d pt = TrackGraphSession.evalCubic(p0, ctrl1, ctrl2, p3, i / (double) samples);
+            Vec3d d = pt.subtract(p0);
+            double along = d.x * fwd.x + d.z * fwd.z;
+            double lat = Math.abs(d.x * left.x + d.z * left.z);
+            if (along >= 0.0 && lat <= overlapWidth) {
+                maxAlong = Math.max(maxAlong, along);
+            }
+        }
+        return Math.ceil(maxAlong * 1.2) + 3.0;
+    }
+
+    private static Vec3i floorVec(Vec3d pos) {
+        return new Vec3i(
+                (int) Math.floor(pos.x),
+                (int) Math.floor(pos.y),
+                (int) Math.floor(pos.z)
+        );
+    }
+}
