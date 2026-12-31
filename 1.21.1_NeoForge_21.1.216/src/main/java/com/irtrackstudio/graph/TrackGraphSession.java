@@ -2066,6 +2066,44 @@ public class TrackGraphSession {
     }
 
     /**
+     * Resolves which port an arc should depart from: prefers the single open port
+     * on non-switch endpoints so dragging past 90° never flips onto occupied track.
+     */
+    public int resolveArcDeparturePort(TrackNode node, Vec3d delta) {
+        if (node != null && node.kind != TrackNode.NodeKind.SWITCH_ROOT) {
+            int plus = countEdgesOnPort(node.id, 1);
+            int minus = countEdgesOnPort(node.id, -1);
+            if (plus == 0 && minus > 0) {
+                return 1;
+            }
+            if (minus == 0 && plus > 0) {
+                return -1;
+            }
+        }
+        return portForDirection(node.yaw, delta);
+    }
+
+    /**
+     * Computes an intuitive departure yaw for a fresh un-dragged curve start node:
+     * aims toward the incoming control point (clamped within ±75° of the chord).
+     */
+    public static float computeAutoCurveStartYaw(Vec3d startPos, Vec3d endPos, float endYaw, double handleLenB) {
+        Vec3d delta = endPos.subtract(startPos);
+        float chordYaw = VecUtil.toYaw(delta);
+        if (handleLenB > 0.1) {
+            Vec3d p2 = endPos.add(VecUtil.fromYaw(handleLenB, TrackNode.normalizeYaw(endYaw + 180f)));
+            Vec3d toP2 = p2.subtract(startPos);
+            if (toP2.x * toP2.x + toP2.z * toP2.z > 1.0) {
+                float aimYaw = VecUtil.toYaw(toP2);
+                double diff = ((aimYaw - chordYaw + 540.0) % 360.0) - 180.0;
+                double clamped = Math.max(-75.0, Math.min(75.0, diff));
+                return TrackNode.normalizeYaw((float) (chordYaw + clamped));
+            }
+        }
+        return chordYaw;
+    }
+
+    /**
      * Pen Curve / S-Curve mode: extends the selected node with an explicit cubic Bézier edge.
      */
     public boolean addCustomCurveNode(Vec3d worldPos, float endYaw, double handleLenA, double handleLenB, boolean endYawManual) {
@@ -2074,6 +2112,10 @@ public class TrackGraphSession {
             return false;
         }
         pushUndoSnapshot();
+
+        if (prev.kind != TrackNode.NodeKind.SWITCH_ROOT && countEdgesForNode(prev.id) == 0 && !prev.yawManuallySet) {
+            prev.yaw = computeAutoCurveStartYaw(prev.pos, worldPos, endYaw, handleLenB);
+        }
 
         Vec3d delta = worldPos.subtract(prev.pos);
         int portA = portForDirection(prev.yaw, delta);
@@ -2107,7 +2149,7 @@ public class TrackGraphSession {
             return false;
         }
         Vec3d delta = worldPos.subtract(prev.pos);
-        int portA = portForDirection(prev.yaw, delta);
+        int portA = resolveArcDeparturePort(prev, delta);
         float depYawA = (portA >= 0) ? prev.yaw : TrackNode.normalizeYaw(prev.yaw + 180f);
         ArcSolution arc = solveCircularArc(prev.pos, depYawA, worldPos);
         if (arc != null) {
