@@ -2,6 +2,10 @@
 
 All notable changes to **IR Track Studio** will be documented in this file.
 
+## [0.1.3] - 2026-12-31
+
+- **Improved the snapping and rotation mechanism**
+
 ## [0.1.2] - 2026-12-30
 
 ### Changed
