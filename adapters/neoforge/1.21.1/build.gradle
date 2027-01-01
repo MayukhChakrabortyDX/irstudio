@@ -20,7 +20,7 @@ base.archivesName = 'IRTrackStudio'
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-sourceSets.main.java.srcDir '../platform'
+sourceSets.main.java.srcDir '../../../platform'
 
 repositories {
     mavenCentral()
