@@ -1,4 +1,4 @@
-package com.irtrackstudio.graph;
+package irstudio.core.graph;
 
 public class TrackEdge {
     public enum EdgeKind {

@@ -1,10 +1,10 @@
-package com.irtrackstudio.net;
+package irstudio.core.net;
 
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.net.Packet;
 import cam72cam.mod.serialization.TagField;
-import com.irtrackstudio.client.map.MapRegionCache;
-import com.irtrackstudio.graph.TrackGraphSession;
+import irstudio.core.editor.MapRegionCache;
+import irstudio.core.graph.TrackGraphSession;
 
 public class BuildResultPacket extends Packet {
     @TagField("success")

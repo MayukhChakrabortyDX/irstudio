@@ -1,20 +1,19 @@
-package com.irtrackstudio.client.map;
+package irstudio.core.editor;
 
 //! REFACTOR BOUNDARY
-import irstudio.core.MapCamera;
 //! REFACTOR BOUNDARY
 
 import cam72cam.immersiverailroading.util.VecUtil;
 import cam72cam.mod.MinecraftClient;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.text.PlayerMessage;
-import com.irtrackstudio.graph.CompiledPiece;
-import com.irtrackstudio.graph.GraphCompiler;
-import com.irtrackstudio.graph.TrackEdge;
-import com.irtrackstudio.graph.TrackGraphSession;
-import com.irtrackstudio.graph.TrackNode;
-import com.irtrackstudio.graph.TrackPresets;
-import com.irtrackstudio.net.CommitGraphPacket;
+import irstudio.core.graph.CompiledPiece;
+import irstudio.core.graph.GraphCompiler;
+import irstudio.core.graph.TrackEdge;
+import irstudio.core.graph.TrackGraphSession;
+import irstudio.core.graph.TrackNode;
+import irstudio.core.graph.TrackPresets;
+import irstudio.core.net.CommitGraphPacket;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -34,10 +33,6 @@ import net.minecraft.network.chat.Component;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -45,7 +40,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 import java.util.Set;
 
 /**

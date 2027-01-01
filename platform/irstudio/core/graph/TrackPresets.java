@@ -1,4 +1,4 @@
-package com.irtrackstudio.graph;
+package irstudio.core.graph;
 
 import cam72cam.mod.math.Vec3d;
 

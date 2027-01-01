@@ -1,0 +1,2 @@
+All the version and loader specific adapters lives here. This allows the mod
+to be loaded in many different versions without me having to rewrite the core logic.

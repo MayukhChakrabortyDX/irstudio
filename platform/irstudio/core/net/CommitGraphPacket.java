@@ -1,4 +1,4 @@
-package com.irtrackstudio.net;
+package irstudio.core.net;
 
 import cam72cam.immersiverailroading.library.TrackItems;
 import cam72cam.immersiverailroading.tile.TileRail;
@@ -17,9 +17,9 @@ import cam72cam.mod.serialization.TagField;
 import cam72cam.mod.serialization.TagSerializer;
 import cam72cam.mod.text.PlayerMessage;
 import cam72cam.mod.world.World;
-import com.irtrackstudio.graph.CompiledPiece;
-import com.irtrackstudio.graph.GraphCompiler;
-import com.irtrackstudio.graph.TrackGraphSession;
+import irstudio.core.graph.CompiledPiece;
+import irstudio.core.graph.GraphCompiler;
+import irstudio.core.graph.TrackGraphSession;
 import com.irtrackstudio.access.BuilderSwitchAccess;
 
 import java.util.ArrayList;

@@ -1,4 +1,4 @@
-package com.irtrackstudio.client.map;
+package irstudio.core.editor;
 
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;

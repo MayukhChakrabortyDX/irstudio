@@ -1,4 +1,4 @@
-package com.irtrackstudio.client.map;
+package irstudio.core.editor;
 
 import cam72cam.immersiverailroading.items.nbt.RailSettings;
 import cam72cam.immersiverailroading.library.Gauge;
@@ -22,8 +22,8 @@ import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.render.StandardModel;
 import cam72cam.mod.render.opengl.RenderContext;
 import cam72cam.mod.render.opengl.RenderState;
-import com.irtrackstudio.graph.GraphCompiler;
-import com.irtrackstudio.graph.TrackGraphSession;
+import irstudio.core.graph.GraphCompiler;
+import irstudio.core.graph.TrackGraphSession;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;

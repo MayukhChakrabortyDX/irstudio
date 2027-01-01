@@ -1,8 +1,8 @@
-package com.irtrackstudio.client.map;
+package irstudio.core.editor;
 
 import cam72cam.immersiverailroading.util.VecUtil;
 import cam72cam.mod.math.Vec3d;
-import com.irtrackstudio.graph.TrackNode;
+import irstudio.core.graph.TrackNode;
 
 import java.util.ArrayList;
 import java.util.Collection;

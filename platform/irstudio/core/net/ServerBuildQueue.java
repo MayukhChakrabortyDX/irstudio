@@ -1,4 +1,4 @@
-package com.irtrackstudio.net;
+package irstudio.core.net;
 
 import cam72cam.immersiverailroading.Config.ConfigDamage;
 import cam72cam.immersiverailroading.library.TrackItems;
@@ -14,8 +14,8 @@ import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.text.PlayerMessage;
 import cam72cam.mod.world.World;
-import com.irtrackstudio.graph.CompiledPiece;
-import com.irtrackstudio.graph.TrackGraphSession;
+import irstudio.core.graph.CompiledPiece;
+import irstudio.core.graph.TrackGraphSession;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;

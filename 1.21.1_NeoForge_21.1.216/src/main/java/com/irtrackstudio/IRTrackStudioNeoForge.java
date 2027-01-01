@@ -1,7 +1,7 @@
 package com.irtrackstudio;
 
 import cam72cam.mod.ModCore;
-import com.irtrackstudio.net.ServerBuildQueue;
+import irstudio.core.net.ServerBuildQueue;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 

@@ -1,4 +1,4 @@
-package com.irtrackstudio.graph;
+package irstudio.core.graph;
 
 import cam72cam.immersiverailroading.items.nbt.RailSettings;
 import cam72cam.immersiverailroading.library.Gauge;

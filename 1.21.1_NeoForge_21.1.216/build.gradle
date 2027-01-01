@@ -20,6 +20,8 @@ base.archivesName = 'IRTrackStudio'
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+sourceSets.main.java.srcDir '../platform'
+
 repositories {
     mavenCentral()
     maven { url = "https://maven.neoforged.net/releases" }
