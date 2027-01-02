@@ -1,0 +1,254 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="580" viewBox="0 0 880 580" role="img" aria-label="IR Track Studio Features">
+<!-- Card: 2D TOP-DOWN CAD STUDIO -->
+  <rect x="0" y="0" width="428" height="180" fill="#0b0b0b"/>
+  <rect x="2" y="2" width="424" height="176" fill="#242424"/>
+  <rect x="2" y="2" width="424" height="2" fill="#525252"/>
+  <rect x="2" y="2" width="2" height="176" fill="#474747"/>
+  <rect x="2" y="176" width="424" height="2" fill="#141414"/>
+  <rect x="424" y="2" width="2" height="176" fill="#181818"/>
+  <rect x="2" y="176" width="2" height="2" fill="#242424"/>
+  <rect x="424" y="2" width="2" height="2" fill="#242424"/>
+  <rect x="4" y="4" width="420" height="42" fill="#3a3a3a"/>
+  <rect x="4" y="4" width="420" height="2" fill="#6b6b6b"/>
+  <rect x="4" y="45" width="420" height="2" fill="#181818"/>
+  <rect x="14" y="16" width="16" height="16" fill="#111111"/>
+  <rect x="16" y="18" width="12" height="12" fill="#707070"/>
+  <rect x="16" y="18" width="12" height="2" fill="#b0b0b0"/>
+  <rect x="16" y="18" width="2" height="12" fill="#989898"/>
+  <rect x="16" y="28" width="12" height="2" fill="#3d3d3d"/>
+  <rect x="26" y="18" width="2" height="12" fill="#484848"/>
+  <rect x="16" y="28" width="2" height="2" fill="#707070"/>
+  <rect x="26" y="18" width="2" height="2" fill="#707070"/>
+  <text x="41" y="27" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" text-anchor="start" fill="#0f0f0f">2D TOP-DOWN CAD STUDIO</text>
+  <text x="40" y="26" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" text-anchor="start" fill="#ffffff">2D TOP-DOWN CAD STUDIO</text>
+  <text x="41" y="40" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="9" font-weight="700" text-anchor="start" fill="#181818">MAP &amp; INTERFACE</text>
+  <text x="40" y="39" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="9" font-weight="700" text-anchor="start" fill="#c6c6c6">MAP &amp; INTERFACE</text>
+  <rect x="12" y="55" width="404" height="112" fill="#1a1a1a"/>
+  <rect x="12" y="55" width="404" height="1" fill="#101010"/>
+  <rect x="12" y="166" width="404" height="1" fill="#323232"/>
+  <rect x="22" y="66" width="5" height="5" fill="#aaaaaa"/>
+  <text x="35" y="73" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">JourneyMap-style terrain with real block textures,</text>
+  <text x="34" y="72" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">JourneyMap-style terrain with real block textures,</text>
+  <text x="35" y="87.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">biome tinting, relief shading &amp; seabed water.</text>
+  <text x="34" y="86.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">biome tinting, relief shading &amp; seabed water.</text>
+  <rect x="22" y="102.0" width="5" height="5" fill="#aaaaaa"/>
+  <text x="35" y="109.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">North-Up default, 0.25-32 px/m adaptive zoom,</text>
+  <text x="34" y="108.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">North-Up default, 0.25-32 px/m adaptive zoom,</text>
+  <text x="35" y="123.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">and region-tile disk caching per client.</text>
+  <text x="34" y="122.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">and region-tile disk caching per client.</text>
+  <rect x="22" y="138.0" width="5" height="5" fill="#aaaaaa"/>
+  <text x="35" y="145.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">Compact CAD menu bar with persistent per-studio</text>
+  <text x="34" y="144.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">Compact CAD menu bar with persistent per-studio</text>
+  <text x="35" y="159.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">GUI Scale selector (Auto, 1x-4x).</text>
+  <text x="34" y="158.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">GUI Scale selector (Auto, 1x-4x).</text>
+<!-- Card: PRECISION VECTOR EDITING -->
+  <rect x="452" y="0" width="428" height="180" fill="#0b0b0b"/>
+  <rect x="454" y="2" width="424" height="176" fill="#242424"/>
+  <rect x="454" y="2" width="424" height="2" fill="#525252"/>
+  <rect x="454" y="2" width="2" height="176" fill="#474747"/>
+  <rect x="454" y="176" width="424" height="2" fill="#141414"/>
+  <rect x="876" y="2" width="2" height="176" fill="#181818"/>
+  <rect x="454" y="176" width="2" height="2" fill="#242424"/>
+  <rect x="876" y="2" width="2" height="2" fill="#242424"/>
+  <rect x="456" y="4" width="420" height="42" fill="#3a3a3a"/>
+  <rect x="456" y="4" width="420" height="2" fill="#6b6b6b"/>
+  <rect x="456" y="45" width="420" height="2" fill="#181818"/>
+  <rect x="466" y="16" width="16" height="16" fill="#111111"/>
+  <rect x="468" y="18" width="12" height="12" fill="#707070"/>
+  <rect x="468" y="18" width="12" height="2" fill="#b0b0b0"/>
+  <rect x="468" y="18" width="2" height="12" fill="#989898"/>
+  <rect x="468" y="28" width="12" height="2" fill="#3d3d3d"/>
+  <rect x="478" y="18" width="2" height="12" fill="#484848"/>
+  <rect x="468" y="28" width="2" height="2" fill="#707070"/>
+  <rect x="478" y="18" width="2" height="2" fill="#707070"/>
+  <text x="493" y="27" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" text-anchor="start" fill="#0f0f0f">PRECISION VECTOR EDITING</text>
+  <text x="492" y="26" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" text-anchor="start" fill="#ffffff">PRECISION VECTOR EDITING</text>
+  <text x="493" y="40" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="9" font-weight="700" text-anchor="start" fill="#181818">DRAW &amp; TRANSFORM</text>
+  <text x="492" y="39" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="9" font-weight="700" text-anchor="start" fill="#c6c6c6">DRAW &amp; TRANSFORM</text>
+  <rect x="464" y="55" width="404" height="112" fill="#1a1a1a"/>
+  <rect x="464" y="55" width="404" height="1" fill="#101010"/>
+  <rect x="464" y="166" width="404" height="1" fill="#323232"/>
+  <rect x="474" y="66" width="5" height="5" fill="#aaaaaa"/>
+  <text x="487" y="73" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">Line (1), Tangent Arc (2), Bezier (3), S-Curve (4),</text>
+  <text x="486" y="72" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">Line (1), Tangent Arc (2), Bezier (3), S-Curve (4),</text>
+  <text x="487" y="87.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">plus Chain / Single toggle (5, default Single).</text>
+  <text x="486" y="86.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">plus Chain / Single toggle (5, default Single).</text>
+  <rect x="474" y="102.0" width="5" height="5" fill="#aaaaaa"/>
+  <text x="487" y="109.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">Marquee select, copy/cut/paste/dup, 4-corner</text>
+  <text x="486" y="108.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">Marquee select, copy/cut/paste/dup, 4-corner</text>
+  <text x="487" y="123.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">scaling, Straighten (L), and full undo/redo.</text>
+  <text x="486" y="122.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">scaling, Straighten (L), and full undo/redo.</text>
+  <rect x="474" y="138.0" width="5" height="5" fill="#aaaaaa"/>
+  <text x="487" y="145.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">Mouse-aim handle rotation (E) with orbit dial,</text>
+  <text x="486" y="144.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">Mouse-aim handle rotation (E) with orbit dial,</text>
+  <text x="487" y="159.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">angle snapping, and wheel length control.</text>
+  <text x="486" y="158.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">angle snapping, and wheel length control.</text>
+<!-- Card: GUIDES &amp; SNAPPING -->
+  <rect x="0" y="200" width="428" height="180" fill="#0b0b0b"/>
+  <rect x="2" y="202" width="424" height="176" fill="#242424"/>
+  <rect x="2" y="202" width="424" height="2" fill="#525252"/>
+  <rect x="2" y="202" width="2" height="176" fill="#474747"/>
+  <rect x="2" y="376" width="424" height="2" fill="#141414"/>
+  <rect x="424" y="202" width="2" height="176" fill="#181818"/>
+  <rect x="2" y="376" width="2" height="2" fill="#242424"/>
+  <rect x="424" y="202" width="2" height="2" fill="#242424"/>
+  <rect x="4" y="204" width="420" height="42" fill="#3a3a3a"/>
+  <rect x="4" y="204" width="420" height="2" fill="#6b6b6b"/>
+  <rect x="4" y="245" width="420" height="2" fill="#181818"/>
+  <rect x="14" y="216" width="16" height="16" fill="#111111"/>
+  <rect x="16" y="218" width="12" height="12" fill="#707070"/>
+  <rect x="16" y="218" width="12" height="2" fill="#b0b0b0"/>
+  <rect x="16" y="218" width="2" height="12" fill="#989898"/>
+  <rect x="16" y="228" width="12" height="2" fill="#3d3d3d"/>
+  <rect x="26" y="218" width="2" height="12" fill="#484848"/>
+  <rect x="16" y="228" width="2" height="2" fill="#707070"/>
+  <rect x="26" y="218" width="2" height="2" fill="#707070"/>
+  <text x="41" y="227" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" text-anchor="start" fill="#0f0f0f">GUIDES &amp; SNAPPING</text>
+  <text x="40" y="226" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" text-anchor="start" fill="#ffffff">GUIDES &amp; SNAPPING</text>
+  <text x="41" y="240" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="9" font-weight="700" text-anchor="start" fill="#181818">MEASUREMENT</text>
+  <text x="40" y="239" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="9" font-weight="700" text-anchor="start" fill="#c6c6c6">MEASUREMENT</text>
+  <rect x="12" y="255" width="404" height="112" fill="#1a1a1a"/>
+  <rect x="12" y="255" width="404" height="1" fill="#101010"/>
+  <rect x="12" y="366" width="404" height="1" fill="#323232"/>
+  <rect x="22" y="266" width="5" height="5" fill="#aaaaaa"/>
+  <text x="35" y="273" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">Scale (T) and Angle / Edge Arc (O) guides with</text>
+  <text x="34" y="272" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">Scale (T) and Angle / Edge Arc (O) guides with</text>
+  <text x="35" y="287.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">[1 Center] [2 Edge Arc] bar &amp; live R/D/L readouts.</text>
+  <text x="34" y="286.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">[1 Center] [2 Edge Arc] bar &amp; live R/D/L readouts.</text>
+  <rect x="22" y="302.0" width="5" height="5" fill="#aaaaaa"/>
+  <text x="35" y="309.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">Snap to nodes, [RIM], [DIAMETER], [TANGENT],</text>
+  <text x="34" y="308.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">Snap to nodes, [RIM], [DIAMETER], [TANGENT],</text>
+  <text x="35" y="323.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">orthogonal lines, and cardinal / 45 / 15 deg rays.</text>
+  <text x="34" y="322.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">orthogonal lines, and cardinal / 45 / 15 deg rays.</text>
+  <rect x="22" y="338.0" width="5" height="5" fill="#aaaaaa"/>
+  <text x="35" y="345.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">Guide Inspector with exact inputs, arm locks,</text>
+  <text x="34" y="344.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">Guide Inspector with exact inputs, arm locks,</text>
+  <text x="35" y="359.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">quick nudges, and RMB direct deletion.</text>
+  <text x="34" y="358.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">quick nudges, and RMB direct deletion.</text>
+<!-- Card: SWITCHES &amp; TRACK STYLES -->
+  <rect x="452" y="200" width="428" height="180" fill="#0b0b0b"/>
+  <rect x="454" y="202" width="424" height="176" fill="#242424"/>
+  <rect x="454" y="202" width="424" height="2" fill="#525252"/>
+  <rect x="454" y="202" width="2" height="176" fill="#474747"/>
+  <rect x="454" y="376" width="424" height="2" fill="#141414"/>
+  <rect x="876" y="202" width="2" height="176" fill="#181818"/>
+  <rect x="454" y="376" width="2" height="2" fill="#242424"/>
+  <rect x="876" y="202" width="2" height="2" fill="#242424"/>
+  <rect x="456" y="204" width="420" height="42" fill="#3a3a3a"/>
+  <rect x="456" y="204" width="420" height="2" fill="#6b6b6b"/>
+  <rect x="456" y="245" width="420" height="2" fill="#181818"/>
+  <rect x="466" y="216" width="16" height="16" fill="#111111"/>
+  <rect x="468" y="218" width="12" height="12" fill="#707070"/>
+  <rect x="468" y="218" width="12" height="2" fill="#b0b0b0"/>
+  <rect x="468" y="218" width="2" height="12" fill="#989898"/>
+  <rect x="468" y="228" width="12" height="2" fill="#3d3d3d"/>
+  <rect x="478" y="218" width="2" height="12" fill="#484848"/>
+  <rect x="468" y="228" width="2" height="2" fill="#707070"/>
+  <rect x="478" y="218" width="2" height="2" fill="#707070"/>
+  <text x="493" y="227" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" text-anchor="start" fill="#0f0f0f">SWITCHES &amp; TRACK STYLES</text>
+  <text x="492" y="226" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" text-anchor="start" fill="#ffffff">SWITCHES &amp; TRACK STYLES</text>
+  <text x="493" y="240" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="9" font-weight="700" text-anchor="start" fill="#181818">TURNOUTS &amp; PRESETS</text>
+  <text x="492" y="239" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="9" font-weight="700" text-anchor="start" fill="#c6c6c6">TURNOUTS &amp; PRESETS</text>
+  <rect x="464" y="255" width="404" height="112" fill="#1a1a1a"/>
+  <rect x="464" y="255" width="404" height="1" fill="#101010"/>
+  <rect x="464" y="366" width="404" height="1" fill="#323232"/>
+  <rect x="474" y="266" width="5" height="5" fill="#aaaaaa"/>
+  <text x="487" y="273" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">Bidirected port-graph compiler for stub-free</text>
+  <text x="486" y="272" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">Bidirected port-graph compiler for stub-free</text>
+  <text x="487" y="287.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">straight, curved, and close-range turnouts.</text>
+  <text x="486" y="286.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">straight, curved, and close-range turnouts.</text>
+  <rect x="474" y="302.0" width="5" height="5" fill="#aaaaaa"/>
+  <text x="487" y="309.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">Presets: Circle, Ellipse, 45/90 Arc, Crossovers,</text>
+  <text x="486" y="308.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">Presets: Circle, Ellipse, 45/90 Arc, Crossovers,</text>
+  <text x="487" y="323.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">2-Track Crossing, and 4-Track Yard Ladder.</text>
+  <text x="486" y="322.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">2-Track Crossing, and 4-Track Yard Ladder.</text>
+  <rect x="474" y="338.0" width="5" height="5" fill="#aaaaaa"/>
+  <text x="487" y="345.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">Searchable Style &amp; Ballast Picker (B) with real</text>
+  <text x="486" y="344.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">Searchable Style &amp; Ballast Picker (B) with real</text>
+  <text x="487" y="359.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">block icons and a rotating 3D Track Preview.</text>
+  <text x="486" y="358.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">block icons and a rotating 3D Track Preview.</text>
+<!-- Card: ELEVATION &amp; VERTICAL CURVES -->
+  <rect x="0" y="400" width="428" height="180" fill="#0b0b0b"/>
+  <rect x="2" y="402" width="424" height="176" fill="#242424"/>
+  <rect x="2" y="402" width="424" height="2" fill="#525252"/>
+  <rect x="2" y="402" width="2" height="176" fill="#474747"/>
+  <rect x="2" y="576" width="424" height="2" fill="#141414"/>
+  <rect x="424" y="402" width="2" height="176" fill="#181818"/>
+  <rect x="2" y="576" width="2" height="2" fill="#242424"/>
+  <rect x="424" y="402" width="2" height="2" fill="#242424"/>
+  <rect x="4" y="404" width="420" height="42" fill="#3a3a3a"/>
+  <rect x="4" y="404" width="420" height="2" fill="#6b6b6b"/>
+  <rect x="4" y="445" width="420" height="2" fill="#181818"/>
+  <rect x="14" y="416" width="16" height="16" fill="#111111"/>
+  <rect x="16" y="418" width="12" height="12" fill="#707070"/>
+  <rect x="16" y="418" width="12" height="2" fill="#b0b0b0"/>
+  <rect x="16" y="418" width="2" height="12" fill="#989898"/>
+  <rect x="16" y="428" width="12" height="2" fill="#3d3d3d"/>
+  <rect x="26" y="418" width="2" height="12" fill="#484848"/>
+  <rect x="16" y="428" width="2" height="2" fill="#707070"/>
+  <rect x="26" y="418" width="2" height="2" fill="#707070"/>
+  <text x="41" y="427" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" text-anchor="start" fill="#0f0f0f">ELEVATION &amp; VERTICAL CURVES</text>
+  <text x="40" y="426" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" text-anchor="start" fill="#ffffff">ELEVATION &amp; VERTICAL CURVES</text>
+  <text x="41" y="440" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="9" font-weight="700" text-anchor="start" fill="#181818">HEIGHT-MAP EDITOR</text>
+  <text x="40" y="439" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="9" font-weight="700" text-anchor="start" fill="#c6c6c6">HEIGHT-MAP EDITOR</text>
+  <rect x="12" y="455" width="404" height="112" fill="#1a1a1a"/>
+  <rect x="12" y="455" width="404" height="1" fill="#101010"/>
+  <rect x="12" y="566" width="404" height="1" fill="#323232"/>
+  <rect x="22" y="466" width="5" height="5" fill="#aaaaaa"/>
+  <text x="35" y="473" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">Draggable Height-Map handles with ground snap,</text>
+  <text x="34" y="472" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">Draggable Height-Map handles with ground snap,</text>
+  <text x="35" y="487.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">scroll nudging, and Flat / Surf / Smooth tools.</text>
+  <text x="34" y="486.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">scroll nudging, and Flat / Surf / Smooth tools.</text>
+  <rect x="22" y="502.0" width="5" height="5" fill="#aaaaaa"/>
+  <text x="35" y="509.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">Y:Surface, Y:Chain &amp; Y:Fix modes with a live</text>
+  <text x="34" y="508.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">Y:Surface, Y:Chain &amp; Y:Fix modes with a live</text>
+  <text x="35" y="523.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">Height-Map Build Confirmation modal.</text>
+  <text x="34" y="522.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">Height-Map Build Confirmation modal.</text>
+  <rect x="22" y="538.0" width="5" height="5" fill="#aaaaaa"/>
+  <text x="35" y="545.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">C1 Fritsch-Carlson vertical tangents with full</text>
+  <text x="34" y="544.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">C1 Fritsch-Carlson vertical tangents with full</text>
+  <text x="35" y="559.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">TrackSmoothing (BOTH, NEAR, FAR, NEITHER).</text>
+  <text x="34" y="558.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">TrackSmoothing (BOTH, NEAR, FAR, NEITHER).</text>
+<!-- Card: GRADING &amp; SAFE BUILDING -->
+  <rect x="452" y="400" width="428" height="180" fill="#0b0b0b"/>
+  <rect x="454" y="402" width="424" height="176" fill="#242424"/>
+  <rect x="454" y="402" width="424" height="2" fill="#525252"/>
+  <rect x="454" y="402" width="2" height="176" fill="#474747"/>
+  <rect x="454" y="576" width="424" height="2" fill="#141414"/>
+  <rect x="876" y="402" width="2" height="176" fill="#181818"/>
+  <rect x="454" y="576" width="2" height="2" fill="#242424"/>
+  <rect x="876" y="402" width="2" height="2" fill="#242424"/>
+  <rect x="456" y="404" width="420" height="42" fill="#3a3a3a"/>
+  <rect x="456" y="404" width="420" height="2" fill="#6b6b6b"/>
+  <rect x="456" y="445" width="420" height="2" fill="#181818"/>
+  <rect x="466" y="416" width="16" height="16" fill="#111111"/>
+  <rect x="468" y="418" width="12" height="12" fill="#707070"/>
+  <rect x="468" y="418" width="12" height="2" fill="#b0b0b0"/>
+  <rect x="468" y="418" width="2" height="12" fill="#989898"/>
+  <rect x="468" y="428" width="12" height="2" fill="#3d3d3d"/>
+  <rect x="478" y="418" width="2" height="12" fill="#484848"/>
+  <rect x="468" y="428" width="2" height="2" fill="#707070"/>
+  <rect x="478" y="418" width="2" height="2" fill="#707070"/>
+  <text x="493" y="427" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" text-anchor="start" fill="#0f0f0f">GRADING &amp; SAFE BUILDING</text>
+  <text x="492" y="426" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" text-anchor="start" fill="#ffffff">GRADING &amp; SAFE BUILDING</text>
+  <text x="493" y="440" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="9" font-weight="700" text-anchor="start" fill="#181818">WORLD COMMIT</text>
+  <text x="492" y="439" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="9" font-weight="700" text-anchor="start" fill="#c6c6c6">WORLD COMMIT</text>
+  <rect x="464" y="455" width="404" height="112" fill="#1a1a1a"/>
+  <rect x="464" y="455" width="404" height="1" fill="#101010"/>
+  <rect x="464" y="566" width="404" height="1" fill="#323232"/>
+  <rect x="474" y="466" width="5" height="5" fill="#aaaaaa"/>
+  <text x="487" y="473" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">Optional 1:1 / 1:2 cut-and-fill terrain grading</text>
+  <text x="486" y="472" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">Optional 1:1 / 1:2 cut-and-fill terrain grading</text>
+  <text x="487" y="487.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">while protecting existing IR tracks.</text>
+  <text x="486" y="486.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">while protecting existing IR tracks.</text>
+  <rect x="474" y="502.0" width="5" height="5" fill="#aaaaaa"/>
+  <text x="487" y="509.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">Tick-budgeted chunked server build queue built</text>
+  <text x="486" y="508.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">Tick-budgeted chunked server build queue built</text>
+  <text x="487" y="523.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">for kilometer-scale mainline projects.</text>
+  <text x="486" y="522.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">for kilometer-scale mainline projects.</text>
+  <rect x="474" y="538.0" width="5" height="5" fill="#aaaaaa"/>
+  <text x="487" y="545.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">Preserved drafts highlight blocked blocks on</text>
+  <text x="486" y="544.0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#e4e4e4">Preserved drafts highlight blocked blocks on</text>
+  <text x="487" y="559.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#0c0c0c">the 2D map so you can adjust and retry safely.</text>
+  <text x="486" y="558.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.8" font-weight="600" text-anchor="start" fill="#b8c0cc">the 2D map so you can adjust and retry safely.</text>
+</svg>

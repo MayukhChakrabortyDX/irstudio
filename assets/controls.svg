@@ -1,0 +1,684 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="986" viewBox="0 0 880 986" role="img" aria-label="IR Track Studio Controls and Shortcuts">
+<!-- Section: TOOLS &amp; DRAWING -->
+  <rect x="0" y="0" width="880" height="304" fill="#0b0b0b"/>
+  <rect x="2" y="2" width="876" height="300" fill="#242424"/>
+  <rect x="2" y="2" width="876" height="2" fill="#525252"/>
+  <rect x="2" y="2" width="2" height="300" fill="#474747"/>
+  <rect x="2" y="300" width="876" height="2" fill="#141414"/>
+  <rect x="876" y="2" width="2" height="300" fill="#181818"/>
+  <rect x="2" y="300" width="2" height="2" fill="#242424"/>
+  <rect x="876" y="2" width="2" height="2" fill="#242424"/>
+  <rect x="4" y="4" width="872" height="40" fill="#3a3a3a"/>
+  <rect x="4" y="4" width="872" height="2" fill="#6b6b6b"/>
+  <rect x="4" y="43" width="872" height="2" fill="#181818"/>
+  <rect x="16" y="14" width="16" height="16" fill="#111111"/>
+  <rect x="18" y="16" width="12" height="12" fill="#707070"/>
+  <rect x="18" y="16" width="12" height="2" fill="#b0b0b0"/>
+  <rect x="18" y="16" width="2" height="12" fill="#989898"/>
+  <rect x="18" y="26" width="12" height="2" fill="#3d3d3d"/>
+  <rect x="28" y="16" width="2" height="12" fill="#484848"/>
+  <rect x="18" y="26" width="2" height="2" fill="#707070"/>
+  <rect x="28" y="16" width="2" height="2" fill="#707070"/>
+  <text x="43" y="28" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="700" text-anchor="start" fill="#0f0f0f">TOOLS &amp; DRAWING</text>
+  <text x="42" y="27" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="700" text-anchor="start" fill="#ffffff">TOOLS &amp; DRAWING</text>
+  <text x="863" y="27" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="700" text-anchor="end" fill="#181818">PRESS M TO TOGGLE STUDIO</text>
+  <text x="862" y="26" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="700" text-anchor="end" fill="#c6c6c6">PRESS M TO TOGGLE STUDIO</text>
+  <rect x="14" y="54" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="54" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="81" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="54" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="73" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Open / Close 2D Track Studio</text>
+  <text x="26" y="72" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Open / Close 2D Track Studio</text>
+  <rect x="834" y="57" width="26" height="22" fill="#111111"/>
+  <rect x="836" y="59" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="836" y="59" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="836" y="59" width="2" height="18" fill="#989898"/>
+  <rect x="836" y="75" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="59" width="2" height="18" fill="#464646"/>
+  <rect x="836" y="75" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="59" width="2" height="2" fill="#6b6b6b"/>
+  <text x="848.0" y="73" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">M</text>
+  <text x="847.0" y="72" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">M</text>
+  <rect x="14" y="88" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="88" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="115" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="88" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="107" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Select / Pen / Switch tools</text>
+  <text x="26" y="106" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Select / Pen / Switch tools</text>
+  <rect x="770" y="91" width="26" height="22" fill="#111111"/>
+  <rect x="772" y="93" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="772" y="93" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="772" y="93" width="2" height="18" fill="#989898"/>
+  <rect x="772" y="109" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="792" y="93" width="2" height="18" fill="#464646"/>
+  <rect x="772" y="109" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="792" y="93" width="2" height="2" fill="#6b6b6b"/>
+  <text x="784.0" y="107" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">V</text>
+  <text x="783.0" y="106" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">V</text>
+  <rect x="802" y="91" width="26" height="22" fill="#111111"/>
+  <rect x="804" y="93" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="804" y="93" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="804" y="93" width="2" height="18" fill="#989898"/>
+  <rect x="804" y="109" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="824" y="93" width="2" height="18" fill="#464646"/>
+  <rect x="804" y="109" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="824" y="93" width="2" height="2" fill="#6b6b6b"/>
+  <text x="816.0" y="107" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">P</text>
+  <text x="815.0" y="106" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">P</text>
+  <rect x="834" y="91" width="26" height="22" fill="#111111"/>
+  <rect x="836" y="93" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="836" y="93" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="836" y="93" width="2" height="18" fill="#989898"/>
+  <rect x="836" y="109" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="93" width="2" height="18" fill="#464646"/>
+  <rect x="836" y="109" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="93" width="2" height="2" fill="#6b6b6b"/>
+  <text x="848.0" y="107" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">S</text>
+  <text x="847.0" y="106" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">S</text>
+  <rect x="14" y="122" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="122" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="149" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="122" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="141" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Pen modes: Line / Arc / Curve / S-Curve</text>
+  <text x="26" y="140" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Pen modes: Line / Arc / Curve / S-Curve</text>
+  <text x="310" y="141" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#0f0f0f">(X cycles)</text>
+  <text x="309" y="140" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#8b949e">(X cycles)</text>
+  <rect x="690" y="125" width="26" height="22" fill="#111111"/>
+  <rect x="692" y="127" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="692" y="127" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="692" y="127" width="2" height="18" fill="#989898"/>
+  <rect x="692" y="143" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="712" y="127" width="2" height="18" fill="#464646"/>
+  <rect x="692" y="143" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="712" y="127" width="2" height="2" fill="#6b6b6b"/>
+  <text x="704.0" y="141" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">1</text>
+  <text x="703.0" y="140" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">1</text>
+  <rect x="722" y="125" width="26" height="22" fill="#111111"/>
+  <rect x="724" y="127" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="724" y="127" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="724" y="127" width="2" height="18" fill="#989898"/>
+  <rect x="724" y="143" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="744" y="127" width="2" height="18" fill="#464646"/>
+  <rect x="724" y="143" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="744" y="127" width="2" height="2" fill="#6b6b6b"/>
+  <text x="736.0" y="141" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">2</text>
+  <text x="735.0" y="140" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">2</text>
+  <rect x="754" y="125" width="26" height="22" fill="#111111"/>
+  <rect x="756" y="127" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="756" y="127" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="756" y="127" width="2" height="18" fill="#989898"/>
+  <rect x="756" y="143" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="776" y="127" width="2" height="18" fill="#464646"/>
+  <rect x="756" y="143" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="776" y="127" width="2" height="2" fill="#6b6b6b"/>
+  <text x="768.0" y="141" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">3</text>
+  <text x="767.0" y="140" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">3</text>
+  <rect x="786" y="125" width="26" height="22" fill="#111111"/>
+  <rect x="788" y="127" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="788" y="127" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="788" y="127" width="2" height="18" fill="#989898"/>
+  <rect x="788" y="143" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="808" y="127" width="2" height="18" fill="#464646"/>
+  <rect x="788" y="143" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="808" y="127" width="2" height="2" fill="#6b6b6b"/>
+  <text x="800.0" y="141" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">4</text>
+  <text x="799.0" y="140" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">4</text>
+  <text x="824.0" y="141" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" text-anchor="middle" fill="#0f0f0f">·</text>
+  <text x="823.0" y="140" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" text-anchor="middle" fill="#9ca3af">·</text>
+  <rect x="834" y="125" width="26" height="22" fill="#111111"/>
+  <rect x="836" y="127" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="836" y="127" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="836" y="127" width="2" height="18" fill="#989898"/>
+  <rect x="836" y="143" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="127" width="2" height="18" fill="#464646"/>
+  <rect x="836" y="143" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="127" width="2" height="2" fill="#6b6b6b"/>
+  <text x="848.0" y="141" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">X</text>
+  <text x="847.0" y="140" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">X</text>
+  <rect x="14" y="156" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="156" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="183" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="156" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="175" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Toggle Pen Chain / Single structure</text>
+  <text x="26" y="174" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Toggle Pen Chain / Single structure</text>
+  <text x="282" y="175" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#0f0f0f">(defaults to Single)</text>
+  <text x="281" y="174" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#8b949e">(defaults to Single)</text>
+  <rect x="834" y="159" width="26" height="22" fill="#111111"/>
+  <rect x="836" y="161" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="836" y="161" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="836" y="161" width="2" height="18" fill="#989898"/>
+  <rect x="836" y="177" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="161" width="2" height="18" fill="#464646"/>
+  <rect x="836" y="177" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="161" width="2" height="2" fill="#6b6b6b"/>
+  <text x="848.0" y="175" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">5</text>
+  <text x="847.0" y="174" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">5</text>
+  <rect x="14" y="190" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="190" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="217" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="190" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="209" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Start new Pen chain</text>
+  <text x="26" y="208" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Start new Pen chain</text>
+  <rect x="834" y="193" width="26" height="22" fill="#111111"/>
+  <rect x="836" y="195" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="836" y="195" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="836" y="195" width="2" height="18" fill="#989898"/>
+  <rect x="836" y="211" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="195" width="2" height="18" fill="#464646"/>
+  <rect x="836" y="211" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="195" width="2" height="2" fill="#6b6b6b"/>
+  <text x="848.0" y="209" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">N</text>
+  <text x="847.0" y="208" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">N</text>
+  <rect x="14" y="224" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="224" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="251" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="224" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="243" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Placeable Scale / Angle guides</text>
+  <text x="26" y="242" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Placeable Scale / Angle guides</text>
+  <text x="247" y="243" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#0f0f0f">(1 Center / 2 Edge Arc)</text>
+  <text x="246" y="242" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#8b949e">(1 Center / 2 Edge Arc)</text>
+  <rect x="802" y="227" width="26" height="22" fill="#111111"/>
+  <rect x="804" y="229" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="804" y="229" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="804" y="229" width="2" height="18" fill="#989898"/>
+  <rect x="804" y="245" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="824" y="229" width="2" height="18" fill="#464646"/>
+  <rect x="804" y="245" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="824" y="229" width="2" height="2" fill="#6b6b6b"/>
+  <text x="816.0" y="243" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">T</text>
+  <text x="815.0" y="242" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">T</text>
+  <rect x="834" y="227" width="26" height="22" fill="#111111"/>
+  <rect x="836" y="229" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="836" y="229" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="836" y="229" width="2" height="18" fill="#989898"/>
+  <rect x="836" y="245" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="229" width="2" height="18" fill="#464646"/>
+  <rect x="836" y="245" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="229" width="2" height="2" fill="#6b6b6b"/>
+  <text x="848.0" y="243" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">O</text>
+  <text x="847.0" y="242" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">O</text>
+  <rect x="14" y="258" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="258" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="285" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="258" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="277" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Track Style &amp; Ballast picker</text>
+  <text x="26" y="276" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Track Style &amp; Ballast picker</text>
+  <text x="233" y="277" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#0f0f0f">(or Track ▾ → Track Style...)</text>
+  <text x="232" y="276" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#8b949e">(or Track ▾ → Track Style...)</text>
+  <rect x="834" y="261" width="26" height="22" fill="#111111"/>
+  <rect x="836" y="263" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="836" y="263" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="836" y="263" width="2" height="18" fill="#989898"/>
+  <rect x="836" y="279" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="263" width="2" height="18" fill="#464646"/>
+  <rect x="836" y="279" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="263" width="2" height="2" fill="#6b6b6b"/>
+  <text x="848.0" y="277" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">B</text>
+  <text x="847.0" y="276" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">B</text>
+<!-- Section: EDITING &amp; GEOMETRY -->
+  <rect x="0" y="324" width="880" height="372" fill="#0b0b0b"/>
+  <rect x="2" y="326" width="876" height="368" fill="#242424"/>
+  <rect x="2" y="326" width="876" height="2" fill="#525252"/>
+  <rect x="2" y="326" width="2" height="368" fill="#474747"/>
+  <rect x="2" y="692" width="876" height="2" fill="#141414"/>
+  <rect x="876" y="326" width="2" height="368" fill="#181818"/>
+  <rect x="2" y="692" width="2" height="2" fill="#242424"/>
+  <rect x="876" y="326" width="2" height="2" fill="#242424"/>
+  <rect x="4" y="328" width="872" height="40" fill="#3a3a3a"/>
+  <rect x="4" y="328" width="872" height="2" fill="#6b6b6b"/>
+  <rect x="4" y="367" width="872" height="2" fill="#181818"/>
+  <rect x="16" y="338" width="16" height="16" fill="#111111"/>
+  <rect x="18" y="340" width="12" height="12" fill="#707070"/>
+  <rect x="18" y="340" width="12" height="2" fill="#b0b0b0"/>
+  <rect x="18" y="340" width="2" height="12" fill="#989898"/>
+  <rect x="18" y="350" width="12" height="2" fill="#3d3d3d"/>
+  <rect x="28" y="340" width="2" height="12" fill="#484848"/>
+  <rect x="18" y="350" width="2" height="2" fill="#707070"/>
+  <rect x="28" y="340" width="2" height="2" fill="#707070"/>
+  <text x="43" y="352" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="700" text-anchor="start" fill="#0f0f0f">EDITING &amp; GEOMETRY</text>
+  <text x="42" y="351" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="700" text-anchor="start" fill="#ffffff">EDITING &amp; GEOMETRY</text>
+  <text x="863" y="351" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="700" text-anchor="end" fill="#181818">VECTOR &amp; ELEVATION</text>
+  <text x="862" y="350" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="700" text-anchor="end" fill="#c6c6c6">VECTOR &amp; ELEVATION</text>
+  <rect x="14" y="378" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="378" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="405" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="378" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="397" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Rotate selected node</text>
+  <text x="26" y="396" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Rotate selected node</text>
+  <text x="177" y="397" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#0f0f0f">(Shift reverse · Alt = 1°)</text>
+  <text x="176" y="396" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#8b949e">(Shift reverse · Alt = 1°)</text>
+  <rect x="712" y="381" width="26" height="22" fill="#111111"/>
+  <rect x="714" y="383" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="714" y="383" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="714" y="383" width="2" height="18" fill="#989898"/>
+  <rect x="714" y="399" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="734" y="383" width="2" height="18" fill="#464646"/>
+  <rect x="714" y="399" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="734" y="383" width="2" height="2" fill="#6b6b6b"/>
+  <text x="726.0" y="397" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">R</text>
+  <text x="725.0" y="396" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">R</text>
+  <text x="750.0" y="397" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" text-anchor="middle" fill="#0f0f0f">+</text>
+  <text x="749.0" y="396" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" text-anchor="middle" fill="#9ca3af">+</text>
+  <rect x="760" y="381" width="54" height="22" fill="#111111"/>
+  <rect x="762" y="383" width="50" height="18" fill="#6b6b6b"/>
+  <rect x="762" y="383" width="50" height="2" fill="#b0b0b0"/>
+  <rect x="762" y="383" width="2" height="18" fill="#989898"/>
+  <rect x="762" y="399" width="50" height="2" fill="#3e3e3e"/>
+  <rect x="810" y="383" width="2" height="18" fill="#464646"/>
+  <rect x="762" y="399" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="810" y="383" width="2" height="2" fill="#6b6b6b"/>
+  <text x="788.0" y="397" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Shift</text>
+  <text x="787.0" y="396" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Shift</text>
+  <rect x="820" y="381" width="40" height="22" fill="#111111"/>
+  <rect x="822" y="383" width="36" height="18" fill="#6b6b6b"/>
+  <rect x="822" y="383" width="36" height="2" fill="#b0b0b0"/>
+  <rect x="822" y="383" width="2" height="18" fill="#989898"/>
+  <rect x="822" y="399" width="36" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="383" width="2" height="18" fill="#464646"/>
+  <rect x="822" y="399" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="383" width="2" height="2" fill="#6b6b6b"/>
+  <text x="841.0" y="397" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Alt</text>
+  <text x="840.0" y="396" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Alt</text>
+  <rect x="14" y="412" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="412" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="439" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="412" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="431" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Mouse-aim handle rotation</text>
+  <text x="26" y="430" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Mouse-aim handle rotation</text>
+  <text x="212" y="431" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#0f0f0f">(Wheel length · Shift 15° · Alt free)</text>
+  <text x="211" y="430" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#8b949e">(Wheel length · Shift 15° · Alt free)</text>
+  <rect x="758" y="415" width="26" height="22" fill="#111111"/>
+  <rect x="760" y="417" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="760" y="417" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="760" y="417" width="2" height="18" fill="#989898"/>
+  <rect x="760" y="433" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="780" y="417" width="2" height="18" fill="#464646"/>
+  <rect x="760" y="433" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="780" y="417" width="2" height="2" fill="#6b6b6b"/>
+  <text x="772.0" y="431" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">E</text>
+  <text x="771.0" y="430" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">E</text>
+  <text x="796.0" y="431" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" text-anchor="middle" fill="#0f0f0f">+</text>
+  <text x="795.0" y="430" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" text-anchor="middle" fill="#9ca3af">+</text>
+  <rect x="806" y="415" width="54" height="22" fill="#111111"/>
+  <rect x="808" y="417" width="50" height="18" fill="#6b6b6b"/>
+  <rect x="808" y="417" width="50" height="2" fill="#b0b0b0"/>
+  <rect x="808" y="417" width="2" height="18" fill="#989898"/>
+  <rect x="808" y="433" width="50" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="417" width="2" height="18" fill="#464646"/>
+  <rect x="808" y="433" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="417" width="2" height="2" fill="#6b6b6b"/>
+  <text x="834.0" y="431" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Wheel</text>
+  <text x="833.0" y="430" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Wheel</text>
+  <rect x="14" y="446" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="446" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="473" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="446" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="465" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Straighten selected path</text>
+  <text x="26" y="464" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Straighten selected path</text>
+  <text x="205" y="465" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#0f0f0f">(or Straighten in Inspector)</text>
+  <text x="204" y="464" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#8b949e">(or Straighten in Inspector)</text>
+  <rect x="834" y="449" width="26" height="22" fill="#111111"/>
+  <rect x="836" y="451" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="836" y="451" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="836" y="451" width="2" height="18" fill="#989898"/>
+  <rect x="836" y="467" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="451" width="2" height="18" fill="#464646"/>
+  <rect x="836" y="467" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="451" width="2" height="2" fill="#6b6b6b"/>
+  <text x="848.0" y="465" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">L</text>
+  <text x="847.0" y="464" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">L</text>
+  <rect x="14" y="480" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="480" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="507" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="480" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="499" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Flip selected switch</text>
+  <text x="26" y="498" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Flip selected switch</text>
+  <rect x="834" y="483" width="26" height="22" fill="#111111"/>
+  <rect x="836" y="485" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="836" y="485" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="836" y="485" width="2" height="18" fill="#989898"/>
+  <rect x="836" y="501" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="485" width="2" height="18" fill="#464646"/>
+  <rect x="836" y="501" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="485" width="2" height="2" fill="#6b6b6b"/>
+  <text x="848.0" y="499" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">F</text>
+  <text x="847.0" y="498" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">F</text>
+  <rect x="14" y="514" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="514" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="541" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="514" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="533" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Direct node elevation Y</text>
+  <text x="26" y="532" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Direct node elevation Y</text>
+  <text x="198" y="533" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#0f0f0f">(absolute / relative)</text>
+  <text x="197" y="532" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#8b949e">(absolute / relative)</text>
+  <text x="792.0" y="533" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" text-anchor="middle" fill="#0f0f0f">72 / -10  ·  +5 / ~-3</text>
+  <text x="791.0" y="532" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" text-anchor="middle" fill="#9ca3af">72 / -10  ·  +5 / ~-3</text>
+  <rect x="14" y="548" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="548" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="575" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="548" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="567" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Height-Map editor</text>
+  <text x="26" y="566" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Height-Map editor</text>
+  <text x="156" y="567" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#0f0f0f">(Shift 0.5m · Alt no snap · Dbl-click surf)</text>
+  <text x="155" y="566" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#8b949e">(Shift 0.5m · Alt no snap · Dbl-click surf)</text>
+  <rect x="744" y="551" width="54" height="22" fill="#111111"/>
+  <rect x="746" y="553" width="50" height="18" fill="#6b6b6b"/>
+  <rect x="746" y="553" width="50" height="2" fill="#b0b0b0"/>
+  <rect x="746" y="553" width="2" height="18" fill="#989898"/>
+  <rect x="746" y="569" width="50" height="2" fill="#3e3e3e"/>
+  <rect x="794" y="553" width="2" height="18" fill="#464646"/>
+  <rect x="746" y="569" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="794" y="553" width="2" height="2" fill="#6b6b6b"/>
+  <text x="772.0" y="567" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Wheel</text>
+  <text x="771.0" y="566" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Wheel</text>
+  <text x="810.0" y="567" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" text-anchor="middle" fill="#0f0f0f">/</text>
+  <text x="809.0" y="566" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" text-anchor="middle" fill="#9ca3af">/</text>
+  <rect x="820" y="551" width="40" height="22" fill="#111111"/>
+  <rect x="822" y="553" width="36" height="18" fill="#6b6b6b"/>
+  <rect x="822" y="553" width="36" height="2" fill="#b0b0b0"/>
+  <rect x="822" y="553" width="2" height="18" fill="#989898"/>
+  <rect x="822" y="569" width="36" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="553" width="2" height="18" fill="#464646"/>
+  <rect x="822" y="569" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="553" width="2" height="2" fill="#6b6b6b"/>
+  <text x="841.0" y="567" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">RMB</text>
+  <text x="840.0" y="566" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">RMB</text>
+  <rect x="14" y="582" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="582" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="609" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="582" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="601" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Delete selected node / guide</text>
+  <text x="26" y="600" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Delete selected node / guide</text>
+  <text x="233" y="601" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#0f0f0f">(or RMB directly on a guide)</text>
+  <text x="232" y="600" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#8b949e">(or RMB directly on a guide)</text>
+  <rect x="708" y="585" width="62" height="22" fill="#111111"/>
+  <rect x="710" y="587" width="58" height="18" fill="#6b6b6b"/>
+  <rect x="710" y="587" width="58" height="2" fill="#b0b0b0"/>
+  <rect x="710" y="587" width="2" height="18" fill="#989898"/>
+  <rect x="710" y="603" width="58" height="2" fill="#3e3e3e"/>
+  <rect x="766" y="587" width="2" height="18" fill="#464646"/>
+  <rect x="710" y="603" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="766" y="587" width="2" height="2" fill="#6b6b6b"/>
+  <text x="740.0" y="601" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Delete</text>
+  <text x="739.0" y="600" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Delete</text>
+  <rect x="776" y="585" width="84" height="22" fill="#111111"/>
+  <rect x="778" y="587" width="80" height="18" fill="#6b6b6b"/>
+  <rect x="778" y="587" width="80" height="2" fill="#b0b0b0"/>
+  <rect x="778" y="587" width="2" height="18" fill="#989898"/>
+  <rect x="778" y="603" width="80" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="587" width="2" height="18" fill="#464646"/>
+  <rect x="778" y="603" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="587" width="2" height="2" fill="#6b6b6b"/>
+  <text x="819.0" y="601" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Backspace</text>
+  <text x="818.0" y="600" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Backspace</text>
+  <rect x="14" y="616" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="616" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="643" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="616" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="635" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Undo / Redo</text>
+  <text x="26" y="634" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Undo / Redo</text>
+  <rect x="620" y="619" width="62" height="22" fill="#111111"/>
+  <rect x="622" y="621" width="58" height="18" fill="#6b6b6b"/>
+  <rect x="622" y="621" width="58" height="2" fill="#b0b0b0"/>
+  <rect x="622" y="621" width="2" height="18" fill="#989898"/>
+  <rect x="622" y="637" width="58" height="2" fill="#3e3e3e"/>
+  <rect x="678" y="621" width="2" height="18" fill="#464646"/>
+  <rect x="622" y="637" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="678" y="621" width="2" height="2" fill="#6b6b6b"/>
+  <text x="652.0" y="635" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Ctrl+Z</text>
+  <text x="651.0" y="634" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Ctrl+Z</text>
+  <rect x="688" y="619" width="62" height="22" fill="#111111"/>
+  <rect x="690" y="621" width="58" height="18" fill="#6b6b6b"/>
+  <rect x="690" y="621" width="58" height="2" fill="#b0b0b0"/>
+  <rect x="690" y="621" width="2" height="18" fill="#989898"/>
+  <rect x="690" y="637" width="58" height="2" fill="#3e3e3e"/>
+  <rect x="746" y="621" width="2" height="18" fill="#464646"/>
+  <rect x="690" y="637" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="746" y="621" width="2" height="2" fill="#6b6b6b"/>
+  <text x="720.0" y="635" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Ctrl+Y</text>
+  <text x="719.0" y="634" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Ctrl+Y</text>
+  <rect x="756" y="619" width="104" height="22" fill="#111111"/>
+  <rect x="758" y="621" width="100" height="18" fill="#6b6b6b"/>
+  <rect x="758" y="621" width="100" height="2" fill="#b0b0b0"/>
+  <rect x="758" y="621" width="2" height="18" fill="#989898"/>
+  <rect x="758" y="637" width="100" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="621" width="2" height="18" fill="#464646"/>
+  <rect x="758" y="637" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="621" width="2" height="2" fill="#6b6b6b"/>
+  <text x="809.0" y="635" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Ctrl+Shift+Z</text>
+  <text x="808.0" y="634" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Ctrl+Shift+Z</text>
+  <rect x="14" y="650" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="650" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="677" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="650" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="669" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Copy / Cut / Paste / Duplicate / All</text>
+  <text x="26" y="668" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Copy / Cut / Paste / Duplicate / All</text>
+  <rect x="526" y="653" width="62" height="22" fill="#111111"/>
+  <rect x="528" y="655" width="58" height="18" fill="#6b6b6b"/>
+  <rect x="528" y="655" width="58" height="2" fill="#b0b0b0"/>
+  <rect x="528" y="655" width="2" height="18" fill="#989898"/>
+  <rect x="528" y="671" width="58" height="2" fill="#3e3e3e"/>
+  <rect x="584" y="655" width="2" height="18" fill="#464646"/>
+  <rect x="528" y="671" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="584" y="655" width="2" height="2" fill="#6b6b6b"/>
+  <text x="558.0" y="669" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Ctrl+C</text>
+  <text x="557.0" y="668" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Ctrl+C</text>
+  <rect x="594" y="653" width="62" height="22" fill="#111111"/>
+  <rect x="596" y="655" width="58" height="18" fill="#6b6b6b"/>
+  <rect x="596" y="655" width="58" height="2" fill="#b0b0b0"/>
+  <rect x="596" y="655" width="2" height="18" fill="#989898"/>
+  <rect x="596" y="671" width="58" height="2" fill="#3e3e3e"/>
+  <rect x="652" y="655" width="2" height="18" fill="#464646"/>
+  <rect x="596" y="671" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="652" y="655" width="2" height="2" fill="#6b6b6b"/>
+  <text x="626.0" y="669" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Ctrl+X</text>
+  <text x="625.0" y="668" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Ctrl+X</text>
+  <rect x="662" y="653" width="62" height="22" fill="#111111"/>
+  <rect x="664" y="655" width="58" height="18" fill="#6b6b6b"/>
+  <rect x="664" y="655" width="58" height="2" fill="#b0b0b0"/>
+  <rect x="664" y="655" width="2" height="18" fill="#989898"/>
+  <rect x="664" y="671" width="58" height="2" fill="#3e3e3e"/>
+  <rect x="720" y="655" width="2" height="18" fill="#464646"/>
+  <rect x="664" y="671" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="720" y="655" width="2" height="2" fill="#6b6b6b"/>
+  <text x="694.0" y="669" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Ctrl+V</text>
+  <text x="693.0" y="668" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Ctrl+V</text>
+  <rect x="730" y="653" width="62" height="22" fill="#111111"/>
+  <rect x="732" y="655" width="58" height="18" fill="#6b6b6b"/>
+  <rect x="732" y="655" width="58" height="2" fill="#b0b0b0"/>
+  <rect x="732" y="655" width="2" height="18" fill="#989898"/>
+  <rect x="732" y="671" width="58" height="2" fill="#3e3e3e"/>
+  <rect x="788" y="655" width="2" height="18" fill="#464646"/>
+  <rect x="732" y="671" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="788" y="655" width="2" height="2" fill="#6b6b6b"/>
+  <text x="762.0" y="669" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Ctrl+D</text>
+  <text x="761.0" y="668" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Ctrl+D</text>
+  <rect x="798" y="653" width="62" height="22" fill="#111111"/>
+  <rect x="800" y="655" width="58" height="18" fill="#6b6b6b"/>
+  <rect x="800" y="655" width="58" height="2" fill="#b0b0b0"/>
+  <rect x="800" y="655" width="2" height="18" fill="#989898"/>
+  <rect x="800" y="671" width="58" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="655" width="2" height="18" fill="#464646"/>
+  <rect x="800" y="671" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="655" width="2" height="2" fill="#6b6b6b"/>
+  <text x="830.0" y="669" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Ctrl+A</text>
+  <text x="829.0" y="668" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Ctrl+A</text>
+<!-- Section: VIEW, SNAPPING &amp; BUILD -->
+  <rect x="0" y="716" width="880" height="270" fill="#0b0b0b"/>
+  <rect x="2" y="718" width="876" height="266" fill="#242424"/>
+  <rect x="2" y="718" width="876" height="2" fill="#525252"/>
+  <rect x="2" y="718" width="2" height="266" fill="#474747"/>
+  <rect x="2" y="982" width="876" height="2" fill="#141414"/>
+  <rect x="876" y="718" width="2" height="266" fill="#181818"/>
+  <rect x="2" y="982" width="2" height="2" fill="#242424"/>
+  <rect x="876" y="718" width="2" height="2" fill="#242424"/>
+  <rect x="4" y="720" width="872" height="40" fill="#3a3a3a"/>
+  <rect x="4" y="720" width="872" height="2" fill="#6b6b6b"/>
+  <rect x="4" y="759" width="872" height="2" fill="#181818"/>
+  <rect x="16" y="730" width="16" height="16" fill="#111111"/>
+  <rect x="18" y="732" width="12" height="12" fill="#707070"/>
+  <rect x="18" y="732" width="12" height="2" fill="#b0b0b0"/>
+  <rect x="18" y="732" width="2" height="12" fill="#989898"/>
+  <rect x="18" y="742" width="12" height="2" fill="#3d3d3d"/>
+  <rect x="28" y="732" width="2" height="12" fill="#484848"/>
+  <rect x="18" y="742" width="2" height="2" fill="#707070"/>
+  <rect x="28" y="732" width="2" height="2" fill="#707070"/>
+  <text x="43" y="744" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="700" text-anchor="start" fill="#0f0f0f">VIEW, SNAPPING &amp; BUILD</text>
+  <text x="42" y="743" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="700" text-anchor="start" fill="#ffffff">VIEW, SNAPPING &amp; BUILD</text>
+  <text x="863" y="743" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="700" text-anchor="end" fill="#181818">NAVIGATION &amp; COMMIT</text>
+  <text x="862" y="742" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="700" text-anchor="end" fill="#c6c6c6">NAVIGATION &amp; COMMIT</text>
+  <rect x="14" y="770" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="770" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="797" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="770" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="789" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Pan / Zoom map</text>
+  <text x="26" y="788" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Pan / Zoom map</text>
+  <text x="135" y="789" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#0f0f0f">(drag to pan · scroll to zoom)</text>
+  <text x="134" y="788" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#8b949e">(drag to pan · scroll to zoom)</text>
+  <rect x="654" y="773" width="54" height="22" fill="#111111"/>
+  <rect x="656" y="775" width="50" height="18" fill="#6b6b6b"/>
+  <rect x="656" y="775" width="50" height="2" fill="#b0b0b0"/>
+  <rect x="656" y="775" width="2" height="18" fill="#989898"/>
+  <rect x="656" y="791" width="50" height="2" fill="#3e3e3e"/>
+  <rect x="704" y="775" width="2" height="18" fill="#464646"/>
+  <rect x="656" y="791" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="704" y="775" width="2" height="2" fill="#6b6b6b"/>
+  <text x="682.0" y="789" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Space</text>
+  <text x="681.0" y="788" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Space</text>
+  <rect x="714" y="773" width="40" height="22" fill="#111111"/>
+  <rect x="716" y="775" width="36" height="18" fill="#6b6b6b"/>
+  <rect x="716" y="775" width="36" height="2" fill="#b0b0b0"/>
+  <rect x="716" y="775" width="2" height="18" fill="#989898"/>
+  <rect x="716" y="791" width="36" height="2" fill="#3e3e3e"/>
+  <rect x="750" y="775" width="2" height="18" fill="#464646"/>
+  <rect x="716" y="791" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="750" y="775" width="2" height="2" fill="#6b6b6b"/>
+  <text x="735.0" y="789" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">MMB</text>
+  <text x="734.0" y="788" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">MMB</text>
+  <rect x="760" y="773" width="40" height="22" fill="#111111"/>
+  <rect x="762" y="775" width="36" height="18" fill="#6b6b6b"/>
+  <rect x="762" y="775" width="36" height="2" fill="#b0b0b0"/>
+  <rect x="762" y="775" width="2" height="18" fill="#989898"/>
+  <rect x="762" y="791" width="36" height="2" fill="#3e3e3e"/>
+  <rect x="796" y="775" width="2" height="18" fill="#464646"/>
+  <rect x="762" y="791" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="796" y="775" width="2" height="2" fill="#6b6b6b"/>
+  <text x="781.0" y="789" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">RMB</text>
+  <text x="780.0" y="788" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">RMB</text>
+  <rect x="806" y="773" width="54" height="22" fill="#111111"/>
+  <rect x="808" y="775" width="50" height="18" fill="#6b6b6b"/>
+  <rect x="808" y="775" width="50" height="2" fill="#b0b0b0"/>
+  <rect x="808" y="775" width="2" height="18" fill="#989898"/>
+  <rect x="808" y="791" width="50" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="775" width="2" height="18" fill="#464646"/>
+  <rect x="808" y="791" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="775" width="2" height="2" fill="#6b6b6b"/>
+  <text x="834.0" y="789" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Wheel</text>
+  <text x="833.0" y="788" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Wheel</text>
+  <rect x="14" y="804" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="804" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="831" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="804" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="823" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Fit view to graph</text>
+  <text x="26" y="822" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Fit view to graph</text>
+  <rect x="780" y="807" width="48" height="22" fill="#111111"/>
+  <rect x="782" y="809" width="44" height="18" fill="#6b6b6b"/>
+  <rect x="782" y="809" width="44" height="2" fill="#b0b0b0"/>
+  <rect x="782" y="809" width="2" height="18" fill="#989898"/>
+  <rect x="782" y="825" width="44" height="2" fill="#3e3e3e"/>
+  <rect x="824" y="809" width="2" height="18" fill="#464646"/>
+  <rect x="782" y="825" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="824" y="809" width="2" height="2" fill="#6b6b6b"/>
+  <text x="805.0" y="823" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Home</text>
+  <text x="804.0" y="822" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Home</text>
+  <rect x="834" y="807" width="26" height="22" fill="#111111"/>
+  <rect x="836" y="809" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="836" y="809" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="836" y="809" width="2" height="18" fill="#989898"/>
+  <rect x="836" y="825" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="809" width="2" height="18" fill="#464646"/>
+  <rect x="836" y="825" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="809" width="2" height="2" fill="#6b6b6b"/>
+  <text x="848.0" y="823" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">0</text>
+  <text x="847.0" y="822" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">0</text>
+  <rect x="14" y="838" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="838" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="865" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="838" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="857" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Cycle map view</text>
+  <text x="26" y="856" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Cycle map view</text>
+  <text x="135" y="857" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#0f0f0f">(Topo / CutFill / Flat)</text>
+  <text x="134" y="856" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#8b949e">(Topo / CutFill / Flat)</text>
+  <rect x="834" y="841" width="26" height="22" fill="#111111"/>
+  <rect x="836" y="843" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="836" y="843" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="836" y="843" width="2" height="18" fill="#989898"/>
+  <rect x="836" y="859" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="843" width="2" height="18" fill="#464646"/>
+  <rect x="836" y="859" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="843" width="2" height="2" fill="#6b6b6b"/>
+  <text x="848.0" y="857" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">H</text>
+  <text x="847.0" y="856" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">H</text>
+  <rect x="14" y="872" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="872" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="899" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="872" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="891" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Cycle elevation mode</text>
+  <text x="26" y="890" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Cycle elevation mode</text>
+  <text x="177" y="891" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#0f0f0f">(Surface / Chain / Fix)</text>
+  <text x="176" y="890" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="600" text-anchor="start" fill="#8b949e">(Surface / Chain / Fix)</text>
+  <rect x="834" y="875" width="26" height="22" fill="#111111"/>
+  <rect x="836" y="877" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="836" y="877" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="836" y="877" width="2" height="18" fill="#989898"/>
+  <rect x="836" y="893" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="877" width="2" height="18" fill="#464646"/>
+  <rect x="836" y="893" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="877" width="2" height="2" fill="#6b6b6b"/>
+  <text x="848.0" y="891" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Y</text>
+  <text x="847.0" y="890" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Y</text>
+  <rect x="14" y="906" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="906" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="933" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="906" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="925" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Cycle grid snap</text>
+  <text x="26" y="924" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Cycle grid snap</text>
+  <rect x="834" y="909" width="26" height="22" fill="#111111"/>
+  <rect x="836" y="911" width="22" height="18" fill="#6b6b6b"/>
+  <rect x="836" y="911" width="22" height="2" fill="#b0b0b0"/>
+  <rect x="836" y="911" width="2" height="18" fill="#989898"/>
+  <rect x="836" y="927" width="22" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="911" width="2" height="18" fill="#464646"/>
+  <rect x="836" y="927" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="911" width="2" height="2" fill="#6b6b6b"/>
+  <text x="848.0" y="925" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">G</text>
+  <text x="847.0" y="924" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">G</text>
+  <rect x="14" y="940" width="852" height="28" fill="#1a1a1a"/>
+  <rect x="14" y="940" width="852" height="1" fill="#101010"/>
+  <rect x="14" y="967" width="852" height="1" fill="#323232"/>
+  <rect x="14" y="940" width="3" height="28" fill="#8a8a8a"/>
+  <text x="27" y="959" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#0f0f0f">Build draft in-world</text>
+  <text x="26" y="958" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" text-anchor="start" fill="#eaeaea">Build draft in-world</text>
+  <rect x="723" y="943" width="54" height="22" fill="#111111"/>
+  <rect x="725" y="945" width="50" height="18" fill="#7e7e7e"/>
+  <rect x="725" y="945" width="50" height="2" fill="#cfcfcf"/>
+  <rect x="725" y="945" width="2" height="18" fill="#b4b4b4"/>
+  <rect x="725" y="961" width="50" height="2" fill="#444444"/>
+  <rect x="773" y="945" width="2" height="18" fill="#4f4f4f"/>
+  <rect x="725" y="961" width="2" height="2" fill="#7e7e7e"/>
+  <rect x="773" y="945" width="2" height="2" fill="#7e7e7e"/>
+  <text x="751.0" y="959" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1a1a1a">Build</text>
+  <text x="750.0" y="958" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#ffffff">Build</text>
+  <text x="792.5" y="959" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" text-anchor="middle" fill="#0f0f0f">or</text>
+  <text x="791.5" y="958" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" text-anchor="middle" fill="#9ca3af">or</text>
+  <rect x="806" y="943" width="54" height="22" fill="#111111"/>
+  <rect x="808" y="945" width="50" height="18" fill="#6b6b6b"/>
+  <rect x="808" y="945" width="50" height="2" fill="#b0b0b0"/>
+  <rect x="808" y="945" width="2" height="18" fill="#989898"/>
+  <rect x="808" y="961" width="50" height="2" fill="#3e3e3e"/>
+  <rect x="856" y="945" width="2" height="18" fill="#464646"/>
+  <rect x="808" y="961" width="2" height="2" fill="#6b6b6b"/>
+  <rect x="856" y="945" width="2" height="2" fill="#6b6b6b"/>
+  <text x="834.0" y="959" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e1e1e">Enter</text>
+  <text x="833.0" y="958" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#f8f8f8">Enter</text>
+</svg>
