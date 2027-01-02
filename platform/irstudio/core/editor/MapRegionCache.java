@@ -1,26 +1,9 @@
 package irstudio.core.editor;
 
+import irstudio.core.adapters.client.IClientAdapter;
 import irstudio.core.adapters.graphics.IDynamicTexture;
 import irstudio.core.adapters.graphics.IGraphicsAdapter;
-import irstudio.core.editor.map.TrackMapScreen;
-import com.mojang.blaze3d.platform.NativeImage;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.BiomeColors;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.tags.FluidTags;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.material.MapColor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import irstudio.core.adapters.world.IClientWorldAdapter;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -38,9 +21,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -55,8 +36,6 @@ import java.util.zip.GZIPOutputStream;
  * (64 tiles = 2km × 2km active), and atomic per-world gzipped disk persistence.
  */
 public class MapRegionCache {
-    private static final Logger LOGGER = LoggerFactory.getLogger("IRTrackStudio/MapRegionCache");
-
     public static final int REGION_SHIFT = 8;
     public static final int REGION_SIZE = 1 << REGION_SHIFT; // 256 blocks (16×16 chunks)
     private static final int REGION_MASK = REGION_SIZE - 1;
@@ -71,7 +50,6 @@ public class MapRegionCache {
     private static final int FILE_MAGIC = 0x49524D31; // "IRM1"
     private static final int FILE_VERSION = 4;
     private static final int LAVA_COLOR = 0xFFE85D1A;
-    private static final RandomSource MODEL_RAND = RandomSource.create(42L);
 
     public enum MapViewMode {
         TOPO("Topo"),
@@ -121,16 +99,34 @@ public class MapRegionCache {
 
     private static final MapRegionCache INSTANCE = new MapRegionCache();
     private static IGraphicsAdapter graphics;
+    private static IClientWorldAdapter world;
+    private static IClientAdapter client;
 
-    public static void init(IGraphicsAdapter adapter) {
-        graphics = Objects.requireNonNull(adapter, "adapter");
+    public static void init(IGraphicsAdapter graphicsAdapter, IClientWorldAdapter worldAdapter, IClientAdapter clientAdapter) {
+        graphics = Objects.requireNonNull(graphicsAdapter, "graphicsAdapter");
+        world = Objects.requireNonNull(worldAdapter, "worldAdapter");
+        client = Objects.requireNonNull(clientAdapter, "clientAdapter");
     }
 
     private static IGraphicsAdapter requireGraphics() {
         if (graphics == null) {
-            throw new IllegalStateException("MapRegionCache not initialized; call init(IGraphicsAdapter) first.");
+            throw new IllegalStateException("MapRegionCache not initialized; call init(IGraphicsAdapter, IClientWorldAdapter, IClientAdapter) first.");
         }
         return graphics;
+    }
+
+    private static IClientWorldAdapter requireWorld() {
+        if (world == null) {
+            throw new IllegalStateException("MapRegionCache not initialized; call init(IGraphicsAdapter, IClientWorldAdapter, IClientAdapter) first.");
+        }
+        return world;
+    }
+
+    private static IClientAdapter requireClient() {
+        if (client == null) {
+            throw new IllegalStateException("MapRegionCache not initialized; call init(IGraphicsAdapter, IClientWorldAdapter, IClientAdapter) first.");
+        }
+        return client;
     }
 
     public static MapRegionCache get() {
@@ -357,11 +353,7 @@ public class MapRegionCache {
     private record TileSnapshot(int rx, int rz, int[] chunkIndices, int[] chunkColors, short[] chunkHeights, short[] chunkGroundHeights, byte[] chunkWaterDepth) {
     }
 
-    private record BlockColorSample(int rgb, int tintIndex) {
-    }
-
     private final Map<Long, RegionTile> tiles = new HashMap<>();
-    private final Map<BlockState, BlockColorSample> blockColorCache = new IdentityHashMap<>();
     private final Set<Long> diskMissingKeys = new HashSet<>();
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "IRTrackStudio-MapIO");
@@ -377,8 +369,10 @@ public class MapRegionCache {
     private int lastPlayerChunkZ = Integer.MIN_VALUE;
     private int passiveSpiralIdx = 0;
 
-    private final BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
-    private final int[] prevRowY = new int[16];
+    private final int[] chunkArgb = new int[PIXELS_PER_CHUNK];
+    private final short[] chunkSurfaceY = new short[PIXELS_PER_CHUNK];
+    private final short[] chunkGroundY = new short[PIXELS_PER_CHUNK];
+    private final byte[] chunkWaterDepth = new byte[PIXELS_PER_CHUNK];
 
     private MapRegionCache() {
     }
@@ -401,32 +395,24 @@ public class MapRegionCache {
         return list.toArray(new int[0][]);
     }
 
-    private static String sanitize(String raw) {
-        if (raw == null || raw.isEmpty()) {
-            return "unknown";
-        }
-        return raw.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._-]", "_");
-    }
-
     private File getWorldCacheDir(String worldKey) {
-        return new File(Minecraft.getInstance().gameDirectory, "irtrackstudio_map/" + worldKey);
+        return new File(requireWorld().getGameDirectory(), "irtrackstudio_map/" + worldKey);
     }
 
-    private void ensureWorldContext(Minecraft mc) {
-        if (mc == null || mc.level == null) {
+    private void ensureWorldContext() {
+        IClientWorldAdapter w = requireWorld();
+        if (!w.hasWorld()) {
             if (currentWorldKey != null || !tiles.isEmpty()) {
                 resetAndFlush();
             }
             return;
         }
-        String dim = sanitize(mc.level.dimension().location().toString());
-        String key;
-        if (mc.getSingleplayerServer() != null) {
-            key = "sp_" + sanitize(mc.getSingleplayerServer().getWorldData().getLevelName()) + "_" + dim;
-        } else if (mc.getCurrentServer() != null) {
-            key = "mp_" + sanitize(mc.getCurrentServer().ip) + "_" + dim;
-        } else {
-            key = "world_" + dim;
+        String key = w.getWorldCacheKey();
+        if (key == null) {
+            if (currentWorldKey != null || !tiles.isEmpty()) {
+                resetAndFlush();
+            }
+            return;
         }
         if (!key.equals(currentWorldKey)) {
             resetAndFlush();
@@ -440,7 +426,9 @@ public class MapRegionCache {
             tile.releaseGpu();
         }
         tiles.clear();
-        blockColorCache.clear();
+        if (world != null) {
+            world.clearBlockColorCache();
+        }
         diskMissingKeys.clear();
         currentWorldKey = null;
         lastPlayerChunkX = Integer.MIN_VALUE;
@@ -453,32 +441,33 @@ public class MapRegionCache {
      * (catching newly placed tracks or terrain edits) without clearing the map.
      */
     public void markLoadedChunksForRefresh() {
-        ensureWorldContext(Minecraft.getInstance());
+        ensureWorldContext();
         refreshGeneration++;
     }
 
     public void onClientTick() {
-        Minecraft mc = Minecraft.getInstance();
-        ensureWorldContext(mc);
-        if (currentWorldKey == null || mc.level == null) {
+        ensureWorldContext();
+        IClientWorldAdapter w = requireWorld();
+        if (currentWorldKey == null || !w.hasWorld()) {
             return;
         }
         tickCounter++;
         if (tickCounter % 600 == 0) {
             flushDirtyToDisk();
         }
-        if (StudioGuiScale.isTrackMapOpen() || mc.player == null) {
+        IClientAdapter c = requireClient();
+        if (StudioGuiScale.isTrackMapOpen() || !c.hasPlayer()) {
             return;
         }
-        int pcx = mc.player.chunkPosition().x;
-        int pcz = mc.player.chunkPosition().z;
+        int pcx = Math.floorDiv((int) Math.floor(c.getPlayerX()), 16);
+        int pcz = Math.floorDiv((int) Math.floor(c.getPlayerZ()), 16);
         if (pcx != lastPlayerChunkX || pcz != lastPlayerChunkZ) {
             lastPlayerChunkX = pcx;
             lastPlayerChunkZ = pcz;
             passiveSpiralIdx = 0;
         }
 
-        int maxR = Math.min(PASSIVE_SCAN_RADIUS, mc.options.getEffectiveRenderDistance());
+        int maxR = Math.min(PASSIVE_SCAN_RADIUS, w.getEffectiveRenderDistance());
         int maxRSq = maxR * maxR;
         int scanned = 0;
         int baked = 0;
@@ -490,7 +479,7 @@ public class MapRegionCache {
             if (off[0] * off[0] + off[1] * off[1] > maxRSq) {
                 continue;
             }
-            if (bakeChunk(mc.level, pcx + off[0], pcz + off[1], false)) {
+            if (bakeChunk(pcx + off[0], pcz + off[1], false)) {
                 baked++;
             }
         }
@@ -509,9 +498,9 @@ public class MapRegionCache {
      * uploads dirty GPU textures, and LRU-evicts off-screen tiles over MAX_GPU_TILES.
      */
     public void pumpViewport(double viewMinX, double viewMaxX, double viewMinZ, double viewMaxZ, int maxChunkBakes) {
-        Minecraft mc = Minecraft.getInstance();
-        ensureWorldContext(mc);
-        if (currentWorldKey == null || mc.level == null) {
+        ensureWorldContext();
+        IClientWorldAdapter w = requireWorld();
+        if (currentWorldKey == null || !w.hasWorld()) {
             return;
         }
 
@@ -564,10 +553,11 @@ public class MapRegionCache {
         }
 
         // 2. Bake visible loaded chunks around the player (budget: maxChunkBakes per frame)
-        if (maxChunkBakes > 0 && mc.player != null) {
-            int pcx = mc.player.chunkPosition().x;
-            int pcz = mc.player.chunkPosition().z;
-            int rDist = Math.max(2, mc.options.getEffectiveRenderDistance());
+        IClientAdapter c = requireClient();
+        if (maxChunkBakes > 0 && c.hasPlayer()) {
+            int pcx = Math.floorDiv((int) Math.floor(c.getPlayerX()), 16);
+            int pcz = Math.floorDiv((int) Math.floor(c.getPlayerZ()), 16);
+            int rDist = Math.max(2, w.getEffectiveRenderDistance());
 
             int viewMinCX = Math.max(pcx - rDist, Math.floorDiv((int) Math.floor(viewMinX), 16));
             int viewMaxCX = Math.min(pcx + rDist, Math.floorDiv((int) Math.ceil(viewMaxX), 16));
@@ -591,7 +581,7 @@ public class MapRegionCache {
                                 continue;
                             }
                         }
-                        if (mc.level.getChunkSource().getChunkNow(cx, cz) != null) {
+                        if (w.isChunkLoaded(cx, cz)) {
                             candidates.add(new int[]{cx, cz});
                         }
                     }
@@ -603,11 +593,11 @@ public class MapRegionCache {
                         return dx * dx + dz * dz;
                     }));
                     int baked = 0;
-                    for (int[] c : candidates) {
+                    for (int[] cand : candidates) {
                         if (baked >= maxChunkBakes) {
                             break;
                         }
-                        if (bakeChunk(mc.level, c[0], c[1], false)) {
+                        if (bakeChunk(cand[0], cand[1], false)) {
                             baked++;
                         }
                     }
@@ -649,17 +639,9 @@ public class MapRegionCache {
         return tile;
     }
 
-    private static boolean isFoliageOrNonGround(BlockState state) {
-        return state.isAir()
-                || state.is(BlockTags.LEAVES)
-                || state.is(BlockTags.LOGS)
-                || state.is(BlockTags.WART_BLOCKS)
-                || (state.canBeReplaced() && state.getFluidState().isEmpty());
-    }
-
     public int getTrackY(int wx, int wz, double fallbackY) {
-        ClientLevel level = Minecraft.getInstance().level;
-        int minBuildY = (level != null) ? level.getMinBuildHeight() : -64;
+        IClientWorldAdapter w = requireWorld();
+        int minBuildY = w.getMinBuildHeight();
         int rx = Math.floorDiv(wx, REGION_SIZE);
         int rz = Math.floorDiv(wz, REGION_SIZE);
         RegionTile tile = tiles.get(regionKey(rx, rz));
@@ -676,25 +658,7 @@ public class MapRegionCache {
                 return sy;
             }
         }
-        if (level != null) {
-            LevelChunk chunk = level.getChunkSource().getChunkNow(wx >> 4, wz >> 4);
-            if (chunk != null) {
-                int lx = wx & 15;
-                int lz = wz & 15;
-                int maxBuildY = level.getMaxBuildHeight() - 1;
-                int startY = Math.min(maxBuildY, Math.max(minBuildY, chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz)));
-                BlockPos.MutableBlockPos localPos = new BlockPos.MutableBlockPos();
-                for (int y = startY; y >= minBuildY; y--) {
-                    localPos.set(wx, y, wz);
-                    BlockState cand = chunk.getBlockState(localPos);
-                    if (isFoliageOrNonGround(cand)) {
-                        continue;
-                    }
-                    return y + 1;
-                }
-            }
-        }
-        return (int) Math.floor(fallbackY);
+        return w.sampleTrackY(wx, wz, (int) Math.floor(fallbackY));
     }
 
     public int getWaterDepth(int wx, int wz) {
@@ -726,87 +690,9 @@ public class MapRegionCache {
         return tile;
     }
 
-    private int sampleBlockRgb(ClientLevel level, BlockState state, BlockPos pos) {
-        BlockColorSample sample = blockColorCache.get(state);
-        if (sample == null) {
-            int avgRgb = -1;
-            int tintIdx = -1;
-            try {
-                BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
-                MODEL_RAND.setSeed(42L);
-                List<BakedQuad> quads = model.getQuads(state, Direction.UP, MODEL_RAND);
-                BakedQuad chosen = quads.isEmpty() ? null : quads.get(0);
-                if (chosen == null) {
-                    MODEL_RAND.setSeed(42L);
-                    List<BakedQuad> general = model.getQuads(state, null, MODEL_RAND);
-                    for (BakedQuad q : general) {
-                        if (q.getDirection() == Direction.UP) {
-                            chosen = q;
-                            break;
-                        }
-                    }
-                    if (chosen == null && !general.isEmpty()) {
-                        chosen = general.get(0);
-                    }
-                }
-                TextureAtlasSprite sprite = (chosen != null) ? chosen.getSprite() : model.getParticleIcon();
-                tintIdx = (chosen != null && chosen.isTinted()) ? chosen.getTintIndex() : -1;
-                if (sprite != null && sprite.contents() != null) {
-                    NativeImage orig = sprite.contents().getOriginalImage();
-                    int sw = sprite.contents().width();
-                    int sh = sprite.contents().height();
-                    if (orig != null && sw > 0 && sh > 0) {
-                        long sumR = 0, sumG = 0, sumB = 0, count = 0;
-                        int maxX = Math.min(sw, orig.getWidth());
-                        int maxY = Math.min(sh, orig.getHeight());
-                        for (int py = 0; py < maxY; py++) {
-                            for (int px = 0; px < maxX; px++) {
-                                int abgr = orig.getPixelRGBA(px, py);
-                                int a = (abgr >>> 24) & 0xFF;
-                                if (a >= 64) {
-                                    sumR += abgr & 0xFF;
-                                    sumG += (abgr >>> 8) & 0xFF;
-                                    sumB += (abgr >>> 16) & 0xFF;
-                                    count++;
-                                }
-                            }
-                        }
-                        if (count > 0) {
-                            int r = (int) (sumR / count);
-                            int g = (int) (sumG / count);
-                            int b = (int) (sumB / count);
-                            avgRgb = (r << 16) | (g << 8) | b;
-                        }
-                    }
-                }
-            } catch (Throwable ignored) {
-                avgRgb = -1;
-            }
-            if (avgRgb < 0) {
-                MapColor mc = state.getMapColor(level, pos);
-                avgRgb = (mc == MapColor.NONE) ? (EMPTY_COLOR & 0xFFFFFF) : mc.col;
-                tintIdx = -1;
-            }
-            sample = new BlockColorSample(avgRgb, tintIdx);
-            blockColorCache.put(state, sample);
-        }
-
-        int rgb = sample.rgb();
-        if (sample.tintIndex() >= 0) {
-            int tint = Minecraft.getInstance().getBlockColors().getColor(state, level, pos, sample.tintIndex());
-            if (tint != -1) {
-                int r = (((rgb >>> 16) & 0xFF) * ((tint >>> 16) & 0xFF)) / 255;
-                int g = (((rgb >>> 8) & 0xFF) * ((tint >>> 8) & 0xFF)) / 255;
-                int b = ((rgb & 0xFF) * (tint & 0xFF)) / 255;
-                rgb = (r << 16) | (g << 8) | b;
-            }
-        }
-        return rgb & 0xFFFFFF;
-    }
-
-    private boolean bakeChunk(ClientLevel level, int cx, int cz, boolean forceRefresh) {
-        LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
-        if (chunk == null) {
+    private boolean bakeChunk(int cx, int cz, boolean forceRefresh) {
+        IClientWorldAdapter w = requireWorld();
+        if (!w.isChunkLoaded(cx, cz)) {
             return false;
         }
         int rx = Math.floorDiv(cx, CHUNKS_PER_REGION);
@@ -821,153 +707,22 @@ public class MapRegionCache {
         }
         tile.ensureTexture();
 
-        Minecraft mc = Minecraft.getInstance();
-        int minBuildY = level.getMinBuildHeight();
-        int maxBuildY = level.getMaxBuildHeight() - 1;
-        boolean hasCeiling = level.dimensionType().hasCeiling();
-        int fallbackY = (mc.player != null) ? (int) Math.floor(mc.player.getY()) : 64;
+        IClientAdapter c = requireClient();
+        int fallbackY = c.hasPlayer() ? (int) Math.floor(c.getPlayerY()) : 64;
+        if (!w.sampleChunk(cx, cz, fallbackY, RAIL_TINT, EMPTY_COLOR, LAVA_COLOR,
+                chunkArgb, chunkSurfaceY, chunkGroundY, chunkWaterDepth)) {
+            return false;
+        }
 
-        int baseWX = cx << 4;
-        int baseWZ = cz << 4;
         int baseRX = rcx << 4;
         int baseRZ = rcz << 4;
-
         for (int lz = 0; lz < 16; lz++) {
-            int wz = baseWZ + lz;
             int rzLocal = baseRZ + lz;
+            int row = lz << 4;
             for (int lx = 0; lx < 16; lx++) {
-                int wx = baseWX + lx;
-                int rxLocal = baseRX + lx;
-
-                int topSolidY = minBuildY - 1;
-                BlockState state = null;
-                boolean isRail = false;
-
-                if (!hasCeiling) {
-                    int startY = Math.min(maxBuildY, Math.max(minBuildY, chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz) + 1));
-                    for (int y = startY; y >= minBuildY; y--) {
-                        mpos.set(wx, y, wz);
-                        BlockState candidate = chunk.getBlockState(mpos);
-                        if (candidate.isAir()) {
-                            continue;
-                        }
-                        if (candidate.getBlock().getDescriptionId().contains("immersiverailroading")) {
-                            topSolidY = y;
-                            state = candidate;
-                            isRail = true;
-                            break;
-                        }
-                        if (!candidate.canBeReplaced() || !candidate.getFluidState().isEmpty()) {
-                            topSolidY = y;
-                            state = candidate;
-                            break;
-                        }
-                    }
-                } else {
-                    int startY = Math.min(maxBuildY - 1, fallbackY + 24);
-                    boolean seenAir = false;
-                    for (int y = startY; y >= minBuildY; y--) {
-                        mpos.set(wx, y, wz);
-                        BlockState candidate = chunk.getBlockState(mpos);
-                        if (candidate.isAir()) {
-                            seenAir = true;
-                            continue;
-                        }
-                        if (!seenAir) {
-                            continue;
-                        }
-                        if (candidate.getBlock().getDescriptionId().contains("immersiverailroading")) {
-                            topSolidY = y;
-                            state = candidate;
-                            isRail = true;
-                            break;
-                        }
-                        if (!candidate.canBeReplaced() || !candidate.getFluidState().isEmpty()) {
-                            topSolidY = y;
-                            state = candidate;
-                            break;
-                        }
-                    }
-                }
-
-                if (state == null) {
-                    short fb = (short) fallbackY;
-                    tile.writePixel(rxLocal, rzLocal, EMPTY_COLOR, fb, fb, (byte) 0);
-                    prevRowY[lx] = fallbackY;
-                    continue;
-                }
-
-                int topAirY = topSolidY + 1;
-                if (!isRail && topAirY <= maxBuildY) {
-                    mpos.set(wx, topAirY, wz);
-                    if (chunk.getBlockState(mpos).getBlock().getDescriptionId().contains("immersiverailroading")) {
-                        isRail = true;
-                    }
-                }
-                prevRowY[lx] = topSolidY;
-
-                short surfY = (short) Math.max(Short.MIN_VALUE + 1, Math.min(Short.MAX_VALUE, topAirY));
-                if (isRail) {
-                    tile.writePixel(rxLocal, rzLocal, RAIL_TINT, surfY, surfY, (byte) 0);
-                    continue;
-                }
-
-                // True ground height beneath trees/leaves (scan downward from client-synced WORLD_SURFACE topSolidY)
-                short gndY = surfY;
-                if (!hasCeiling) {
-                    int terrainY = minBuildY - 1;
-                    for (int y = topSolidY; y >= minBuildY; y--) {
-                        mpos.set(wx, y, wz);
-                        BlockState cand = chunk.getBlockState(mpos);
-                        if (isFoliageOrNonGround(cand)) {
-                            continue;
-                        }
-                        terrainY = y;
-                        break;
-                    }
-                    int gAir = (terrainY >= minBuildY) ? Math.min(topAirY, terrainY + 1) : topAirY;
-                    gndY = (short) Math.max(Short.MIN_VALUE + 1, Math.min(Short.MAX_VALUE, gAir));
-                }
-
-                mpos.set(wx, topSolidY, wz);
-                boolean isWater = state.getFluidState().is(FluidTags.WATER);
-                boolean isLava = state.getFluidState().is(FluidTags.LAVA);
-                if (isLava) {
-                    tile.writePixel(rxLocal, rzLocal, LAVA_COLOR, surfY, gndY, (byte) 0);
-                    continue;
-                }
-                if (isWater) {
-                    int waterRgb = BiomeColors.getAverageWaterColor(level, mpos);
-                    int wr = clampByte((int) Math.round(((waterRgb >>> 16) & 0xFF) * 1.08));
-                    int wg = clampByte((int) Math.round(((waterRgb >>> 8) & 0xFF) * 1.08));
-                    int wb = clampByte((int) Math.round((waterRgb & 0xFF) * 1.08));
-
-                    int bedY = topSolidY - 1;
-                    BlockState bedState = null;
-                    int minScan = Math.max(minBuildY, topSolidY - 32);
-                    for (int y = topSolidY - 1; y >= minScan; y--) {
-                        mpos.set(wx, y, wz);
-                        BlockState below = chunk.getBlockState(mpos);
-                        if (below.getFluidState().isEmpty()) {
-                            bedY = y;
-                            bedState = below;
-                            break;
-                        }
-                        bedY = y - 1;
-                    }
-                    int bedRgb = (bedState != null) ? sampleBlockRgb(level, bedState, mpos) : 0x5A6658;
-                    int depth = Math.max(1, Math.min(64, topSolidY - bedY));
-                    double alpha = Math.min(0.90, 0.34 + depth * 0.055);
-                    double depthShade = Math.max(0.46, 1.0 - depth * 0.018);
-
-                    int r = clampByte((int) Math.round((bedRgb >>> 16 & 0xFF) * (1.0 - alpha) + wr * alpha * depthShade));
-                    int g = clampByte((int) Math.round((bedRgb >>> 8 & 0xFF) * (1.0 - alpha) + wg * alpha * depthShade));
-                    int b = clampByte((int) Math.round((bedRgb & 0xFF) * (1.0 - alpha) + wb * alpha * depthShade));
-                    tile.writePixel(rxLocal, rzLocal, 0xFF000000 | (r << 16) | (g << 8) | b, surfY, gndY, (byte) depth);
-                } else {
-                    int rgb = sampleBlockRgb(level, state, mpos);
-                    tile.writePixel(rxLocal, rzLocal, 0xFF000000 | rgb, surfY, gndY, (byte) 0);
-                }
+                int idx = row | lx;
+                tile.writePixel(baseRX + lx, rzLocal,
+                        chunkArgb[idx], chunkSurfaceY[idx], chunkGroundY[idx], chunkWaterDepth[idx]);
             }
         }
 
@@ -1066,7 +821,7 @@ public class MapRegionCache {
 
     private void writeTileToDisk(File dir, TileSnapshot snap) {
         if (!dir.exists() && !dir.mkdirs()) {
-            LOGGER.warn("Failed to create map cache dir: {}", dir);
+            requireWorld().logWarn("Failed to create map cache dir: " + dir);
             return;
         }
         File target = new File(dir, "r." + snap.rx + "." + snap.rz + ".dat");
@@ -1093,7 +848,7 @@ public class MapRegionCache {
                 }
             }
         } catch (IOException e) {
-            LOGGER.warn("Failed to save map region ({}, {}): {}", snap.rx, snap.rz, e.getMessage());
+            requireWorld().logWarn("Failed to save map region (" + snap.rx + ", " + snap.rz + "): " + e.getMessage());
             tmp.delete();
             return;
         }
@@ -1103,11 +858,11 @@ public class MapRegionCache {
             try {
                 Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException ex) {
-                LOGGER.warn("Failed to move map region ({}, {}): {}", snap.rx, snap.rz, ex.getMessage());
+                requireWorld().logWarn("Failed to move map region (" + snap.rx + ", " + snap.rz + "): " + ex.getMessage());
                 tmp.delete();
             }
         } catch (IOException e) {
-            LOGGER.warn("Failed to commit map region ({}, {}): {}", snap.rx, snap.rz, e.getMessage());
+            requireWorld().logWarn("Failed to commit map region (" + snap.rx + ", " + snap.rz + "): " + e.getMessage());
             tmp.delete();
         }
     }
@@ -1172,7 +927,7 @@ public class MapRegionCache {
                 tile.chunkRefreshGen[cIdx] = 0; // Allow live refresh for currently loaded chunks
             }
         } catch (IOException e) {
-            LOGGER.warn("Failed to load map region ({}, {}): {}", rx, rz, e.getMessage());
+            requireWorld().logWarn("Failed to load map region (" + rx + ", " + rz + "): " + e.getMessage());
             diskMissingKeys.add(key);
             return null;
         }

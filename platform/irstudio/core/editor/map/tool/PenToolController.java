@@ -5,12 +5,12 @@ import irstudio.core.editor.map.math.TrackCurveMath;
 import irstudio.core.editor.map.TrackMapScreen;
 import irstudio.core.editor.map.math.TrackSnapEngine;
 
+import irstudio.core.adapters.client.IClientAdapter;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.editor.MeasureGuideStore;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
-import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -24,6 +24,7 @@ import java.util.Set;
 public final class PenToolController {
     private final TrackMapScreen screen;
     private final IMathAdapter math;
+    private final IClientAdapter client;
     private final MapCamera camera;
     private final MeasureGuideStore guides;
     private final TrackCurveMath curveMath;
@@ -42,6 +43,7 @@ public final class PenToolController {
     public PenToolController(
             TrackMapScreen screen,
             IMathAdapter math,
+            IClientAdapter client,
             MapCamera camera,
             MeasureGuideStore guides,
             TrackCurveMath curveMath,
@@ -49,6 +51,7 @@ public final class PenToolController {
     ) {
         this.screen = screen;
         this.math = math;
+        this.client = client;
         this.camera = camera;
         this.guides = guides;
         this.curveMath = curveMath;
@@ -167,8 +170,8 @@ public final class PenToolController {
         }
         TrackNode penAnchor = session.getNode(session.getSelectedNodeId());
         IVec3d snappedPos = trackSnap.applySnaps(session, rawWX, rawWZ, y, penAnchor != null ? penAnchor.id : -1, penAnchor, gridStep);
-        float defaultYaw = Minecraft.getInstance().player != null
-                ? TrackNode.normalizeYaw(-Minecraft.getInstance().player.getYRot())
+        float defaultYaw = client.hasPlayer()
+                ? TrackNode.normalizeYaw(-client.getPlayerYRot())
                 : 0f;
 
         switch (screen.penMode) {

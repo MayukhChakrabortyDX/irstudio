@@ -28,8 +28,7 @@ import irstudio.core.editor.map.math.TrackCurveMath;
 import irstudio.core.editor.map.render.TrackLayerRenderer;
 import irstudio.core.editor.map.math.TrackSnapEngine;
 
-import cam72cam.mod.MinecraftClient;
-import cam72cam.mod.text.PlayerMessage;
+import irstudio.core.adapters.client.IClientAdapter;
 import irstudio.core.adapters.gui.IFont;
 import irstudio.core.adapters.gui.IGuiAdapter;
 import irstudio.core.adapters.graphics.IGraphicsContext;
@@ -47,7 +46,6 @@ import irstudio.core.graph.TrackEdge;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
 import irstudio.core.net.CommitGraphPacket;
-import net.minecraft.client.Minecraft;
 
 import java.util.List;
 import java.util.Objects;
@@ -139,6 +137,7 @@ public class TrackMapScreen implements IScreen {
 
     private final IMathAdapter math;
     private final IGuiAdapter gui;
+    private final IClientAdapter client;
     private IScreenHost host;
     private IFont font;
     public int width;
@@ -171,13 +170,14 @@ public class TrackMapScreen implements IScreen {
     public final SwitchAndGuideToolController guideTool;
     private final ToolHoverRenderer toolHoverRenderer;
 
-    public TrackMapScreen(IMathAdapter math, IGuiAdapter gui) {
-        this(math, gui, TrackGraphSession.get(), MeasureGuideStore.get());
+    public TrackMapScreen(IMathAdapter math, IGuiAdapter gui, IClientAdapter client) {
+        this(math, gui, client, TrackGraphSession.get(), MeasureGuideStore.get());
     }
 
-    public TrackMapScreen(IMathAdapter math, IGuiAdapter gui, TrackGraphSession session, MeasureGuideStore guides) {
+    public TrackMapScreen(IMathAdapter math, IGuiAdapter gui, IClientAdapter client, TrackGraphSession session, MeasureGuideStore guides) {
         this.math = Objects.requireNonNull(math, "math");
         this.gui = Objects.requireNonNull(gui, "gui");
+        this.client = Objects.requireNonNull(client, "client");
         this.camera = new MapCamera(this.gui.getGameDirectory());
         this.session = Objects.requireNonNull(session, "session");
         this.guides = Objects.requireNonNull(guides, "guides");
@@ -188,7 +188,7 @@ public class TrackMapScreen implements IScreen {
         this.guideSnap = new GuideSnapEngine(this.math, this.gui, this.camera, this.trackSnap);
         this.profileRenderer = new ElevationProfileRenderer(this.math, this.camera, this.geomCache, this.profileModel);
         this.profileController = new ElevationProfileController(this.profileModel, this.gui, this::showToast, this::sampleSurfaceTrackY);
-        this.terrainGridRenderer = new TerrainGridRenderer(this.math, this.camera, this.draw2d);
+        this.terrainGridRenderer = new TerrainGridRenderer(this.math, this.client, this.camera, this.draw2d);
         this.trackLayerRenderer = new TrackLayerRenderer(this.math, this.camera, this.draw2d, this.geomCache);
         this.measureGuideRenderer = new MeasureGuideRenderer(this.math, this.camera, this.draw2d);
         this.snapOverlayRenderer = new SnapOverlayRenderer(this.math, this.camera, this.draw2d, this.trackSnap);
@@ -202,7 +202,7 @@ public class TrackMapScreen implements IScreen {
         this.topMenuBarUi = new TopMenuBarUi(this);
         this.bottomToolBarUi = new BottomToolBarUi(this);
         this.selectTool = new SelectToolController(this, this.math, this.camera, this.trackSnap, this.nodeSelectionRenderer);
-        this.penTool = new PenToolController(this, this.math, this.camera, this.guides, this.curveMath, this.trackSnap);
+        this.penTool = new PenToolController(this, this.math, this.client, this.camera, this.guides, this.curveMath, this.trackSnap);
         this.guideTool = new SwitchAndGuideToolController(this, this.math, this.camera, this.guideSnap);
         this.toolHoverRenderer = new ToolHoverRenderer(this, this.math, this.camera, this.draw2d,
                 this.curveMath, this.trackSnap, this.guideSnap, this.trackLayerRenderer);
@@ -386,9 +386,8 @@ public class TrackMapScreen implements IScreen {
     }
 
     public void centerOnPlayer() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) {
-            camera.setCenter(mc.player.getX(), mc.player.getZ());
+        if (client.hasPlayer()) {
+            camera.setCenter(client.getPlayerX(), client.getPlayerZ());
         }
     }
 
@@ -605,7 +604,7 @@ public class TrackMapScreen implements IScreen {
     }
 
     private double sampleSurfaceTrackY(double wx, double wz) {
-        double fallback = Minecraft.getInstance().player != null ? Minecraft.getInstance().player.getY() : 64.0;
+        double fallback = client.hasPlayer() ? client.getPlayerY() : 64.0;
         return MapRegionCache.get().getTrackY((int) Math.floor(wx), (int) Math.floor(wz), fallback);
     }
 
@@ -1195,10 +1194,7 @@ public class TrackMapScreen implements IScreen {
             return;
         }
         if (session.hasOriginConflict()) {
-            var p = MinecraftClient.getPlayer();
-            if (p != null) {
-                p.sendMessage(PlayerMessage.direct("[Track Studio] Cannot build: two edges share the same origin block."));
-            }
+            client.sendPlayerMessage("[Track Studio] Cannot build: two edges share the same origin block.");
             return;
         }
         ElevationWarningScreen.Info warn = ElevationWarningAnalyzer.analyze(session, geomCache);

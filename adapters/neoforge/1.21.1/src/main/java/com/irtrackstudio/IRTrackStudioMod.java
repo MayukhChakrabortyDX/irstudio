@@ -10,9 +10,12 @@ import cam72cam.mod.input.Keyboard.KeyCode;
 import cam72cam.mod.net.Packet;
 import cam72cam.mod.net.PacketDirection;
 import cam72cam.mod.text.PlayerMessage;
+import com.irtrackstudio.adapters.client.NeoForgeClientAdapter;
 import com.irtrackstudio.adapters.graphics.NeoForgeGraphicsAdapter;
 import com.irtrackstudio.adapters.gui.NeoForgeGuiAdapter;
 import com.irtrackstudio.adapters.math.NeoForgeMathAdapter;
+import com.irtrackstudio.adapters.world.NeoForgeClientWorldAdapter;
+import com.irtrackstudio.adapters.world.NeoForgeServerWorldAdapter;
 import irstudio.core.editor.MapRegionCache;
 import irstudio.core.editor.MeasureGuideStore;
 import irstudio.core.editor.StudioGuiScale;
@@ -21,6 +24,7 @@ import irstudio.core.graph.CompiledPiece;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.net.BuildResultPacket;
 import irstudio.core.net.CommitGraphPacket;
+import irstudio.core.net.ServerBuildQueue;
 import net.minecraft.client.Minecraft;
 
 import java.util.HashMap;
@@ -40,6 +44,7 @@ public class IRTrackStudioMod extends ModCore.Mod {
     @Override
     public void commonEvent(ModEvent event) {
         if (event == ModEvent.CONSTRUCT) {
+            ServerBuildQueue.init(NeoForgeServerWorldAdapter.INSTANCE);
             Packet.register(CommitGraphPacket::new, PacketDirection.ClientToServer);
             Packet.register(BuildResultPacket::new, PacketDirection.ServerToClient);
         }
@@ -52,7 +57,7 @@ public class IRTrackStudioMod extends ModCore.Mod {
                 TrackGraphSession.init(NeoForgeMathAdapter.INSTANCE);
                 MeasureGuideStore.init(NeoForgeMathAdapter.INSTANCE);
                 StudioGuiScale.init(NeoForgeGuiAdapter.INSTANCE);
-                MapRegionCache.init(NeoForgeGraphicsAdapter.INSTANCE);
+                MapRegionCache.init(NeoForgeGraphicsAdapter.INSTANCE, NeoForgeClientWorldAdapter.INSTANCE, NeoForgeClientAdapter.INSTANCE);
                 registerEdgeKey("irtrackstudio.key.open_map", KeyCode.M, IRTrackStudioMod::onOpenMapPressed);
                 registerEdgeKey("irtrackstudio.key.confirm", KeyCode.RETURN, IRTrackStudioMod::onConfirmPressed);
                 registerEdgeKey("irtrackstudio.key.cancel", KeyCode.BACK, IRTrackStudioMod::onCancelPressed);
@@ -124,7 +129,7 @@ public class IRTrackStudioMod extends ModCore.Mod {
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.screen == null && mc.level != null) {
             StudioGuiScale.prepareBeforeOpen();
-            NeoForgeGuiAdapter.INSTANCE.setScreen(new TrackMapScreen(NeoForgeMathAdapter.INSTANCE, NeoForgeGuiAdapter.INSTANCE));
+            NeoForgeGuiAdapter.INSTANCE.setScreen(new TrackMapScreen(NeoForgeMathAdapter.INSTANCE, NeoForgeGuiAdapter.INSTANCE, NeoForgeClientAdapter.INSTANCE));
         }
     }
 }

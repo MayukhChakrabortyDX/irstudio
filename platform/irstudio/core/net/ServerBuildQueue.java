@@ -14,6 +14,8 @@ import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.text.PlayerMessage;
 import cam72cam.mod.world.World;
+import irstudio.core.adapters.world.IServerWorld;
+import irstudio.core.adapters.world.IServerWorldAdapter;
 import irstudio.core.graph.CompiledPiece;
 import irstudio.core.graph.TrackGraphSession;
 import net.minecraft.server.level.ServerLevel;
@@ -28,6 +30,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -46,7 +49,19 @@ public final class ServerBuildQueue {
 
     private static final Map<String, PendingBatch> PENDING_BATCHES = new HashMap<>();
     private static final ArrayDeque<BuildJob> ACTIVE_JOBS = new ArrayDeque<>();
+    private static IServerWorldAdapter worldAdapter;
     private static long serverTick = 0L;
+
+    public static void init(IServerWorldAdapter adapter) {
+        worldAdapter = Objects.requireNonNull(adapter, "adapter");
+    }
+
+    private static IServerWorldAdapter requireWorldAdapter() {
+        if (worldAdapter == null) {
+            throw new IllegalStateException("ServerBuildQueue not initialized; call init(IServerWorldAdapter) first.");
+        }
+        return worldAdapter;
+    }
 
     private ServerBuildQueue() {
     }
@@ -85,6 +100,7 @@ public final class ServerBuildQueue {
         final Player player;
         final World world;
         final ServerLevel serverLevel;
+        final IServerWorld serverWorld;
         final boolean creative;
         final TrackGraphSession.GradeMode gradeMode;
         final List<CompiledPiece> pieces;
@@ -104,6 +120,7 @@ public final class ServerBuildQueue {
             this.player = player;
             this.world = world;
             this.serverLevel = (world.internal instanceof ServerLevel sl) ? sl : null;
+            this.serverWorld = (this.serverLevel != null) ? requireWorldAdapter().wrap(this.serverLevel) : null;
             this.creative = player.isCreative();
             this.gradeMode = (gradeMode != null) ? gradeMode : TrackGraphSession.GradeMode.OFF;
             this.pieces = pieces;
@@ -188,7 +205,7 @@ public final class ServerBuildQueue {
                         }
                         TerrainGrader.ColumnTask col = gradeColumns.get(gradeCursor);
                         ensureChunkForced(col.wx() >> 4, col.wz() >> 4);
-                        TerrainGrader.applyColumn(serverLevel, col);
+                        TerrainGrader.applyColumn(serverWorld, col);
                         gradeCursor++;
                         processed++;
                     }

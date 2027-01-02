@@ -5,15 +5,10 @@ import cam72cam.immersiverailroading.util.RailInfo;
 import cam72cam.immersiverailroading.util.VecUtil;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
+import irstudio.core.adapters.world.IGradingPalette;
+import irstudio.core.adapters.world.IServerWorld;
 import irstudio.core.graph.CompiledPiece;
 import irstudio.core.graph.TrackGraphSession;
-import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -30,8 +25,6 @@ import java.util.Map;
  * - Never touches columns containing existing Immersive Railroading tracks.
  */
 public final class TerrainGrader {
-    private static final int BLOCK_FLAGS = Block.UPDATE_CLIENTS;
-
     private TerrainGrader() {
     }
 
@@ -169,117 +162,81 @@ public final class TerrainGrader {
         );
     }
 
-    public static void applyColumn(ServerLevel level, ColumnTask col) {
-        int minBuildY = level.getMinBuildHeight();
-        int maxBuildY = level.getMaxBuildHeight();
+    public static void applyColumn(IServerWorld world, ColumnTask col) {
+        int minBuildY = world.getMinBuildHeight();
+        int maxBuildY = world.getMaxBuildHeight();
         int minTargetY = minBuildY + 1;
         int maxTargetY = maxBuildY - 8;
 
         int fillY = Math.max(minTargetY, Math.min(maxTargetY, col.fillY));
         int cutY = Math.max(minTargetY, Math.min(maxTargetY, col.cutY));
 
-        BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
-
         // Protect any column that already contains Immersive Railroading tracks
         int guardLow = Math.max(minBuildY, Math.min(fillY, cutY) - 1);
         int guardHigh = Math.min(maxBuildY - 1, Math.max(fillY, cutY) + 4);
         for (int y = guardLow; y <= guardHigh; y++) {
-            mpos.set(col.wx, y, col.wz);
-            if (isRailBlock(level.getBlockState(mpos))) {
+            if (world.isRailBlock(col.wx, y, col.wz)) {
                 return;
             }
         }
 
         // Find natural solid terrain surface (skipping air, fluids, trees, and replaceable foliage)
-        int worldTopY = Math.min(maxBuildY - 1, level.getHeight(Heightmap.Types.WORLD_SURFACE, col.wx, col.wz));
+        int worldTopY = Math.min(maxBuildY - 1, world.getSurfaceHeight(col.wx, col.wz));
         int naturalGroundY = minBuildY;
-        BlockState origSurface = Blocks.GRASS_BLOCK.defaultBlockState();
+        boolean foundGround = false;
         for (int y = worldTopY; y >= minBuildY; y--) {
-            mpos.set(col.wx, y, col.wz);
-            BlockState st = level.getBlockState(mpos);
-            if (isOverburdenOrFluid(st)) {
+            if (world.isOverburdenOrFluid(col.wx, y, col.wz)) {
                 continue;
             }
             naturalGroundY = y;
-            origSurface = st;
+            foundGround = true;
             break;
         }
 
         // Biome-matched grading materials
-        BlockState surfaceBlock = Blocks.GRASS_BLOCK.defaultBlockState();
-        BlockState subFill = Blocks.DIRT.defaultBlockState();
-        BlockState deepFill = Blocks.STONE.defaultBlockState();
-        if (origSurface.is(Blocks.SAND) || origSurface.is(Blocks.SANDSTONE)) {
-            surfaceBlock = Blocks.SAND.defaultBlockState();
-            subFill = Blocks.SANDSTONE.defaultBlockState();
-            deepFill = Blocks.SANDSTONE.defaultBlockState();
-        } else if (origSurface.is(Blocks.RED_SAND) || origSurface.is(Blocks.RED_SANDSTONE)) {
-            surfaceBlock = Blocks.RED_SAND.defaultBlockState();
-            subFill = Blocks.RED_SANDSTONE.defaultBlockState();
-            deepFill = Blocks.RED_SANDSTONE.defaultBlockState();
-        } else if (origSurface.is(BlockTags.TERRACOTTA)) {
-            surfaceBlock = origSurface;
-            subFill = Blocks.TERRACOTTA.defaultBlockState();
-            deepFill = Blocks.TERRACOTTA.defaultBlockState();
-        } else if (origSurface.is(Blocks.SNOW_BLOCK)) {
-            surfaceBlock = Blocks.SNOW_BLOCK.defaultBlockState();
-            subFill = Blocks.DIRT.defaultBlockState();
-            deepFill = Blocks.STONE.defaultBlockState();
-        }
+        IGradingPalette palette = world.resolvePalette(col.wx, foundGround ? naturalGroundY : (minBuildY - 1), col.wz);
 
         if (naturalGroundY > cutY) {
             // Case A: CUT / VALLEY
             for (int y = worldTopY; y > cutY; y--) {
-                mpos.set(col.wx, y, col.wz);
-                BlockState st = level.getBlockState(mpos);
-                if (!st.isAir() && !isRailBlock(st)) {
-                    level.setBlock(mpos, Blocks.AIR.defaultBlockState(), BLOCK_FLAGS);
+                if (!world.isAir(col.wx, y, col.wz) && !world.isRailBlock(col.wx, y, col.wz)) {
+                    world.setAir(col.wx, y, col.wz);
                 }
             }
-            mpos.set(col.wx, cutY, col.wz);
             if (col.isRoadbed) {
-                level.setBlock(mpos, surfaceBlock, BLOCK_FLAGS);
-                if (cutY - 1 >= minBuildY) {
-                    mpos.set(col.wx, cutY - 1, col.wz);
-                    BlockState below = level.getBlockState(mpos);
-                    if (below.isAir() || !below.getFluidState().isEmpty()) {
-                        level.setBlock(mpos, subFill, BLOCK_FLAGS);
-                    }
+                world.setSurface(col.wx, cutY, col.wz, palette);
+                if (cutY - 1 >= minBuildY && world.isAirOrFluid(col.wx, cutY - 1, col.wz)) {
+                    world.setSubFill(col.wx, cutY - 1, col.wz, palette);
                 }
             } else {
                 int cutDepth = naturalGroundY - cutY;
-                BlockState cur = level.getBlockState(mpos);
-                boolean isRock = cur.is(Blocks.STONE) || cur.is(Blocks.DEEPSLATE);
-                if (cutDepth <= 8 || !isRock) {
-                    level.setBlock(mpos, surfaceBlock, BLOCK_FLAGS);
+                if (cutDepth <= 8 || !world.isNaturalRock(col.wx, cutY, col.wz)) {
+                    world.setSurface(col.wx, cutY, col.wz, palette);
                 }
             }
         } else if (fillY > naturalGroundY) {
             // Case B: FILL / EMBANKMENT
             int startFill = Math.max(minTargetY, naturalGroundY + 1);
             for (int y = startFill; y < fillY; y++) {
-                mpos.set(col.wx, y, col.wz);
-                BlockState fillMat = (fillY - y > 3) ? deepFill : subFill;
-                level.setBlock(mpos, fillMat, BLOCK_FLAGS);
+                if (fillY - y > 3) {
+                    world.setDeepFill(col.wx, y, col.wz, palette);
+                } else {
+                    world.setSubFill(col.wx, y, col.wz, palette);
+                }
             }
-            mpos.set(col.wx, fillY, col.wz);
-            level.setBlock(mpos, surfaceBlock, BLOCK_FLAGS);
+            world.setSurface(col.wx, fillY, col.wz, palette);
 
             if (col.isRoadbed) {
                 int clearTop = Math.min(maxBuildY - 1, Math.max(worldTopY, fillY + 6));
                 for (int y = fillY + 1; y <= clearTop; y++) {
-                    mpos.set(col.wx, y, col.wz);
-                    BlockState st = level.getBlockState(mpos);
-                    if (!st.isAir() && !isRailBlock(st)) {
-                        level.setBlock(mpos, Blocks.AIR.defaultBlockState(), BLOCK_FLAGS);
+                    if (!world.isAir(col.wx, y, col.wz) && !world.isRailBlock(col.wx, y, col.wz)) {
+                        world.setAir(col.wx, y, col.wz);
                     }
                 }
             } else {
                 for (int y = fillY + 1; y <= worldTopY; y++) {
-                    mpos.set(col.wx, y, col.wz);
-                    BlockState st = level.getBlockState(mpos);
-                    if (!st.isAir() && isClearableFoliage(st)) {
-                        level.setBlock(mpos, Blocks.AIR.defaultBlockState(), BLOCK_FLAGS);
+                    if (!world.isAir(col.wx, y, col.wz) && world.isClearableFoliage(col.wx, y, col.wz)) {
+                        world.setAir(col.wx, y, col.wz);
                     }
                 }
             }
@@ -287,34 +244,10 @@ public final class TerrainGrader {
             // Case C: LEVEL ROADBED — clear headroom and right-of-way overburden
             int clearTop = Math.min(maxBuildY - 1, Math.max(worldTopY, fillY + 6));
             for (int y = fillY + 1; y <= clearTop; y++) {
-                mpos.set(col.wx, y, col.wz);
-                BlockState st = level.getBlockState(mpos);
-                if (!st.isAir() && !isRailBlock(st)) {
-                    level.setBlock(mpos, Blocks.AIR.defaultBlockState(), BLOCK_FLAGS);
+                if (!world.isAir(col.wx, y, col.wz) && !world.isRailBlock(col.wx, y, col.wz)) {
+                    world.setAir(col.wx, y, col.wz);
                 }
             }
         }
-    }
-
-    private static boolean isRailBlock(BlockState st) {
-        return st.getBlock().getDescriptionId().contains("immersiverailroading");
-    }
-
-    private static boolean isOverburdenOrFluid(BlockState st) {
-        return st.isAir()
-                || !st.getFluidState().isEmpty()
-                || st.is(BlockTags.LEAVES)
-                || st.is(BlockTags.LOGS)
-                || st.is(BlockTags.SAPLINGS)
-                || st.is(BlockTags.FLOWERS)
-                || st.canBeReplaced();
-    }
-
-    private static boolean isClearableFoliage(BlockState st) {
-        return st.is(BlockTags.LEAVES)
-                || st.is(BlockTags.LOGS)
-                || st.is(BlockTags.SAPLINGS)
-                || st.is(BlockTags.FLOWERS)
-                || st.canBeReplaced();
     }
 }

@@ -2,6 +2,7 @@ package irstudio.core.editor.map.render;
 
 import irstudio.core.editor.map.MapCamera;
 
+import irstudio.core.adapters.client.IClientAdapter;
 import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.gui.IFont;
 import irstudio.core.adapters.math.IMathAdapter;
@@ -10,18 +11,19 @@ import irstudio.core.editor.MapRegionCache;
 import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
-import net.minecraft.client.Minecraft;
 
 public final class TerrainGridRenderer {
     private static final int COLOR_GRID_BLOCK = 0x22FFFFFF;
     private static final int COLOR_GRID_CHUNK = 0x5588AACC;
 
     private final IMathAdapter math;
+    private final IClientAdapter client;
     private final MapCamera camera;
     private final MapDraw2D draw2d;
 
-    public TerrainGridRenderer(IMathAdapter math, MapCamera camera, MapDraw2D draw2d) {
+    public TerrainGridRenderer(IMathAdapter math, IClientAdapter client, MapCamera camera, MapDraw2D draw2d) {
         this.math = math;
+        this.client = client;
         this.camera = camera;
         this.draw2d = draw2d;
     }
@@ -317,13 +319,12 @@ public final class TerrainGridRenderer {
     }
 
     public void drawPlayerMarker(IGraphicsContext gg, IFont font) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
+        if (!client.hasPlayer()) {
             return;
         }
-        double px = camera.worldToScreenX(mc.player.getX(), mc.player.getZ());
-        double pz = camera.worldToScreenY(mc.player.getX(), mc.player.getZ());
-        float pYaw = TrackNode.normalizeYaw(-mc.player.getYRot());
+        double px = camera.worldToScreenX(client.getPlayerX(), client.getPlayerZ());
+        double pz = camera.worldToScreenY(client.getPlayerX(), client.getPlayerZ());
+        float pYaw = TrackNode.normalizeYaw(-client.getPlayerYRot());
 
         IVec3d fwd = math.fromYaw(1.0, pYaw);
         IVec3d right = math.fromYaw(1.0, TrackNode.normalizeYaw(pYaw + 90f));
