@@ -84,3 +84,19 @@ jar {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
+
+tasks.register('checkPlatformJava8', JavaCompile) {
+    group = 'verification'
+    description = 'Verifies platform/ compiles with Java 8 syntax, JDK 8 stdlib, and zero external dependencies.'
+    source = fileTree('../../../platform') {
+        include '**/*.java'
+    }
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('classes/java/platformJava8Check')
+    options.release = 8
+    options.compilerArgs << '-Xlint:-options'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('checkPlatformJava8')
+}
