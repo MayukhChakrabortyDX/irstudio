@@ -1,9 +1,9 @@
 package irstudio.core.graph;
 
 import cam72cam.immersiverailroading.items.nbt.RailSettings;
-import cam72cam.immersiverailroading.util.VecUtil;
-import cam72cam.mod.math.Vec3d;
-import cam72cam.mod.math.Vec3i;
+import irstudio.core.adapters.math.IMathAdapter;
+import irstudio.core.adapters.math.IVec3d;
+import irstudio.core.adapters.math.IVec3i;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -27,14 +28,29 @@ public class TrackGraphSession {
     public static final int MAX_EDGES = 256;
     private static final int MAX_UNDO = 50;
 
-    private static final TrackGraphSession INSTANCE = new TrackGraphSession();
+    private static TrackGraphSession instance;
+    private static IMathAdapter defaultMath;
+
+    private final IMathAdapter math;
+
+    public TrackGraphSession(IMathAdapter math) {
+        this.math = Objects.requireNonNull(math, "math");
+    }
+
+    public static void init(IMathAdapter math) {
+        defaultMath = Objects.requireNonNull(math, "math");
+    }
+
+    public IMathAdapter math() {
+        return math;
+    }
 
     private final Map<Integer, TrackNode> nodes = new LinkedHashMap<>();
     private final Map<Integer, TrackEdge> edges = new LinkedHashMap<>();
     private final ArrayDeque<SessionSnapshot> undoStack = new ArrayDeque<>();
     private final ArrayDeque<SessionSnapshot> redoStack = new ArrayDeque<>();
 
-    private record NodeSnap(int id, Vec3d pos, float yaw, TrackNode.NodeKind kind, boolean yawManuallySet) {
+    private record NodeSnap(int id, IVec3d pos, float yaw, TrackNode.NodeKind kind, boolean yawManuallySet) {
     }
 
     private record EdgeSnap(int id, int nodeAId, int nodeBId, double handleLenA, double handleLenB,
@@ -47,14 +63,14 @@ public class TrackGraphSession {
                                    boolean branchingFromSwitch) {
     }
 
-    private record ClipboardNode(int origId, Vec3d relPos, float yaw, TrackNode.NodeKind kind, boolean yawManuallySet) {
+    private record ClipboardNode(int origId, IVec3d relPos, float yaw, TrackNode.NodeKind kind, boolean yawManuallySet) {
     }
 
     private record ClipboardEdge(int origA, int origB, double handleLenA, double handleLenB,
                                  TrackEdge.EdgeKind kind, boolean isSwitchMain, int portA, int portB) {
     }
 
-    private record GraphClipboard(List<ClipboardNode> nodes, List<ClipboardEdge> edges, Vec3d originCentroid) {
+    private record GraphClipboard(List<ClipboardNode> nodes, List<ClipboardEdge> edges, IVec3d originCentroid) {
     }
 
     public record PasteResult(int nodesPasted, int edgesPasted, boolean edgeLimitHit) {
@@ -73,7 +89,7 @@ public class TrackGraphSession {
     private GradeMode gradeMode = GradeMode.OFF;
     private RailSettings baseSettings = GraphCompiler.defaultSettings();
     private long commitInFlightUntilMs = 0L;
-    private Vec3i lastBlockedOrigin = null;
+    private IVec3i lastBlockedOrigin = null;
 
     public boolean isCommitInFlight() {
         return System.currentTimeMillis() < commitInFlightUntilMs;
@@ -83,11 +99,11 @@ public class TrackGraphSession {
         this.commitInFlightUntilMs = inFlight ? (System.currentTimeMillis() + 30_000L) : 0L;
     }
 
-    public Vec3i getLastBlockedOrigin() {
+    public IVec3i getLastBlockedOrigin() {
         return lastBlockedOrigin;
     }
 
-    public void setLastBlockedOrigin(Vec3i pos) {
+    public void setLastBlockedOrigin(IVec3i pos) {
         this.lastBlockedOrigin = pos;
     }
 
@@ -130,13 +146,13 @@ public class TrackGraphSession {
         return this.gradeMode;
     }
 
-    public record ArcSolution(float endYaw, double handleLen, double radius, double sweepDeg, Vec3d center) {
+    public record ArcSolution(float endYaw, double handleLen, double radius, double sweepDeg, IVec3d center) {
     }
 
     public record ThreePointArcSolution(
-            Vec3d center, double radius, double sweepDeg,
+            IVec3d center, double radius, double sweepDeg,
             float startYaw, float midYaw, float endYaw,
-            Vec3d midPos, double singleHandleLen, double splitHandleLen, boolean needsSplit
+            IVec3d midPos, double singleHandleLen, double splitHandleLen, boolean needsSplit
     ) {
     }
 
@@ -149,10 +165,10 @@ public class TrackGraphSession {
      * Exact 3-point circular arc solver through start (a), bulge point (m), and end (b) in XZ.
      * Returns null when nearly collinear, degenerate, or outside valid radius/sweep bounds.
      */
-    public static ThreePointArcSolution solveThreePointArc(Vec3d a, Vec3d m, Vec3d b) {
-        double x1 = a.x, z1 = a.z;
-        double x2 = m.x, z2 = m.z;
-        double x3 = b.x, z3 = b.z;
+    public static ThreePointArcSolution solveThreePointArc(IMathAdapter math, IVec3d a, IVec3d m, IVec3d b) {
+        double x1 = a.x(), z1 = a.z();
+        double x2 = m.x(), z2 = m.z();
+        double x3 = b.x(), z3 = b.z();
         double d = 2.0 * (x1 * (z2 - z3) + x2 * (z3 - z1) + x3 * (z1 - z2));
         if (Math.abs(d) < 1e-4) {
             return null;
@@ -189,12 +205,12 @@ public class TrackGraphSession {
         double midAng = angA + sweepRad * 0.5;
         double midX = cx + radius * Math.cos(midAng);
         double midZ = cz + radius * Math.sin(midAng);
-        Vec3d midPos = new Vec3d(midX, (a.y + b.y) * 0.5, midZ);
-        Vec3d center = new Vec3d(cx, (a.y + b.y) * 0.5, cz);
+        IVec3d midPos = math.vec3d(midX, (a.y() + b.y()) * 0.5, midZ);
+        IVec3d center = math.vec3d(cx, (a.y() + b.y()) * 0.5, cz);
 
-        float startYaw = VecUtil.toYaw(new Vec3d(-sign * (z1 - cz), 0.0, sign * (x1 - cx)));
-        float midYaw = VecUtil.toYaw(new Vec3d(-sign * (midZ - cz), 0.0, sign * (midX - cx)));
-        float endYaw = VecUtil.toYaw(new Vec3d(-sign * (z3 - cz), 0.0, sign * (x3 - cx)));
+        float startYaw = math.toYaw(math.vec3d(-sign * (z1 - cz), 0.0, sign * (x1 - cx)));
+        float midYaw = math.toYaw(math.vec3d(-sign * (midZ - cz), 0.0, sign * (midX - cx)));
+        float endYaw = math.toYaw(math.vec3d(-sign * (z3 - cz), 0.0, sign * (x3 - cx)));
 
         double absRad = Math.abs(sweepRad);
         double singleHandleLen = Math.max(1.0, (4.0 / 3.0) * radius * Math.tan(absRad / 4.0));
@@ -219,13 +235,13 @@ public class TrackGraphSession {
      * Exact constant-radius circular arc solver from (startPos, startYaw) to endPos.
      * Returns null when nearly collinear or beyond a crisp semicircular sweep.
      */
-    public static ArcSolution solveCircularArc(Vec3d startPos, float startYaw, Vec3d endPos) {
-        Vec3d delta = endPos.subtract(startPos);
-        double dist = Math.hypot(delta.x, delta.z);
+    public static ArcSolution solveCircularArc(IMathAdapter math, IVec3d startPos, float startYaw, IVec3d endPos) {
+        IVec3d delta = endPos.subtract(startPos);
+        double dist = Math.hypot(delta.x(), delta.z());
         if (dist < 1.0) {
             return null;
         }
-        float chordYaw = VecUtil.toYaw(delta);
+        float chordYaw = math.toYaw(delta);
         double alphaDeg = ((chordYaw - startYaw + 540.0) % 360.0) - 180.0;
         double absAlpha = Math.abs(alphaDeg);
         if (absAlpha < 1.5 || absAlpha > 82.0) {
@@ -237,8 +253,8 @@ public class TrackGraphSession {
         double handleLen = (4.0 / 3.0) * radius * Math.tan(thetaRad / 4.0);
         float endYaw = TrackNode.normalizeYaw((float) (startYaw + 2.0 * alphaDeg));
         float perpYaw = TrackNode.normalizeYaw(startYaw + (alphaDeg > 0.0 ? 90f : -90f));
-        Vec3d center = startPos.add(VecUtil.fromYaw(radius, perpYaw));
-        Vec3d oppCenter = startPos.add(VecUtil.fromYaw(radius, TrackNode.normalizeYaw(perpYaw + 180f)));
+        IVec3d center = startPos.add(math.fromYaw(radius, perpYaw));
+        IVec3d oppCenter = startPos.add(math.fromYaw(radius, TrackNode.normalizeYaw(perpYaw + 180f)));
         if (oppCenter.distanceTo(endPos) < center.distanceTo(endPos)) {
             center = oppCenter;
         }
@@ -268,7 +284,7 @@ public class TrackGraphSession {
             return false;
         }
         float depYawA = target.departureYawAtA(a);
-        ArcSolution arc = solveCircularArc(a.pos, depYawA, b.pos);
+        ArcSolution arc = solveCircularArc(math, a.pos, depYawA, b.pos);
         if (arc == null) {
             return false;
         }
@@ -296,20 +312,23 @@ public class TrackGraphSession {
         this.lastBlockedOrigin = null;
     }
 
-    private TrackGraphSession() {
-    }
-
     public static TrackGraphSession get() {
-        return INSTANCE;
+        if (instance == null) {
+            if (defaultMath == null) {
+                throw new IllegalStateException("TrackGraphSession not initialized with IMathAdapter");
+            }
+            instance = new TrackGraphSession(defaultMath);
+        }
+        return instance;
     }
 
-    public record EdgeHit(TrackEdge edge, Vec3d projectedPos, float edgeYaw) {
+    public record EdgeHit(TrackEdge edge, IVec3d projectedPos, float edgeYaw) {
     }
 
-    public record CurveHit(TrackEdge edge, double t, Vec3d projectedPos, float tangentYaw) {
+    public record CurveHit(TrackEdge edge, double t, IVec3d projectedPos, float tangentYaw) {
     }
 
-    public record HandleHit(TrackEdge edge, boolean isStart, Vec3d handlePos) {
+    public record HandleHit(TrackEdge edge, boolean isStart, IVec3d handlePos) {
     }
 
     public RailSettings getBaseSettings() {
@@ -486,8 +505,8 @@ public class TrackGraphSession {
         return count;
     }
 
-    public Map<Integer, Vec3d> captureSelectedPositions() {
-        Map<Integer, Vec3d> map = new LinkedHashMap<>();
+    public Map<Integer, IVec3d> captureSelectedPositions() {
+        Map<Integer, IVec3d> map = new LinkedHashMap<>();
         for (int id : selectedNodeIds) {
             TrackNode n = nodes.get(id);
             if (n != null) {
@@ -508,9 +527,9 @@ public class TrackGraphSession {
     }
 
     public double scaleNodesFromSnapshot(
-            Map<Integer, Vec3d> origPositions,
+            Map<Integer, IVec3d> origPositions,
             Map<Integer, double[]> origHandles,
-            Vec3d anchor,
+            IVec3d anchor,
             double requestedFactor
     ) {
         if (origPositions == null || origPositions.isEmpty() || anchor == null
@@ -524,10 +543,10 @@ public class TrackGraphSession {
                 if (e == null) {
                     continue;
                 }
-                Vec3d pa = origPositions.get(e.nodeAId);
-                Vec3d pb = origPositions.get(e.nodeBId);
+                IVec3d pa = origPositions.get(e.nodeAId);
+                IVec3d pb = origPositions.get(e.nodeBId);
                 if (pa != null && pb != null) {
-                    double origLen = Math.hypot(pb.x - pa.x, pb.z - pa.z);
+                    double origLen = Math.hypot(pb.x() - pa.x(), pb.z() - pa.z());
                     if (origLen > 1e-4) {
                         double minSafe = Math.max(0.2, 1.5 / origLen);
                         if (factor < minSafe) {
@@ -537,11 +556,11 @@ public class TrackGraphSession {
                 }
             }
         }
-        for (Map.Entry<Integer, Vec3d> entry : origPositions.entrySet()) {
+        for (Map.Entry<Integer, IVec3d> entry : origPositions.entrySet()) {
             TrackNode n = nodes.get(entry.getKey());
             if (n != null) {
-                Vec3d orig = entry.getValue();
-                n.pos = new Vec3d(anchor.x + (orig.x - anchor.x) * factor, orig.y, anchor.z + (orig.z - anchor.z) * factor);
+                IVec3d orig = entry.getValue();
+                n.pos = math.vec3d(anchor.x() + (orig.x() - anchor.x()) * factor, orig.y(), anchor.z() + (orig.z() - anchor.z()) * factor);
             }
         }
         if (origHandles != null) {
@@ -563,14 +582,14 @@ public class TrackGraphSession {
         return factor;
     }
 
-    public void moveNodesFromSnapshot(Map<Integer, Vec3d> origPositions, Vec3d delta) {
+    public void moveNodesFromSnapshot(Map<Integer, IVec3d> origPositions, IVec3d delta) {
         if (origPositions == null || delta == null) {
             return;
         }
-        for (Map.Entry<Integer, Vec3d> entry : origPositions.entrySet()) {
+        for (Map.Entry<Integer, IVec3d> entry : origPositions.entrySet()) {
             TrackNode n = nodes.get(entry.getKey());
             if (n != null) {
-                Vec3d target = entry.getValue().add(delta);
+                IVec3d target = entry.getValue().add(delta);
                 if (n.pos.distanceToSquared(target) >= 1e-6) {
                     n.pos = target;
                     markConnectedEdgesDirty(n.id);
@@ -592,12 +611,12 @@ public class TrackGraphSession {
         }
         double sx = 0, sy = 0, sz = 0;
         for (TrackNode n : valid) {
-            sx += n.pos.x;
-            sy += n.pos.y;
-            sz += n.pos.z;
+            sx += n.pos.x();
+            sy += n.pos.y();
+            sz += n.pos.z();
         }
         int count = valid.size();
-        Vec3d centroid = new Vec3d(sx / count, sy / count, sz / count);
+        IVec3d centroid = math.vec3d(sx / count, sy / count, sz / count);
         List<ClipboardNode> cNodes = new ArrayList<>(count);
         for (TrackNode n : valid) {
             cNodes.add(new ClipboardNode(n.id, n.pos.subtract(centroid), n.yaw, n.kind, n.yawManuallySet));
@@ -612,19 +631,19 @@ public class TrackGraphSession {
         return cNodes.size();
     }
 
-    public PasteResult pasteAt(Vec3d targetCenter, double gridStep) {
+    public PasteResult pasteAt(IVec3d targetCenter, double gridStep) {
         if (clipboard == null || clipboard.nodes().isEmpty()) {
             return new PasteResult(0, 0, false);
         }
         double step = gridStep > 0.0 ? gridStep : 1.0;
-        double dx = Math.round((targetCenter.x - clipboard.originCentroid().x) / step) * step;
-        double dz = Math.round((targetCenter.z - clipboard.originCentroid().z) / step) * step;
-        double dy = Math.round(targetCenter.y - clipboard.originCentroid().y);
+        double dx = Math.round((targetCenter.x() - clipboard.originCentroid().x()) / step) * step;
+        double dz = Math.round((targetCenter.z() - clipboard.originCentroid().z()) / step) * step;
+        double dy = Math.round(targetCenter.y() - clipboard.originCentroid().y());
 
         // Avoid landing directly on top of an existing node (e.g., repeated Ctrl+V in place)
-        Vec3d firstBase = clipboard.originCentroid().add(clipboard.nodes().get(0).relPos());
+        IVec3d firstBase = clipboard.originCentroid().add(clipboard.nodes().get(0).relPos());
         for (int attempt = 0; attempt < 8; attempt++) {
-            Vec3d probe = firstBase.add(dx, dy, dz);
+            IVec3d probe = firstBase.add(dx, dy, dz);
             if (findNearestNode(probe, 0.25) == null) {
                 break;
             }
@@ -634,7 +653,7 @@ public class TrackGraphSession {
         pushUndoSnapshot();
         Map<Integer, Integer> idMap = new LinkedHashMap<>();
         for (ClipboardNode cn : clipboard.nodes()) {
-            Vec3d newPos = clipboard.originCentroid().add(cn.relPos()).add(dx, dy, dz);
+            IVec3d newPos = clipboard.originCentroid().add(cn.relPos()).add(dx, dy, dz);
             TrackNode created = createNodeRaw(newPos, cn.yaw(), cn.kind());
             created.yawManuallySet = cn.yawManuallySet();
             idMap.put(cn.origId(), created.id);
@@ -683,18 +702,18 @@ public class TrackGraphSession {
         branchingFromSwitch = false;
     }
 
-    public TrackNode createNodeRaw(Vec3d pos, float yaw, TrackNode.NodeKind kind) {
+    public TrackNode createNodeRaw(IVec3d pos, float yaw, TrackNode.NodeKind kind) {
         TrackNode n = new TrackNode(nextNodeId++, pos, yaw, kind);
         nodes.put(n.id, n);
         markDirty();
         return n;
     }
 
-    public static int portForDirection(float nodeYaw, Vec3d dir) {
-        if (dir.x * dir.x + dir.z * dir.z < 1e-8) {
+    public static int portForDirection(IMathAdapter math, float nodeYaw, IVec3d dir) {
+        if (dir.x() * dir.x() + dir.z() * dir.z() < 1e-8) {
             return 1;
         }
-        return GraphCompiler.angleDelta(nodeYaw, VecUtil.toYaw(dir)) <= 90f ? 1 : -1;
+        return GraphCompiler.angleDelta(nodeYaw, math.toYaw(dir)) <= 90f ? 1 : -1;
     }
 
     public int countEdgesOnPort(int nodeId, int port) {
@@ -711,8 +730,8 @@ public class TrackGraphSession {
     public TrackEdge createEdgeRaw(int nodeAId, int nodeBId, double handleLenA, double handleLenB, TrackEdge.EdgeKind kind, boolean isSwitchMain) {
         TrackNode a = nodes.get(nodeAId);
         TrackNode b = nodes.get(nodeBId);
-        int portA = (a != null && b != null) ? portForDirection(a.yaw, b.pos.subtract(a.pos)) : 1;
-        int portB = (a != null && b != null) ? portForDirection(b.yaw, a.pos.subtract(b.pos)) : -1;
+        int portA = (a != null && b != null) ? portForDirection(math, a.yaw, b.pos.subtract(a.pos)) : 1;
+        int portB = (a != null && b != null) ? portForDirection(math, b.yaw, a.pos.subtract(b.pos)) : -1;
         return createEdgeRaw(nodeAId, nodeBId, handleLenA, handleLenB, kind, isSwitchMain, portA, portB);
     }
 
@@ -727,17 +746,17 @@ public class TrackGraphSession {
         return e;
     }
 
-    private static double distSqXZ(Vec3d a, Vec3d b) {
-        double dx = a.x - b.x;
-        double dz = a.z - b.z;
+    private static double distSqXZ(IVec3d a, IVec3d b) {
+        double dx = a.x() - b.x();
+        double dz = a.z() - b.z();
         return dx * dx + dz * dz;
     }
 
-    public TrackNode findNearestNode(Vec3d worldPos, double maxRadius) {
+    public TrackNode findNearestNode(IVec3d worldPos, double maxRadius) {
         return findNearestNodeExcluding(worldPos, maxRadius, -1);
     }
 
-    public TrackNode findNearestNodeExcluding(Vec3d worldPos, double maxRadius, int excludeId) {
+    public TrackNode findNearestNodeExcluding(IVec3d worldPos, double maxRadius, int excludeId) {
         TrackNode best = null;
         double bestDistSq = maxRadius * maxRadius;
         for (TrackNode node : nodes.values()) {
@@ -881,7 +900,7 @@ public class TrackGraphSession {
             if (orig == null) {
                 continue;
             }
-            Vec3d offset = VecUtil.fromYaw(offsetDist, TrackNode.normalizeYaw(orig.yaw - 90f));
+            IVec3d offset = math.fromYaw(offsetDist, TrackNode.normalizeYaw(orig.yaw - 90f));
             TrackNode.NodeKind kind = (orig.kind == TrackNode.NodeKind.WAYPOINT)
                     ? TrackNode.NodeKind.WAYPOINT
                     : TrackNode.NodeKind.ENDPOINT;
@@ -936,8 +955,8 @@ public class TrackGraphSession {
                 if (!duplicate) {
                     TrackNode tNode = nodes.get(targetId);
                     TrackNode oNode = nodes.get(newA == targetId ? newB : newA);
-                    int pA = (newA == targetId && oNode != null) ? portForDirection(tNode.yaw, oNode.pos.subtract(tNode.pos)) : e.portA;
-                    int pB = (newB == targetId && oNode != null) ? portForDirection(tNode.yaw, oNode.pos.subtract(tNode.pos)) : e.portB;
+                    int pA = (newA == targetId && oNode != null) ? portForDirection(math, tNode.yaw, oNode.pos.subtract(tNode.pos)) : e.portA;
+                    int pB = (newB == targetId && oNode != null) ? portForDirection(math, tNode.yaw, oNode.pos.subtract(tNode.pos)) : e.portB;
                     TrackEdge rewired = new TrackEdge(nextEdgeId++, newA, newB, e.handleLenA, e.handleLenB, e.kind, pA, pB);
                     rewired.isSwitchMain = e.isSwitchMain;
                     toAdd.add(rewired);
@@ -955,7 +974,7 @@ public class TrackGraphSession {
         return true;
     }
 
-    public EdgeHit findNearestStraightEdge(Vec3d worldPos, double maxDist) {
+    public EdgeHit findNearestStraightEdge(IVec3d worldPos, double maxDist) {
         EdgeHit best = null;
         double bestDist = maxDist;
         for (TrackEdge edge : edges.values()) {
@@ -969,39 +988,39 @@ public class TrackGraphSession {
                 if (edge.kind != TrackEdge.EdgeKind.CUSTOM) {
                     continue;
                 }
-                Vec3d d = b.pos.subtract(a.pos);
-                if (Math.abs(d.y) >= 0.05) {
+                IVec3d d = b.pos.subtract(a.pos);
+                if (Math.abs(d.y()) >= 0.05) {
                     continue;
                 }
-                float chord = VecUtil.toYaw(d);
+                float chord = math.toYaw(d);
                 if (GraphCompiler.angleDelta(a.yaw, chord) >= 5.0f || GraphCompiler.angleDelta(b.yaw, chord) >= 5.0f) {
                     continue;
                 }
             }
 
-            Vec3d ab = b.pos.subtract(a.pos);
-            double abLenSqXZ = ab.x * ab.x + ab.z * ab.z;
+            IVec3d ab = b.pos.subtract(a.pos);
+            double abLenSqXZ = ab.x() * ab.x() + ab.z() * ab.z();
             if (abLenSqXZ < 9.0) {
                 continue;
             }
-            double t = ((worldPos.x - a.pos.x) * ab.x + (worldPos.z - a.pos.z) * ab.z) / abLenSqXZ;
+            double t = ((worldPos.x() - a.pos.x()) * ab.x() + (worldPos.z() - a.pos.z()) * ab.z()) / abLenSqXZ;
             if (t < 0.08 || t > 0.92) {
                 continue;
             }
-            Vec3d proj = a.pos.add(ab.scale(t));
+            IVec3d proj = a.pos.add(ab.scale(t));
             if (distSqXZ(proj, a.pos) < 2.25 || distSqXZ(proj, b.pos) < 2.25) {
                 continue;
             }
             double d = Math.sqrt(distSqXZ(worldPos, proj));
             if (d <= bestDist) {
                 bestDist = d;
-                best = new EdgeHit(edge, proj, VecUtil.toYaw(ab));
+                best = new EdgeHit(edge, proj, math.toYaw(ab));
             }
         }
         return best;
     }
 
-    public CurveHit findNearestCurveEdge(Vec3d worldPos, double maxDist) {
+    public CurveHit findNearestCurveEdge(IVec3d worldPos, double maxDist) {
         CurveHit best = null;
         double bestDist = maxDist;
         for (TrackEdge edge : edges.values()) {
@@ -1016,10 +1035,10 @@ public class TrackGraphSession {
             double[] lens = effectiveHandleLengths(edge, a, b);
             float yawA = edge.departureYawAtA(a);
             float yawBBack = edge.departureYawAtB(b);
-            Vec3d p0 = a.pos;
-            Vec3d p1 = a.pos.add(VecUtil.fromYaw(lens[0], yawA));
-            Vec3d p2 = b.pos.add(VecUtil.fromYaw(lens[1], yawBBack));
-            Vec3d p3 = b.pos;
+            IVec3d p0 = a.pos;
+            IVec3d p1 = a.pos.add(math.fromYaw(lens[0], yawA));
+            IVec3d p2 = b.pos.add(math.fromYaw(lens[1], yawBBack));
+            IVec3d p3 = b.pos;
 
             int samples = Math.max(32, Math.min(96, (int) Math.ceil(p0.distanceTo(p3) * 0.25)));
             double step = 1.0 / samples;
@@ -1027,7 +1046,7 @@ public class TrackGraphSession {
             double coarseBestDistSq = Double.MAX_VALUE;
             for (int i = 1; i < samples; i++) {
                 double t = i * step;
-                double dSq = distSqXZ(worldPos, evalCubic(p0, p1, p2, p3, t));
+                double dSq = distSqXZ(worldPos, evalCubic(math, p0, p1, p2, p3, t));
                 if (dSq < coarseBestDistSq) {
                     coarseBestDistSq = dSq;
                     bestT = t;
@@ -1039,8 +1058,8 @@ public class TrackGraphSession {
             for (int iter = 0; iter < 10; iter++) {
                 double m1 = lo + (hi - lo) / 3.0;
                 double m2 = hi - (hi - lo) / 3.0;
-                double d1 = distSqXZ(worldPos, evalCubic(p0, p1, p2, p3, m1));
-                double d2 = distSqXZ(worldPos, evalCubic(p0, p1, p2, p3, m2));
+                double d1 = distSqXZ(worldPos, evalCubic(math, p0, p1, p2, p3, m1));
+                double d2 = distSqXZ(worldPos, evalCubic(math, p0, p1, p2, p3, m2));
                 if (d1 < d2) {
                     hi = m2;
                 } else {
@@ -1048,15 +1067,15 @@ public class TrackGraphSession {
                 }
             }
             bestT = (lo + hi) * 0.5;
-            Vec3d pt = evalCubic(p0, p1, p2, p3, bestT);
+            IVec3d pt = evalCubic(math, p0, p1, p2, p3, bestT);
             if (distSqXZ(pt, p0) < 2.25 || distSqXZ(pt, p3) < 2.25) {
                 continue;
             }
             double d = Math.sqrt(distSqXZ(worldPos, pt));
             if (d <= bestDist) {
-                Vec3d tan = evalCubicDeriv(p0, p1, p2, p3, bestT);
+                IVec3d tan = evalCubicDeriv(math, p0, p1, p2, p3, bestT);
                 bestDist = d;
-                best = new CurveHit(edge, bestT, pt, VecUtil.toYaw(tan));
+                best = new CurveHit(edge, bestT, pt, math.toYaw(tan));
             }
         }
         return best;
@@ -1082,18 +1101,18 @@ public class TrackGraphSession {
             }
             double[] lens = effectiveHandleLengths(edge, a, b);
             if (edge.nodeAId == selId) {
-                Vec3d hPos = a.pos.add(VecUtil.fromYaw(lens[0], edge.departureYawAtA(a)));
+                IVec3d hPos = a.pos.add(math.fromYaw(lens[0], edge.departureYawAtA(a)));
                 list.add(new HandleHit(edge, true, hPos));
             }
             if (edge.nodeBId == selId) {
-                Vec3d hPos = b.pos.add(VecUtil.fromYaw(lens[1], edge.departureYawAtB(b)));
+                IVec3d hPos = b.pos.add(math.fromYaw(lens[1], edge.departureYawAtB(b)));
                 list.add(new HandleHit(edge, false, hPos));
             }
         }
         return list;
     }
 
-    public HandleHit findNearestHandle(Vec3d worldPos, double maxRadius) {
+    public HandleHit findNearestHandle(IVec3d worldPos, double maxRadius) {
         HandleHit best = null;
         double bestDistSq = maxRadius * maxRadius;
         for (HandleHit h : getVisibleHandles()) {
@@ -1110,23 +1129,23 @@ public class TrackGraphSession {
      * Figma-style handle drag: updates handle length and (for non-switch nodes)
      * mirrors tangent yaw smoothly across the node.
      */
-    public void updateEdgeHandle(TrackEdge edge, boolean isStart, Vec3d handleWorldPos) {
+    public void updateEdgeHandle(TrackEdge edge, boolean isStart, IVec3d handleWorldPos) {
         TrackNode node = getNode(isStart ? edge.nodeAId : edge.nodeBId);
         if (node == null) {
             return;
         }
         TrackNode other = getNode(isStart ? edge.nodeBId : edge.nodeAId);
         double maxHandle = (other != null) ? Math.min(600.0, Math.max(48.0, node.pos.distanceTo(other.pos) * 0.9)) : 48.0;
-        Vec3d delta = handleWorldPos.subtract(node.pos);
-        double len = Math.max(1.0, Math.min(maxHandle, Math.hypot(delta.x, delta.z)));
+        IVec3d delta = handleWorldPos.subtract(node.pos);
+        double len = Math.max(1.0, Math.min(maxHandle, Math.hypot(delta.x(), delta.z())));
         if (isStart) {
             edge.handleLenA = len;
         } else {
             edge.handleLenB = len;
         }
         // Keep SWITCH_ROOT tangent strictly locked to its track axis!
-        if (node.kind != TrackNode.NodeKind.SWITCH_ROOT && Math.hypot(delta.x, delta.z) > 0.25) {
-            float handleYaw = VecUtil.toYaw(delta);
+        if (node.kind != TrackNode.NodeKind.SWITCH_ROOT && Math.hypot(delta.x(), delta.z()) > 0.25) {
+            float handleYaw = math.toYaw(delta);
             int port = isStart ? edge.portA : edge.portB;
             node.yaw = (port >= 0) ? handleYaw : TrackNode.normalizeYaw(handleYaw + 180f);
             node.yawManuallySet = true;
@@ -1155,18 +1174,18 @@ public class TrackGraphSession {
         float yawA = target.departureYawAtA(a);
         float yawBBack = target.departureYawAtB(b);
 
-        Vec3d p0 = a.pos;
-        Vec3d p1 = a.pos.add(VecUtil.fromYaw(lens[0], yawA));
-        Vec3d p2 = b.pos.add(VecUtil.fromYaw(lens[1], yawBBack));
-        Vec3d p3 = b.pos;
+        IVec3d p0 = a.pos;
+        IVec3d p1 = a.pos.add(math.fromYaw(lens[0], yawA));
+        IVec3d p2 = b.pos.add(math.fromYaw(lens[1], yawBBack));
+        IVec3d p3 = b.pos;
 
-        Vec3d q0 = lerp(p0, p1, t);
-        Vec3d q1 = lerp(p1, p2, t);
-        Vec3d q2 = lerp(p2, p3, t);
-        Vec3d r0 = lerp(q0, q1, t);
-        Vec3d r1 = lerp(q1, q2, t);
-        Vec3d m = lerp(r0, r1, t);
-        float tanYaw = VecUtil.toYaw(r1.subtract(r0));
+        IVec3d q0 = lerp(p0, p1, t);
+        IVec3d q1 = lerp(p1, p2, t);
+        IVec3d q2 = lerp(p2, p3, t);
+        IVec3d r0 = lerp(q0, q1, t);
+        IVec3d r1 = lerp(q1, q2, t);
+        IVec3d m = lerp(r0, r1, t);
+        float tanYaw = math.toYaw(r1.subtract(r0));
 
         double h1A = Math.max(1.0, q0.distanceTo(p0));
         double h1B = Math.max(1.0, r0.distanceTo(m));
@@ -1188,7 +1207,7 @@ public class TrackGraphSession {
         return true;
     }
 
-    private static Vec3d lerp(Vec3d a, Vec3d b, double t) {
+    private static IVec3d lerp(IVec3d a, IVec3d b, double t) {
         return a.add(b.subtract(a).scale(t));
     }
 
@@ -1212,8 +1231,8 @@ public class TrackGraphSession {
             }
         }
         pushUndoSnapshot();
-        int portA = portForDirection(from.yaw, to.pos.subtract(from.pos));
-        int portB = portForDirection(to.yaw, from.pos.subtract(to.pos));
+        int portA = portForDirection(math, from.yaw, to.pos.subtract(from.pos));
+        int portB = portForDirection(math, to.yaw, from.pos.subtract(to.pos));
 
         boolean fromTurns = countEdgesOnPort(from.id, portA) >= 1;
         boolean toTurns = countEdgesOnPort(to.id, portB) >= 1;
@@ -1237,8 +1256,8 @@ public class TrackGraphSession {
         if (fromTurns || toTurns || fromIsSwitch || toIsSwitch) {
             kind = TrackEdge.EdgeKind.SWITCH_DIVERGING;
         } else {
-            boolean flat = Math.abs(to.pos.y - from.pos.y) < 0.05;
-            float chordYaw = VecUtil.toYaw(to.pos.subtract(from.pos));
+            boolean flat = Math.abs(to.pos.y() - from.pos.y()) < 0.05;
+            float chordYaw = math.toYaw(to.pos.subtract(from.pos));
             float chordBack = TrackNode.normalizeYaw(chordYaw + 180f);
             boolean collinear = flat
                     && GraphCompiler.angleDelta(depYawA, chordYaw) < 1.5f
@@ -1250,7 +1269,7 @@ public class TrackGraphSession {
         double hB = 0;
         if (kind != TrackEdge.EdgeKind.STRAIGHT && arcAssist
                 && to.kind == TrackNode.NodeKind.ENDPOINT && !to.yawManuallySet && countEdgesForNode(to.id) == 0) {
-            ArcSolution arc = solveCircularArc(from.pos, depYawA, to.pos);
+            ArcSolution arc = solveCircularArc(math, from.pos, depYawA, to.pos);
             if (arc != null) {
                 to.yaw = arc.endYaw();
                 to.yawManuallySet = true;
@@ -1304,7 +1323,7 @@ public class TrackGraphSession {
         edges.remove(target.id);
         oldRoot.kind = TrackNode.NodeKind.ENDPOINT;
         oldEnd.kind = TrackNode.NodeKind.SWITCH_ROOT;
-        oldEnd.yaw = GraphCompiler.orientToward(oldEnd.yaw, oldRoot.pos.subtract(oldEnd.pos));
+        oldEnd.yaw = GraphCompiler.orientToward(math, oldEnd.yaw, oldRoot.pos.subtract(oldEnd.pos));
 
         for (TrackEdge e : edges.values()) {
             if (e.nodeAId == oldRoot.id) {
@@ -1368,7 +1387,7 @@ public class TrackGraphSession {
         grabbedNodeId = null;
     }
 
-    public void moveGrabbedNode(Vec3d newPos) {
+    public void moveGrabbedNode(IVec3d newPos) {
         TrackNode node = getNode(grabbedNodeId);
         if (node == null) {
             return;
@@ -1387,8 +1406,8 @@ public class TrackGraphSession {
             for (int id : selectedNodeIds) {
                 TrackNode n = nodes.get(id);
                 if (n != null) {
-                    sx += n.pos.x;
-                    sz += n.pos.z;
+                    sx += n.pos.x();
+                    sz += n.pos.z();
                     count++;
                 }
             }
@@ -1406,9 +1425,9 @@ public class TrackGraphSession {
                 if (n == null) {
                     continue;
                 }
-                double dx = n.pos.x - cx;
-                double dz = n.pos.z - cz;
-                n.pos = new Vec3d(cx + dx * cos + dz * sin, n.pos.y, cz - dx * sin + dz * cos);
+                double dx = n.pos.x() - cx;
+                double dz = n.pos.z() - cz;
+                n.pos = math.vec3d(cx + dx * cos + dz * sin, n.pos.y(), cz - dx * sin + dz * cos);
                 n.yaw = TrackNode.normalizeYaw(n.yaw + deltaDegrees);
                 n.yawManuallySet = true;
                 markConnectedEdgesDirty(id);
@@ -1550,8 +1569,8 @@ public class TrackGraphSession {
         for (int id : selectedNodeIds) {
             TrackNode n = nodes.get(id);
             if (n != null) {
-                sx += n.pos.x;
-                sz += n.pos.z;
+                sx += n.pos.x();
+                sz += n.pos.z();
                 count++;
             }
         }
@@ -1566,8 +1585,8 @@ public class TrackGraphSession {
                 TrackNode a = nodes.get(e.nodeAId);
                 TrackNode b = nodes.get(e.nodeBId);
                 if (a != null && b != null) {
-                    double dx = (b.pos.x - a.pos.x) * factor;
-                    double dz = (b.pos.z - a.pos.z) * factor;
+                    double dx = (b.pos.x() - a.pos.x()) * factor;
+                    double dz = (b.pos.z() - a.pos.z()) * factor;
                     if (Math.hypot(dx, dz) < 1.5) {
                         return false;
                     }
@@ -1578,7 +1597,7 @@ public class TrackGraphSession {
         for (int id : selectedNodeIds) {
             TrackNode n = nodes.get(id);
             if (n != null) {
-                n.pos = new Vec3d(cx + (n.pos.x - cx) * factor, n.pos.y, cz + (n.pos.z - cz) * factor);
+                n.pos = math.vec3d(cx + (n.pos.x() - cx) * factor, n.pos.y(), cz + (n.pos.z() - cz) * factor);
             }
         }
         for (TrackEdge e : edges.values()) {
@@ -1606,9 +1625,9 @@ public class TrackGraphSession {
             if (n == null) {
                 continue;
             }
-            double nx = snapCoord(n.pos.x, step);
-            double nz = snapCoord(n.pos.z, step);
-            n.pos = new Vec3d(nx, n.pos.y, nz);
+            double nx = snapCoord(n.pos.x(), step);
+            double nz = snapCoord(n.pos.z(), step);
+            n.pos = math.vec3d(nx, n.pos.y(), nz);
             markConnectedEdgesDirty(id);
             any = true;
         }
@@ -1698,7 +1717,7 @@ public class TrackGraphSession {
         for (int id : selectedNodeIds) {
             TrackNode node = nodes.get(id);
             if (node != null) {
-                node.pos = new Vec3d(node.pos.x, clamped, node.pos.z);
+                node.pos = math.vec3d(node.pos.x(), clamped, node.pos.z());
                 markConnectedEdgesDirty(node.id);
                 any = true;
             }
@@ -1715,9 +1734,9 @@ public class TrackGraphSession {
         for (int id : selectedNodeIds) {
             TrackNode node = nodes.get(id);
             if (node != null) {
-                double gy = groundLookup.applyAsDouble(node.pos.x, node.pos.z);
+                double gy = groundLookup.applyAsDouble(node.pos.x(), node.pos.z());
                 if (Double.isFinite(gy)) {
-                    node.pos = new Vec3d(node.pos.x, Math.max(-64.0, Math.min(320.0, gy)), node.pos.z);
+                    node.pos = math.vec3d(node.pos.x(), Math.max(-64.0, Math.min(320.0, gy)), node.pos.z());
                     markConnectedEdgesDirty(node.id);
                     any = true;
                 }
@@ -1733,9 +1752,9 @@ public class TrackGraphSession {
         pushUndoSnapshot();
         boolean any = false;
         for (TrackNode node : nodes.values()) {
-            double gy = groundLookup.applyAsDouble(node.pos.x, node.pos.z);
+            double gy = groundLookup.applyAsDouble(node.pos.x(), node.pos.z());
             if (Double.isFinite(gy)) {
-                node.pos = new Vec3d(node.pos.x, Math.max(-64.0, Math.min(320.0, gy)), node.pos.z);
+                node.pos = math.vec3d(node.pos.x(), Math.max(-64.0, Math.min(320.0, gy)), node.pos.z());
                 any = true;
             }
         }
@@ -1752,7 +1771,7 @@ public class TrackGraphSession {
         double clamped = Math.max(-64.0, Math.min(320.0, targetY));
         pushUndoSnapshot();
         for (TrackNode node : nodes.values()) {
-            node.pos = new Vec3d(node.pos.x, clamped, node.pos.z);
+            node.pos = math.vec3d(node.pos.x(), clamped, node.pos.z());
         }
         markAllDirty();
         return true;
@@ -1764,10 +1783,10 @@ public class TrackGraphSession {
             return false;
         }
         double clamped = Math.max(-64.0, Math.min(320.0, targetY));
-        if (Math.abs(node.pos.y - clamped) < 1e-4) {
+        if (Math.abs(node.pos.y() - clamped) < 1e-4) {
             return false;
         }
-        node.pos = new Vec3d(node.pos.x, clamped, node.pos.z);
+        node.pos = math.vec3d(node.pos.x(), clamped, node.pos.z());
         markConnectedEdgesDirty(node.id);
         return true;
     }
@@ -1778,7 +1797,7 @@ public class TrackGraphSession {
             return false;
         }
         double clamped = Math.max(-64.0, Math.min(320.0, targetY));
-        if (Math.abs(node.pos.y - clamped) < 1e-4) {
+        if (Math.abs(node.pos.y() - clamped) < 1e-4) {
             return false;
         }
         pushUndoSnapshot();
@@ -1797,7 +1816,7 @@ public class TrackGraphSession {
                 continue;
             }
             double clamped = Math.max(-64.0, Math.min(320.0, rawY));
-            if (Math.abs(node.pos.y - clamped) >= 1e-4) {
+            if (Math.abs(node.pos.y() - clamped) >= 1e-4) {
                 anyChange = true;
                 break;
             }
@@ -1813,8 +1832,8 @@ public class TrackGraphSession {
                 continue;
             }
             double clamped = Math.max(-64.0, Math.min(320.0, rawY));
-            if (Math.abs(node.pos.y - clamped) >= 1e-4) {
-                node.pos = new Vec3d(node.pos.x, clamped, node.pos.z);
+            if (Math.abs(node.pos.y() - clamped) >= 1e-4) {
+                node.pos = math.vec3d(node.pos.x(), clamped, node.pos.z());
                 markConnectedEdgesDirty(node.id);
             }
         }
@@ -1855,7 +1874,7 @@ public class TrackGraphSession {
         return any;
     }
 
-    public TrackEdge findNearestEdge(Vec3d worldPos, double maxDist) {
+    public TrackEdge findNearestEdge(IVec3d worldPos, double maxDist) {
         TrackEdge best = null;
         double bestDistSq = maxDist * maxDist;
         for (TrackEdge edge : edges.values()) {
@@ -1866,19 +1885,19 @@ public class TrackGraphSession {
             }
             double dSq;
             if (edge.kind == TrackEdge.EdgeKind.STRAIGHT) {
-                dSq = distSqPointToSegmentXZ(worldPos.x, worldPos.z, a.pos.x, a.pos.z, b.pos.x, b.pos.z);
+                dSq = distSqPointToSegmentXZ(worldPos.x(), worldPos.z(), a.pos.x(), a.pos.z(), b.pos.x(), b.pos.z());
             } else {
                 double[] lens = effectiveHandleLengths(edge, a, b);
-                Vec3d p0 = a.pos;
-                Vec3d p1 = a.pos.add(VecUtil.fromYaw(lens[0], edge.departureYawAtA(a)));
-                Vec3d p2 = b.pos.add(VecUtil.fromYaw(lens[1], edge.departureYawAtB(b)));
-                Vec3d p3 = b.pos;
+                IVec3d p0 = a.pos;
+                IVec3d p1 = a.pos.add(math.fromYaw(lens[0], edge.departureYawAtA(a)));
+                IVec3d p2 = b.pos.add(math.fromYaw(lens[1], edge.departureYawAtB(b)));
+                IVec3d p3 = b.pos;
                 dSq = Double.MAX_VALUE;
                 int steps = Math.max(24, Math.min(96, (int) Math.ceil(p0.distanceTo(p3) * 0.25)));
-                Vec3d prev = p0;
+                IVec3d prev = p0;
                 for (int i = 1; i <= steps; i++) {
-                    Vec3d curr = evalCubic(p0, p1, p2, p3, i / (double) steps);
-                    double segDSq = distSqPointToSegmentXZ(worldPos.x, worldPos.z, prev.x, prev.z, curr.x, curr.z);
+                    IVec3d curr = evalCubic(math, p0, p1, p2, p3, i / (double) steps);
+                    double segDSq = distSqPointToSegmentXZ(worldPos.x(), worldPos.z(), prev.x(), prev.z(), curr.x(), curr.z());
                     if (segDSq < dSq) {
                         dSq = segDSq;
                     }
@@ -1936,7 +1955,7 @@ public class TrackGraphSession {
         return true;
     }
 
-    public boolean addOrConnectNode(Vec3d worldPos, float fallbackYaw) {
+    public boolean addOrConnectNode(IVec3d worldPos, float fallbackYaw) {
         TrackNode prev = getNode(selectedNodeId);
         if (prev != null && prev.pos.distanceTo(worldPos) < 1.0) {
             return false;
@@ -1950,25 +1969,25 @@ public class TrackGraphSession {
         if (prev != null && prev.kind != TrackNode.NodeKind.SWITCH_ROOT) {
             int attached = countEdgesForNode(prev.id);
             if (attached == 0 && !prev.yawManuallySet) {
-                prev.yaw = VecUtil.toYaw(worldPos.subtract(prev.pos));
+                prev.yaw = math.toYaw(worldPos.subtract(prev.pos));
             } else if (!arcAssist && countEdgesOnPort(prev.id, 1) == 0) {
                 // Figma/Catmull-Rom auto-smoothing for continuing a single CUSTOM chain.
                 TrackEdge incoming = findSingleIncomingCustomEdge(prev.id);
                 if (incoming != null) {
                     TrackNode before = nodes.get(incoming.nodeAId);
                     if (before != null) {
-                        prev.yaw = VecUtil.toYaw(worldPos.subtract(before.pos));
+                        prev.yaw = math.toYaw(worldPos.subtract(before.pos));
                         markConnectedEdgesDirty(prev.id);
                     }
                 }
             }
         }
 
-        float newYaw = (prev != null) ? VecUtil.toYaw(worldPos.subtract(prev.pos)) : fallbackYaw;
+        float newYaw = (prev != null) ? math.toYaw(worldPos.subtract(prev.pos)) : fallbackYaw;
         TrackNode created = createNodeRaw(worldPos, newYaw, TrackNode.NodeKind.ENDPOINT);
 
         if (prev != null) {
-            int portA = portForDirection(prev.yaw, worldPos.subtract(prev.pos));
+            int portA = portForDirection(math, prev.yaw, worldPos.subtract(prev.pos));
             float depYawA = (portA >= 0) ? prev.yaw : TrackNode.normalizeYaw(prev.yaw + 180f);
             boolean createsTurnout = countEdgesOnPort(prev.id, portA) >= 1;
             if (createsTurnout && prev.kind != TrackNode.NodeKind.SWITCH_ROOT) {
@@ -1980,8 +1999,8 @@ public class TrackGraphSession {
             if (createsTurnout || (branchingFromSwitch && prev.kind == TrackNode.NodeKind.SWITCH_ROOT)) {
                 kind = TrackEdge.EdgeKind.SWITCH_DIVERGING;
             } else {
-                boolean flat = Math.abs(worldPos.y - prev.pos.y) < 0.05;
-                float chordYaw = VecUtil.toYaw(worldPos.subtract(prev.pos));
+                boolean flat = Math.abs(worldPos.y() - prev.pos.y()) < 0.05;
+                float chordYaw = math.toYaw(worldPos.subtract(prev.pos));
                 boolean collinear = flat && GraphCompiler.angleDelta(depYawA, chordYaw) < 1.5f;
                 kind = collinear ? TrackEdge.EdgeKind.STRAIGHT : TrackEdge.EdgeKind.CUSTOM;
             }
@@ -1990,7 +2009,7 @@ public class TrackGraphSession {
             double hA = 0;
             double hB = 0;
             if (kind != TrackEdge.EdgeKind.STRAIGHT && arcAssist) {
-                ArcSolution arc = solveCircularArc(prev.pos, depYawA, worldPos);
+                ArcSolution arc = solveCircularArc(math, prev.pos, depYawA, worldPos);
                 if (arc != null) {
                     created.yaw = arc.endYaw();
                     created.yawManuallySet = true;
@@ -2009,7 +2028,7 @@ public class TrackGraphSession {
     /**
      * Creates a standalone starting ENDPOINT node with explicit yaw state.
      */
-    public boolean addStartNode(Vec3d pos, float yaw, boolean yawManuallySet) {
+    public boolean addStartNode(IVec3d pos, float yaw, boolean yawManuallySet) {
         pushUndoSnapshot();
         TrackNode created = createNodeRaw(pos, TrackNode.normalizeYaw(yaw), TrackNode.NodeKind.ENDPOINT);
         created.yawManuallySet = yawManuallySet;
@@ -2022,7 +2041,7 @@ public class TrackGraphSession {
     /**
      * Pen Line mode: extends the selected node with a strict straight segment (or sloped straight).
      */
-    public boolean addStraightSegment(Vec3d worldPos, float fallbackYaw) {
+    public boolean addStraightSegment(IVec3d worldPos, float fallbackYaw) {
         TrackNode prev = getNode(selectedNodeId);
         if (prev == null) {
             return addStartNode(worldPos, fallbackYaw, false);
@@ -2033,11 +2052,11 @@ public class TrackGraphSession {
         pushUndoSnapshot();
 
         if (prev.kind != TrackNode.NodeKind.SWITCH_ROOT && countEdgesForNode(prev.id) == 0 && !prev.yawManuallySet) {
-            prev.yaw = VecUtil.toYaw(worldPos.subtract(prev.pos));
+            prev.yaw = math.toYaw(worldPos.subtract(prev.pos));
         }
 
-        Vec3d delta = worldPos.subtract(prev.pos);
-        int portA = portForDirection(prev.yaw, delta);
+        IVec3d delta = worldPos.subtract(prev.pos);
+        int portA = portForDirection(math, prev.yaw, delta);
         float depYawA = (portA >= 0) ? prev.yaw : TrackNode.normalizeYaw(prev.yaw + 180f);
         boolean createsTurnout = countEdgesOnPort(prev.id, portA) >= 1;
         if (createsTurnout && prev.kind != TrackNode.NodeKind.SWITCH_ROOT) {
@@ -2049,8 +2068,8 @@ public class TrackGraphSession {
         if (createsTurnout || (branchingFromSwitch && prev.kind == TrackNode.NodeKind.SWITCH_ROOT)) {
             kind = TrackEdge.EdgeKind.SWITCH_DIVERGING;
         } else {
-            boolean flat = Math.abs(worldPos.y - prev.pos.y) < 0.05;
-            float chordYaw = VecUtil.toYaw(delta);
+            boolean flat = Math.abs(worldPos.y() - prev.pos.y()) < 0.05;
+            float chordYaw = math.toYaw(delta);
             boolean collinear = flat && GraphCompiler.angleDelta(depYawA, chordYaw) < 2.0f;
             kind = collinear ? TrackEdge.EdgeKind.STRAIGHT : TrackEdge.EdgeKind.CUSTOM;
         }
@@ -2069,7 +2088,7 @@ public class TrackGraphSession {
      * Resolves which port an arc should depart from: prefers the single open port
      * on non-switch endpoints so dragging past 90° never flips onto occupied track.
      */
-    public int resolveArcDeparturePort(TrackNode node, Vec3d delta) {
+    public int resolveArcDeparturePort(TrackNode node, IVec3d delta) {
         if (node != null && node.kind != TrackNode.NodeKind.SWITCH_ROOT) {
             int plus = countEdgesOnPort(node.id, 1);
             int minus = countEdgesOnPort(node.id, -1);
@@ -2080,21 +2099,21 @@ public class TrackGraphSession {
                 return -1;
             }
         }
-        return portForDirection(node.yaw, delta);
+        return portForDirection(math, node.yaw, delta);
     }
 
     /**
      * Computes an intuitive departure yaw for a fresh un-dragged curve start node:
      * aims toward the incoming control point (clamped within ±75° of the chord).
      */
-    public static float computeAutoCurveStartYaw(Vec3d startPos, Vec3d endPos, float endYaw, double handleLenB) {
-        Vec3d delta = endPos.subtract(startPos);
-        float chordYaw = VecUtil.toYaw(delta);
+    public static float computeAutoCurveStartYaw(IMathAdapter math, IVec3d startPos, IVec3d endPos, float endYaw, double handleLenB) {
+        IVec3d delta = endPos.subtract(startPos);
+        float chordYaw = math.toYaw(delta);
         if (handleLenB > 0.1) {
-            Vec3d p2 = endPos.add(VecUtil.fromYaw(handleLenB, TrackNode.normalizeYaw(endYaw + 180f)));
-            Vec3d toP2 = p2.subtract(startPos);
-            if (toP2.x * toP2.x + toP2.z * toP2.z > 1.0) {
-                float aimYaw = VecUtil.toYaw(toP2);
+            IVec3d p2 = endPos.add(math.fromYaw(handleLenB, TrackNode.normalizeYaw(endYaw + 180f)));
+            IVec3d toP2 = p2.subtract(startPos);
+            if (toP2.x() * toP2.x() + toP2.z() * toP2.z() > 1.0) {
+                float aimYaw = math.toYaw(toP2);
                 double diff = ((aimYaw - chordYaw + 540.0) % 360.0) - 180.0;
                 double clamped = Math.max(-75.0, Math.min(75.0, diff));
                 return TrackNode.normalizeYaw((float) (chordYaw + clamped));
@@ -2106,7 +2125,7 @@ public class TrackGraphSession {
     /**
      * Pen Curve / S-Curve mode: extends the selected node with an explicit cubic Bézier edge.
      */
-    public boolean addCustomCurveNode(Vec3d worldPos, float endYaw, double handleLenA, double handleLenB, boolean endYawManual) {
+    public boolean addCustomCurveNode(IVec3d worldPos, float endYaw, double handleLenA, double handleLenB, boolean endYawManual) {
         TrackNode prev = getNode(selectedNodeId);
         if (prev == null || prev.pos.distanceTo(worldPos) < 1.0 || edges.size() >= MAX_EDGES) {
             return false;
@@ -2114,11 +2133,11 @@ public class TrackGraphSession {
         pushUndoSnapshot();
 
         if (prev.kind != TrackNode.NodeKind.SWITCH_ROOT && countEdgesForNode(prev.id) == 0 && !prev.yawManuallySet) {
-            prev.yaw = computeAutoCurveStartYaw(prev.pos, worldPos, endYaw, handleLenB);
+            prev.yaw = computeAutoCurveStartYaw(math, prev.pos, worldPos, endYaw, handleLenB);
         }
 
-        Vec3d delta = worldPos.subtract(prev.pos);
-        int portA = portForDirection(prev.yaw, delta);
+        IVec3d delta = worldPos.subtract(prev.pos);
+        int portA = portForDirection(math, prev.yaw, delta);
         boolean createsTurnout = countEdgesOnPort(prev.id, portA) >= 1;
         if (createsTurnout && prev.kind != TrackNode.NodeKind.SWITCH_ROOT) {
             prev.kind = TrackNode.NodeKind.SWITCH_ROOT;
@@ -2143,20 +2162,20 @@ public class TrackGraphSession {
      * Pen Arc mode (tangent-continued): extends from selected node with an exact circular arc.
      * Falls back to straight if collinear; returns false if sweep is too sharp (> 82°).
      */
-    public boolean addTangentArcNode(Vec3d worldPos) {
+    public boolean addTangentArcNode(IVec3d worldPos) {
         TrackNode prev = getNode(selectedNodeId);
         if (prev == null || prev.pos.distanceTo(worldPos) < 1.0 || edges.size() >= MAX_EDGES) {
             return false;
         }
-        Vec3d delta = worldPos.subtract(prev.pos);
+        IVec3d delta = worldPos.subtract(prev.pos);
         int portA = resolveArcDeparturePort(prev, delta);
         float depYawA = (portA >= 0) ? prev.yaw : TrackNode.normalizeYaw(prev.yaw + 180f);
-        ArcSolution arc = solveCircularArc(prev.pos, depYawA, worldPos);
+        ArcSolution arc = solveCircularArc(math, prev.pos, depYawA, worldPos);
         if (arc != null) {
             prev.yawManuallySet = true;
             return addCustomCurveNode(worldPos, arc.endYaw(), arc.handleLen(), arc.handleLen(), true);
         }
-        float chordYaw = VecUtil.toYaw(delta);
+        float chordYaw = math.toYaw(delta);
         if (GraphCompiler.angleDelta(depYawA, chordYaw) < 1.5f) {
             return addStraightSegment(worldPos, prev.yaw);
         }
@@ -2167,7 +2186,7 @@ public class TrackGraphSession {
      * Pen Arc mode (3-point from scratch): connects selected node to endPos using sol.
      * Automatically splits sweeps > 120° into two smooth circular segments.
      */
-    public boolean addThreePointArc(Vec3d endPos, ThreePointArcSolution sol) {
+    public boolean addThreePointArc(IVec3d endPos, ThreePointArcSolution sol) {
         TrackNode prev = getNode(selectedNodeId);
         if (sol == null || prev == null || prev.pos.distanceTo(endPos) < 1.0) {
             return false;
@@ -2217,7 +2236,7 @@ public class TrackGraphSession {
      * track, auto-promote it into a genuine IR SWITCH_ROOT so the branch switches cleanly
      * without origin-block conflicts!
      */
-    private boolean tryPromoteNodeToSwitch(TrackNode node, Vec3d branchTarget) {
+    private boolean tryPromoteNodeToSwitch(TrackNode node, IVec3d branchTarget) {
         if (node.kind == TrackNode.NodeKind.SWITCH_ROOT) {
             return true;
         }
@@ -2238,11 +2257,11 @@ public class TrackGraphSession {
             if (other == null) {
                 continue;
             }
-            Vec3d d = other.pos.subtract(node.pos);
-            float chord = VecUtil.toYaw(d);
+            IVec3d d = other.pos.subtract(node.pos);
+            float chord = math.toYaw(d);
             if (e.kind == TrackEdge.EdgeKind.STRAIGHT
-                    || (e.kind == TrackEdge.EdgeKind.CUSTOM && Math.abs(d.y) < 0.05
-                        && GraphCompiler.angleDelta(GraphCompiler.orientToward(node.yaw, d), chord) < 5.0f)) {
+                    || (e.kind == TrackEdge.EdgeKind.CUSTOM && Math.abs(d.y()) < 0.05
+                        && GraphCompiler.angleDelta(GraphCompiler.orientToward(math, node.yaw, d), chord) < 5.0f)) {
                 straightEdge = e;
                 mainYaw = chord;
                 break;
@@ -2253,7 +2272,7 @@ public class TrackGraphSession {
             // directly into a true curved-to-curved switch with ZERO straight stubs!
             if (countEdgesForNode(node.id) >= 2) {
                 node.kind = TrackNode.NodeKind.SWITCH_ROOT;
-                node.yaw = GraphCompiler.orientToward(node.yaw, branchTarget.subtract(node.pos));
+                node.yaw = GraphCompiler.orientToward(math, node.yaw, branchTarget.subtract(node.pos));
                 markConnectedEdgesDirty(node.id);
                 return true;
             }
@@ -2261,7 +2280,7 @@ public class TrackGraphSession {
         }
         // Orient along whichever direction of the straight edge faces toward branchTarget
         // (works whether the straight edge was drawn North->South or South->North).
-        float orientedMainYaw = GraphCompiler.orientToward(mainYaw, branchTarget.subtract(node.pos));
+        float orientedMainYaw = GraphCompiler.orientToward(math, mainYaw, branchTarget.subtract(node.pos));
         node.kind = TrackNode.NodeKind.SWITCH_ROOT;
         node.yaw = orientedMainYaw;
         straightEdge.kind = TrackEdge.EdgeKind.STRAIGHT;
@@ -2276,8 +2295,8 @@ public class TrackGraphSession {
      * When a SWITCH_ROOT sits on a curved edge, inserts a short straight stock leg ahead of the
      * switch along fwdYaw so IR's BuilderSwitch straight stock rail merges cleanly into the curve.
      */
-    private void ensureStraightStockLeg(TrackNode node, float fwdYaw, Vec3d branchTarget) {
-        Vec3d fwdDir = VecUtil.fromYaw(1.0, fwdYaw);
+    private void ensureStraightStockLeg(TrackNode node, float fwdYaw, IVec3d branchTarget) {
+        IVec3d fwdDir = math.fromYaw(1.0, fwdYaw);
         TrackEdge aheadEdge = null;
         TrackNode aheadNode = null;
         double bestDot = 0.0;
@@ -2292,8 +2311,8 @@ public class TrackGraphSession {
             if (other == null) {
                 continue;
             }
-            Vec3d d = other.pos.subtract(node.pos);
-            double dot = d.x * fwdDir.x + d.z * fwdDir.z;
+            IVec3d d = other.pos.subtract(node.pos);
+            double dot = d.x() * fwdDir.x() + d.z() * fwdDir.z();
             if (dot > bestDot) {
                 bestDot = dot;
                 aheadEdge = e;
@@ -2310,13 +2329,13 @@ public class TrackGraphSession {
 
         double bDist = branchTarget.subtract(node.pos).length();
         double defaultH = Math.max(1.0, bDist / 2.0 * Math.max(0.1, baseSettings.curvosity));
-        Vec3d bCtrl1 = node.pos.add(VecUtil.fromYaw(defaultH, fwdYaw));
-        float bBackYaw = GraphCompiler.orientToward(node.yaw, node.pos.subtract(branchTarget));
-        Vec3d bCtrl2 = branchTarget.add(VecUtil.fromYaw(defaultH, bBackYaw));
-        double requiredLen = GraphCompiler.estimateSwitchStraightLength(
+        IVec3d bCtrl1 = node.pos.add(math.fromYaw(defaultH, fwdYaw));
+        float bBackYaw = GraphCompiler.orientToward(math, node.yaw, node.pos.subtract(branchTarget));
+        IVec3d bCtrl2 = branchTarget.add(math.fromYaw(defaultH, bBackYaw));
+        double requiredLen = GraphCompiler.estimateSwitchStraightLength(math, 
                 node.pos, fwdYaw, bCtrl1, bCtrl2, branchTarget, baseSettings.gauge.scale());
         double stockLen = Math.max(4.0, Math.min(dist - 2.5, requiredLen));
-        Vec3d exitPos = node.pos.add(VecUtil.fromYaw(stockLen, fwdYaw));
+        IVec3d exitPos = node.pos.add(math.fromYaw(stockLen, fwdYaw));
         TrackNode exitNode = createNodeRaw(exitPos, fwdYaw, TrackNode.NodeKind.WAYPOINT);
         exitNode.yawManuallySet = true;
 
@@ -2331,7 +2350,7 @@ public class TrackGraphSession {
         } else {
             double hA = 0;
             double hB = 0;
-            ArcSolution arc = solveCircularArc(exitPos, fwdYaw, aheadNode.pos);
+            ArcSolution arc = solveCircularArc(math, exitPos, fwdYaw, aheadNode.pos);
             if (arc != null) {
                 hA = arc.handleLen();
                 hB = arc.handleLen();
@@ -2369,13 +2388,13 @@ public class TrackGraphSession {
             return false;
         }
         pushUndoSnapshot();
-        float chordYaw = VecUtil.toYaw(neighbors.get(1).pos.subtract(neighbors.get(0).pos));
-        node.yaw = GraphCompiler.orientToward(chordYaw, VecUtil.fromYaw(1.0, node.yaw));
+        float chordYaw = math.toYaw(neighbors.get(1).pos.subtract(neighbors.get(0).pos));
+        node.yaw = GraphCompiler.orientToward(math, chordYaw, math.fromYaw(1.0, node.yaw));
         node.yawManuallySet = true;
         for (int i = 0; i < incident.size(); i++) {
             TrackEdge e = incident.get(i);
             TrackNode o = neighbors.get(i);
-            e.setPortAt(node.id, portForDirection(node.yaw, o.pos.subtract(node.pos)));
+            e.setPortAt(node.id, portForDirection(math, node.yaw, o.pos.subtract(node.pos)));
             if (e.kind == TrackEdge.EdgeKind.CUSTOM) {
                 e.handleLenA = 0;
                 e.handleLenB = 0;
@@ -2513,15 +2532,15 @@ public class TrackGraphSession {
         if (first == null || last == null) {
             return new StraightenResult(false, 0, "Selected nodes not found");
         }
-        double dx = last.pos.x - first.pos.x;
-        double dz = last.pos.z - first.pos.z;
+        double dx = last.pos.x() - first.pos.x();
+        double dz = last.pos.z() - first.pos.z();
         double chordLen = Math.hypot(dx, dz);
         if (chordLen < 0.5) {
             return new StraightenResult(false, 0, "Endpoints are too close to straighten");
         }
         double ux = dx / chordLen;
         double uz = dz / chordLen;
-        float chordYaw = VecUtil.toYaw(new Vec3d(dx, 0.0, dz));
+        float chordYaw = math.toYaw(math.vec3d(dx, 0.0, dz));
 
         pushUndoSnapshot();
 
@@ -2533,12 +2552,12 @@ public class TrackGraphSession {
             if (mid == null) {
                 continue;
             }
-            double projT = (mid.pos.x - first.pos.x) * ux + (mid.pos.z - first.pos.z) * uz;
+            double projT = (mid.pos.x() - first.pos.x()) * ux + (mid.pos.z() - first.pos.z()) * uz;
             double minT = Math.min(chordLen - 0.5, prevT + 0.5);
             double maxT = Math.max(minT, chordLen - 0.5 * (intermediateCount - i + 1));
             double clampedT = Math.max(minT, Math.min(maxT, projT));
             prevT = clampedT;
-            mid.pos = new Vec3d(first.pos.x + ux * clampedT, mid.pos.y, first.pos.z + uz * clampedT);
+            mid.pos = math.vec3d(first.pos.x() + ux * clampedT, mid.pos.y(), first.pos.z() + uz * clampedT);
         }
 
         // 2. Align non-switch node yaws & protect outside straight edges from kinking
@@ -2552,7 +2571,7 @@ public class TrackGraphSession {
                 continue;
             }
             if (n.kind != TrackNode.NodeKind.SWITCH_ROOT) {
-                n.yaw = GraphCompiler.orientToward(chordYaw, VecUtil.fromYaw(1.0, n.yaw));
+                n.yaw = GraphCompiler.orientToward(math, chordYaw, math.fromYaw(1.0, n.yaw));
                 n.yawManuallySet = true;
             }
             for (TrackEdge e : edges.values()) {
@@ -2563,10 +2582,10 @@ public class TrackGraphSession {
                 if (other == null) {
                     continue;
                 }
-                e.setPortAt(n.id, portForDirection(n.yaw, other.pos.subtract(n.pos)));
+                e.setPortAt(n.id, portForDirection(math, n.yaw, other.pos.subtract(n.pos)));
                 if (!pathEdgeIds.contains(e.id) && e.kind == TrackEdge.EdgeKind.STRAIGHT) {
                     float depYaw = (e.nodeAId == n.id) ? e.departureYawAtA(n) : e.departureYawAtB(n);
-                    float segYaw = VecUtil.toYaw(other.pos.subtract(n.pos));
+                    float segYaw = math.toYaw(other.pos.subtract(n.pos));
                     if (GraphCompiler.angleDelta(depYaw, segYaw) > 2.0f) {
                         e.kind = TrackEdge.EdgeKind.CUSTOM;
                         e.handleLenA = 0.0;
@@ -2583,8 +2602,8 @@ public class TrackGraphSession {
             if (a == null || b == null) {
                 continue;
             }
-            e.portA = portForDirection(a.yaw, b.pos.subtract(a.pos));
-            e.portB = portForDirection(b.yaw, a.pos.subtract(b.pos));
+            e.portA = portForDirection(math, a.yaw, b.pos.subtract(a.pos));
+            e.portB = portForDirection(math, b.yaw, a.pos.subtract(b.pos));
             e.handleLenA = 0.0;
             e.handleLenB = 0.0;
             boolean misalignedSwitchA = a.kind == TrackNode.NodeKind.SWITCH_ROOT
@@ -2626,14 +2645,14 @@ public class TrackGraphSession {
             return false;
         }
         pushUndoSnapshot();
-        boolean ok = tryPromoteNodeToSwitch(node, node.pos.add(VecUtil.fromYaw(8.0, node.yaw)));
+        boolean ok = tryPromoteNodeToSwitch(node, node.pos.add(math.fromYaw(8.0, node.yaw)));
         if (ok) {
             branchingFromSwitch = true;
         }
         return ok;
     }
 
-    public CompiledPiece previewRubberBand(Vec3d cursorPos) {
+    public CompiledPiece previewRubberBand(IVec3d cursorPos) {
         if (isGrabbing()) {
             return null;
         }
@@ -2641,10 +2660,10 @@ public class TrackGraphSession {
         if (start == null || start.pos.distanceTo(cursorPos) < 1.5) {
             return null;
         }
-        float endYaw = VecUtil.toYaw(cursorPos.subtract(start.pos));
+        float endYaw = math.toYaw(cursorPos.subtract(start.pos));
         TrackNode previewStart = start;
         if (branchingFromSwitch && start.kind == TrackNode.NodeKind.SWITCH_ROOT) {
-            float oriented = GraphCompiler.orientToward(start.yaw, cursorPos.subtract(start.pos));
+            float oriented = GraphCompiler.orientToward(math, start.yaw, cursorPos.subtract(start.pos));
             previewStart = new TrackNode(start.id, start.pos, oriented, start.kind);
         } else if (start.kind != TrackNode.NodeKind.SWITCH_ROOT && !start.yawManuallySet && countEdgesForNode(start.id) == 0) {
             previewStart = new TrackNode(start.id, start.pos, endYaw, start.kind);
@@ -2653,7 +2672,7 @@ public class TrackGraphSession {
         TrackEdge.EdgeKind kind = (branchingFromSwitch && start.kind == TrackNode.NodeKind.SWITCH_ROOT)
                 ? TrackEdge.EdgeKind.SWITCH_DIVERGING
                 : TrackEdge.EdgeKind.CUSTOM;
-        return GraphCompiler.compileSingleEdge(previewStart, tempEnd, 0, 0, baseSettings, kind, false);
+        return GraphCompiler.compileSingleEdge(math, previewStart, tempEnd, 0, 0, baseSettings, kind, false);
     }
 
     public List<CompiledPiece> getCompiledPieces() {
@@ -2665,11 +2684,11 @@ public class TrackGraphSession {
     }
 
     public boolean hasOriginConflict() {
-        return GraphCompiler.hasOriginConflict(getCompiledPieces());
+        return GraphCompiler.hasOriginConflict(math, getCompiledPieces());
     }
 
-    public Set<cam72cam.mod.math.Vec3i> getConflictOrigins() {
-        return GraphCompiler.findConflictOrigins(getCompiledPieces());
+    public Set<IVec3i> getConflictOrigins() {
+        return GraphCompiler.findConflictOrigins(math, getCompiledPieces());
     }
 
     public Set<Integer> getOverloadedSwitchNodes() {
@@ -2694,31 +2713,31 @@ public class TrackGraphSession {
     public double[] effectiveHandleLengths(TrackEdge edge, TrackNode a, TrackNode b) {
         float yawA = edge.departureYawAtA(a);
         float yawBBack = edge.departureYawAtB(b);
-        double[] defH = GraphCompiler.defaultHandles(a.pos, yawA, b.pos, yawBBack, baseSettings.curvosity);
+        double[] defH = GraphCompiler.defaultHandles(math, a.pos, yawA, b.pos, yawBBack, baseSettings.curvosity);
         double hA = edge.handleLenA > 0.1 ? edge.handleLenA : defH[0];
         double hB = edge.handleLenB > 0.1 ? edge.handleLenB : defH[1];
         return new double[]{hA, hB};
     }
 
-    public static Vec3d evalCubic(Vec3d p0, Vec3d p1, Vec3d p2, Vec3d p3, double t) {
+    public static IVec3d evalCubic(IMathAdapter math, IVec3d p0, IVec3d p1, IVec3d p2, IVec3d p3, double t) {
         double u = 1.0 - t;
         double uu = u * u;
         double tt = t * t;
         double uuu = uu * u;
         double ttt = tt * t;
-        return new Vec3d(
-                uuu * p0.x + 3 * uu * t * p1.x + 3 * u * tt * p2.x + ttt * p3.x,
-                uuu * p0.y + 3 * uu * t * p1.y + 3 * u * tt * p2.y + ttt * p3.y,
-                uuu * p0.z + 3 * uu * t * p1.z + 3 * u * tt * p2.z + ttt * p3.z
+        return math.vec3d(
+                uuu * p0.x() + 3 * uu * t * p1.x() + 3 * u * tt * p2.x() + ttt * p3.x(),
+                uuu * p0.y() + 3 * uu * t * p1.y() + 3 * u * tt * p2.y() + ttt * p3.y(),
+                uuu * p0.z() + 3 * uu * t * p1.z() + 3 * u * tt * p2.z() + ttt * p3.z()
         );
     }
 
-    public static Vec3d evalCubicDeriv(Vec3d p0, Vec3d p1, Vec3d p2, Vec3d p3, double t) {
+    public static IVec3d evalCubicDeriv(IMathAdapter math, IVec3d p0, IVec3d p1, IVec3d p2, IVec3d p3, double t) {
         double u = 1.0 - t;
-        return new Vec3d(
-                3 * u * u * (p1.x - p0.x) + 6 * u * t * (p2.x - p1.x) + 3 * t * t * (p3.x - p2.x),
-                3 * u * u * (p1.y - p0.y) + 6 * u * t * (p2.y - p1.y) + 3 * t * t * (p3.y - p2.y),
-                3 * u * u * (p1.z - p0.z) + 6 * u * t * (p2.z - p1.z) + 3 * t * t * (p3.z - p2.z)
+        return math.vec3d(
+                3 * u * u * (p1.x() - p0.x()) + 6 * u * t * (p2.x() - p1.x()) + 3 * t * t * (p3.x() - p2.x()),
+                3 * u * u * (p1.y() - p0.y()) + 6 * u * t * (p2.y() - p1.y()) + 3 * t * t * (p3.y() - p2.y()),
+                3 * u * u * (p1.z() - p0.z()) + 6 * u * t * (p2.z() - p1.z()) + 3 * t * t * (p3.z() - p2.z())
         );
     }
 

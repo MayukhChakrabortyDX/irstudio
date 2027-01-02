@@ -151,9 +151,22 @@ public final class TerrainGrader {
 
         int steps = Math.max(4, (int) Math.ceil(Math.max(dist, info.settings.length) / 1.5));
         for (int i = 0; i <= steps; i++) {
-            pts.add(TrackGraphSession.evalCubic(p0, p1, p2, p3, i / (double) steps));
+            pts.add(evalCubic(p0, p1, p2, p3, i / (double) steps));
         }
         return pts;
+    }
+
+    private static Vec3d evalCubic(Vec3d p0, Vec3d p1, Vec3d p2, Vec3d p3, double t) {
+        double u = 1.0 - t;
+        double b0 = u * u * u;
+        double b1 = 3.0 * u * u * t;
+        double b2 = 3.0 * u * t * t;
+        double b3 = t * t * t;
+        return new Vec3d(
+                b0 * p0.x + b1 * p1.x + b2 * p2.x + b3 * p3.x,
+                b0 * p0.y + b1 * p1.y + b2 * p2.y + b3 * p3.y,
+                b0 * p0.z + b1 * p1.z + b2 * p2.z + b3 * p3.z
+        );
     }
 
     public static void applyColumn(ServerLevel level, ColumnTask col) {

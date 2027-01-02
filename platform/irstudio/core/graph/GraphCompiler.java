@@ -9,10 +9,10 @@ import cam72cam.immersiverailroading.library.TrackPositionType;
 import cam72cam.immersiverailroading.library.TrackSmoothing;
 import cam72cam.immersiverailroading.util.PlacementInfo;
 import cam72cam.immersiverailroading.util.RailInfo;
-import cam72cam.immersiverailroading.util.VecUtil;
 import cam72cam.mod.item.ItemStack;
-import cam72cam.mod.math.Vec3d;
-import cam72cam.mod.math.Vec3i;
+import irstudio.core.adapters.math.IMathAdapter;
+import irstudio.core.adapters.math.IVec3d;
+import irstudio.core.adapters.math.IVec3i;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -67,7 +67,7 @@ public final class GraphCompiler {
     private record PortKey(int nodeId, int side) {
     }
 
-    private record CubicGeom(Vec3d p0, Vec3d p1, Vec3d p2, Vec3d p3, float startYaw, float endYawBack) {
+    private record CubicGeom(IVec3d p0, IVec3d p1, IVec3d p2, IVec3d p3, float startYaw, float endYawBack) {
     }
 
     private record TurnoutPlan(
@@ -112,15 +112,16 @@ public final class GraphCompiler {
     }
 
     public static List<CompiledPiece> compileSession(TrackGraphSession session) {
+        IMathAdapter math = session.math();
         List<CompiledPiece> pieces = new ArrayList<>();
-        Set<Vec3i> usedOrigins = new HashSet<>();
+        Set<IVec3i> usedOrigins = new HashSet<>();
         Set<Integer> handledEdgeIds = new HashSet<>();
         RailSettings baseSettings = session.getBaseSettings();
         double curvosity = baseSettings.curvosity;
 
         // Step A: Build port incidence map across all valid edges.
         Map<PortKey, List<TrackEdge>> portEdges = buildPortMap(session);
-        Map<Integer, Double> nodeGrades = computeNodeVerticalGrades(session, portEdges);
+        Map<Integer, Double> nodeGrades = computeNodeVerticalGrades(math, session, portEdges);
         TrackSmoothing smoothing = baseSettings.smoothing != null ? baseSettings.smoothing : TrackSmoothing.BOTH;
 
         // Step B: Analyze every turnout port (degree >= 2) deterministically.
@@ -147,7 +148,7 @@ public final class GraphCompiler {
                 continue;
             }
 
-            TrackEdge mainEdge = selectMainEdge(session, root, incident, curvosity);
+            TrackEdge mainEdge = selectMainEdge(math, session, root, incident, curvosity);
             TrackEdge divEdge = selectDivergingEdge(incident, mainEdge);
             if (mainEdge == null || divEdge == null) {
                 continue;
@@ -170,31 +171,31 @@ public final class GraphCompiler {
             if (mainOther == null || divOther == null) {
                 continue;
             }
-            CubicGeom mainG = resolveLeg(tp.mainEdge(), tp.root(), mainOther, curvosity, edgeConsumers, smoothing, nodeGrades);
-            CubicGeom divG = resolveLeg(tp.divEdge(), tp.root(), divOther, curvosity, edgeConsumers, smoothing, nodeGrades);
+            CubicGeom mainG = resolveLeg(math, tp.mainEdge(), tp.root(), mainOther, curvosity, edgeConsumers, smoothing, nodeGrades);
+            CubicGeom divG = resolveLeg(math, tp.divEdge(), tp.root(), divOther, curvosity, edgeConsumers, smoothing, nodeGrades);
             handledEdgeIds.add(tp.mainEdge().id);
             handledEdgeIds.add(tp.divEdge().id);
 
-            double mainArcLen = approximateArcLength(mainG);
+            double mainArcLen = approximateArcLength(math, mainG);
             List<CubicGeom> mainTail = java.util.Collections.emptyList();
             if (mainArcLen > MAX_PIECE_LENGTH) {
                 int mainSegs = (int) Math.ceil(mainArcLen / MAX_PIECE_LENGTH);
-                List<CubicGeom> mainSubs = subdivideCubic(mainG, mainSegs);
+                List<CubicGeom> mainSubs = subdivideCubic(math, mainG, mainSegs);
                 mainG = mainSubs.get(0);
                 mainTail = mainSubs.subList(1, mainSubs.size());
             }
 
-            double divArcLen = approximateArcLength(divG);
+            double divArcLen = approximateArcLength(math, divG);
             List<CubicGeom> divTail = java.util.Collections.emptyList();
             if (divArcLen > MAX_PIECE_LENGTH) {
                 int divSegs = (int) Math.ceil(divArcLen / MAX_PIECE_LENGTH);
-                List<CubicGeom> divSubs = subdivideCubic(divG, divSegs);
+                List<CubicGeom> divSubs = subdivideCubic(math, divG, divSegs);
                 divG = divSubs.get(0);
                 divTail = divSubs.subList(1, divSubs.size());
             }
 
-            Vec3i originPos = floorVec(tp.root().pos);
-            Vec3d rel0 = tp.root().pos.subtract(originPos);
+            IVec3i originPos = floorVec(math, tp.root().pos);
+            IVec3d rel0 = tp.root().pos.subtract(originPos);
 
             // Parent main route: SWITCH + customInfo.direction = LEFT triggers RailInfoMixin -> BuilderCubicCurve!
             double mainDist = mainG.p3().subtract(mainG.p0()).length();
@@ -202,26 +203,26 @@ public final class GraphCompiler {
                 b.type = TrackItems.SWITCH;
                 b.length = Math.max(2, (int) Math.ceil(mainDist) + 1);
             });
-            PlacementInfo parentStart = new PlacementInfo(rel0, TrackDirection.NONE, mainG.startYaw(), mainG.p1().subtract(originPos));
-            PlacementInfo parentEnd = new PlacementInfo(mainG.p3().subtract(originPos), TrackDirection.LEFT, mainG.endYawBack(), mainG.p2().subtract(originPos));
+            PlacementInfo parentStart = new PlacementInfo(toCam(rel0), TrackDirection.NONE, mainG.startYaw(), toCam(mainG.p1().subtract(originPos)));
+            PlacementInfo parentEnd = new PlacementInfo(toCam(mainG.p3().subtract(originPos)), TrackDirection.LEFT, mainG.endYawBack(), toCam(mainG.p2().subtract(originPos)));
             CompiledPiece parentPiece = new CompiledPiece(
                     new RailInfo(parentSettings, parentStart, parentEnd, SwitchState.NONE, SwitchState.NONE, 0),
-                    originPos,
+                    toCam(originPos),
                     false
             );
 
             // Child diverging leg: exact curvature-difference handedness, attaches onto parent immediately after!
             double divDist = divG.p3().subtract(divG.p0()).length();
-            TrackDirection brDir = computeDirectionByCurvature(divG, mainG, mainG.startYaw());
+            TrackDirection brDir = computeDirectionByCurvature(math, divG, mainG, mainG.startYaw());
             RailSettings childSettings = baseSettings.with(b -> {
                 b.type = TrackItems.CUSTOM;
                 b.length = Math.max(2, (int) Math.ceil(divDist) + 1);
             });
-            PlacementInfo childStart = new PlacementInfo(rel0, brDir, divG.startYaw(), divG.p1().subtract(originPos));
-            PlacementInfo childEnd = new PlacementInfo(divG.p3().subtract(originPos), TrackDirection.NONE, divG.endYawBack(), divG.p2().subtract(originPos));
+            PlacementInfo childStart = new PlacementInfo(toCam(rel0), brDir, divG.startYaw(), toCam(divG.p1().subtract(originPos)));
+            PlacementInfo childEnd = new PlacementInfo(toCam(divG.p3().subtract(originPos)), TrackDirection.NONE, divG.endYawBack(), toCam(divG.p2().subtract(originPos)));
             CompiledPiece childPiece = new CompiledPiece(
                     new RailInfo(childSettings, childStart, childEnd, SwitchState.NONE, SwitchState.NONE, 0),
-                    originPos,
+                    toCam(originPos),
                     true
             );
 
@@ -230,16 +231,16 @@ public final class GraphCompiler {
             pieces.add(childPiece);
 
             for (CubicGeom tail : mainTail) {
-                CompiledPiece p = compileCubicPiece(tail, baseSettings);
+                CompiledPiece p = compileCubicPiece(math, tail, baseSettings);
                 if (p != null) {
-                    usedOrigins.add(p.originPos());
+                    usedOrigins.add(fromCam(math, p.originPos()));
                     pieces.add(p);
                 }
             }
             for (CubicGeom tail : divTail) {
-                CompiledPiece p = compileCubicPiece(tail, baseSettings);
+                CompiledPiece p = compileCubicPiece(math, tail, baseSettings);
                 if (p != null) {
-                    usedOrigins.add(p.originPos());
+                    usedOrigins.add(fromCam(math, p.originPos()));
                     pieces.add(p);
                 }
             }
@@ -259,24 +260,24 @@ public final class GraphCompiler {
 
             boolean preferReverse = turnoutNodeIds.contains(a.id) && !turnoutNodeIds.contains(b.id);
             List<CompiledPiece> emitted = preferReverse
-                    ? compilePlainEdgeSubdivided(edge, b, a, false, baseSettings, nodeGrades)
-                    : compilePlainEdgeSubdivided(edge, a, b, true, baseSettings, nodeGrades);
+                    ? compilePlainEdgeSubdivided(math, edge, b, a, false, baseSettings, nodeGrades)
+                    : compilePlainEdgeSubdivided(math, edge, a, b, true, baseSettings, nodeGrades);
 
             if (emitted.size() == 1) {
                 CompiledPiece piece = emitted.get(0);
-                if (usedOrigins.contains(piece.originPos())) {
+                if (usedOrigins.contains(fromCam(math, piece.originPos()))) {
                     CompiledPiece flipped = preferReverse
-                            ? compilePlainEdge(edge, a, b, true, baseSettings, nodeGrades)
-                            : compilePlainEdge(edge, b, a, false, baseSettings, nodeGrades);
-                    if (flipped != null && !usedOrigins.contains(flipped.originPos())) {
+                            ? compilePlainEdge(math, edge, a, b, true, baseSettings, nodeGrades)
+                            : compilePlainEdge(math, edge, b, a, false, baseSettings, nodeGrades);
+                    if (flipped != null && !usedOrigins.contains(fromCam(math, flipped.originPos()))) {
                         piece = flipped;
                     }
                 }
-                usedOrigins.add(piece.originPos());
+                usedOrigins.add(fromCam(math, piece.originPos()));
                 pieces.add(piece);
             } else {
                 for (CompiledPiece piece : emitted) {
-                    usedOrigins.add(piece.originPos());
+                    usedOrigins.add(fromCam(math, piece.originPos()));
                     pieces.add(piece);
                 }
             }
@@ -285,7 +286,7 @@ public final class GraphCompiler {
         return pieces;
     }
 
-    private static TrackEdge selectMainEdge(TrackGraphSession session, TrackNode root, List<TrackEdge> incident, double curvosity) {
+    private static TrackEdge selectMainEdge(IMathAdapter math, TrackGraphSession session, TrackNode root, List<TrackEdge> incident, double curvosity) {
         List<TrackEdge> sorted = new ArrayList<>(incident);
         sorted.sort(Comparator.comparingInt(e -> e.id));
 
@@ -294,7 +295,7 @@ public final class GraphCompiler {
         double bestStraightLen = -1.0;
         for (TrackEdge e : sorted) {
             TrackNode other = session.getNode(e.otherNodeId(root.id));
-            if (other == null || !isGeometricallyStraight(e, root, other)) {
+            if (other == null || !isGeometricallyStraight(math, e, root, other)) {
                 continue;
             }
             double len = other.pos.subtract(root.pos).lengthSquared();
@@ -318,8 +319,8 @@ public final class GraphCompiler {
             if (other == null) {
                 continue;
             }
-            CubicGeom g = edgeCubicFrom(e, root, other, curvosity);
-            double absK = Math.abs(signedInitialCurvature(g.p0(), g.p1(), g.p2(), g.startYaw()));
+            CubicGeom g = edgeCubicFrom(math, e, root, other, curvosity);
+            double absK = Math.abs(signedInitialCurvature(math, g.p0(), g.p1(), g.p2(), g.startYaw()));
             if (bestCurve == null) {
                 bestCurve = e;
                 bestAbsK = absK;
@@ -367,10 +368,12 @@ public final class GraphCompiler {
      * (port -1 -> node -> port +1) using Fritsch-Carlson monotone harmonic means and clamping.
      */
     public static Map<Integer, Double> computeNodeVerticalGrades(TrackGraphSession session) {
-        return computeNodeVerticalGrades(session, buildPortMap(session));
+        IMathAdapter math = session.math();
+        return computeNodeVerticalGrades(math, session, buildPortMap(session));
     }
 
     private static Map<Integer, Double> computeNodeVerticalGrades(
+            IMathAdapter math,
             TrackGraphSession session,
             Map<PortKey, List<TrackEdge>> portEdges
     ) {
@@ -384,8 +387,8 @@ public final class GraphCompiler {
                 continue;
             }
 
-            Double gPlus = representativePortGrade(session, node, plusEdges, 1, curvosity);
-            Double gMinus = representativePortGrade(session, node, minusEdges, -1, curvosity);
+            Double gPlus = representativePortGrade(math, session, node, plusEdges, 1, curvosity);
+            Double gMinus = representativePortGrade(math, session, node, minusEdges, -1, curvosity);
             if (gPlus == null || gMinus == null
                     || Math.abs(gMinus) < 1e-4
                     || Math.abs(gPlus) < 1e-4
@@ -397,10 +400,10 @@ public final class GraphCompiler {
             double m = (2.0 * gMinus * gPlus) / (gMinus + gPlus);
             double maxAbsM = Double.POSITIVE_INFINITY;
             for (TrackEdge e : plusEdges) {
-                maxAbsM = Math.min(maxAbsM, maxNodeGradeForEdge(session, node, e, curvosity));
+                maxAbsM = Math.min(maxAbsM, maxNodeGradeForEdge(math, session, node, e, curvosity));
             }
             for (TrackEdge e : minusEdges) {
-                maxAbsM = Math.min(maxAbsM, maxNodeGradeForEdge(session, node, e, curvosity));
+                maxAbsM = Math.min(maxAbsM, maxNodeGradeForEdge(math, session, node, e, curvosity));
             }
             if (m > maxAbsM) {
                 m = maxAbsM;
@@ -413,6 +416,7 @@ public final class GraphCompiler {
     }
 
     private static Double representativePortGrade(
+            IMathAdapter math,
             TrackGraphSession session,
             TrackNode node,
             List<TrackEdge> edges,
@@ -425,10 +429,10 @@ public final class GraphCompiler {
             if (other == null) {
                 continue;
             }
-            double lenXZ = approximateHorizontalArcLength(e, node, other, curvosity);
+            double lenXZ = approximateHorizontalArcLength(math, e, node, other, curvosity);
             double g = portSign >= 0
-                    ? (other.pos.y - node.pos.y) / lenXZ
-                    : (node.pos.y - other.pos.y) / lenXZ;
+                    ? (other.pos.y() - node.pos.y()) / lenXZ
+                    : (node.pos.y() - other.pos.y()) / lenXZ;
             if (best == null || Math.abs(g) < Math.abs(best)) {
                 best = g;
             }
@@ -437,6 +441,7 @@ public final class GraphCompiler {
     }
 
     private static double maxNodeGradeForEdge(
+            IMathAdapter math,
             TrackGraphSession session,
             TrackNode node,
             TrackEdge e,
@@ -446,14 +451,14 @@ public final class GraphCompiler {
         if (other == null) {
             return Double.POSITIVE_INFINITY;
         }
-        double absDy = Math.abs(other.pos.y - node.pos.y);
+        double absDy = Math.abs(other.pos.y() - node.pos.y());
         if (absDy < 0.05) {
             return 0.0;
         }
         boolean forward = (e.nodeAId == node.id);
         double hN;
         if (e.kind == TrackEdge.EdgeKind.STRAIGHT) {
-            double distXZ = Math.hypot(other.pos.x - node.pos.x, other.pos.z - node.pos.z);
+            double distXZ = Math.hypot(other.pos.x() - node.pos.x(), other.pos.z() - node.pos.z());
             hN = Math.max(1.0, distXZ / 3.0);
         } else {
             double rawH = forward ? e.handleLenA : e.handleLenB;
@@ -462,23 +467,23 @@ public final class GraphCompiler {
             } else {
                 float yawFrom = forward ? e.departureYawAtA(node) : e.departureYawAtB(node);
                 float yawToBack = forward ? e.departureYawAtB(other) : e.departureYawAtA(other);
-                hN = defaultHandles(node.pos, yawFrom, other.pos, yawToBack, curvosity)[0];
+                hN = defaultHandles(math, node.pos, yawFrom, other.pos, yawToBack, curvosity)[0];
             }
         }
         return (0.65 * absDy) / Math.max(0.5, hN);
     }
 
-    private static double approximateHorizontalArcLength(TrackEdge e, TrackNode from, TrackNode to, double curvosity) {
+    private static double approximateHorizontalArcLength(IMathAdapter math, TrackEdge e, TrackNode from, TrackNode to, double curvosity) {
         if (e.kind == TrackEdge.EdgeKind.STRAIGHT) {
-            return Math.max(1.0, Math.hypot(to.pos.x - from.pos.x, to.pos.z - from.pos.z));
+            return Math.max(1.0, Math.hypot(to.pos.x() - from.pos.x(), to.pos.z() - from.pos.z()));
         }
-        CubicGeom g = edgeCubicFrom(e, from, to, curvosity);
+        CubicGeom g = edgeCubicFrom(math, e, from, to, curvosity);
         double len = 0.0;
-        Vec3d prev = g.p0();
+        IVec3d prev = g.p0();
         int steps = 24;
         for (int i = 1; i <= steps; i++) {
-            Vec3d curr = TrackGraphSession.evalCubic(g.p0(), g.p1(), g.p2(), g.p3(), i / (double) steps);
-            len += Math.hypot(curr.x - prev.x, curr.z - prev.z);
+            IVec3d curr = TrackGraphSession.evalCubic(math, g.p0(), g.p1(), g.p2(), g.p3(), i / (double) steps);
+            len += Math.hypot(curr.x() - prev.x(), curr.z() - prev.z());
             prev = curr;
         }
         return Math.max(1.0, len);
@@ -488,7 +493,7 @@ public final class GraphCompiler {
      * Returns the exact compiled cubic Bézier control points {p0, p1, p2, p3} for an edge
      * so previews and elevation profile charts match server-side track geometry identically.
      */
-    public static Vec3d[] computeEdgeControlPoints(
+    public static IVec3d[] computeEdgeControlPoints(
             TrackGraphSession session,
             TrackEdge edge,
             Map<Integer, Double> nodeGrades
@@ -500,8 +505,9 @@ public final class GraphCompiler {
         }
         var settings = session.getBaseSettings();
         TrackSmoothing smoothing = settings.smoothing != null ? settings.smoothing : TrackSmoothing.BOTH;
-        CubicGeom g = edgeCubicFrom(edge, a, b, settings.curvosity, smoothing, nodeGrades);
-        return new Vec3d[]{g.p0(), g.p1(), g.p2(), g.p3()};
+        IMathAdapter math = session.math();
+        CubicGeom g = edgeCubicFrom(math, edge, a, b, settings.curvosity, smoothing, nodeGrades);
+        return new IVec3d[]{g.p0(), g.p1(), g.p2(), g.p3()};
     }
 
     private static CubicGeom applyVerticalProfile(
@@ -512,18 +518,18 @@ public final class GraphCompiler {
             TrackSmoothing smoothing,
             Map<Integer, Double> nodeGrades
     ) {
-        Vec3d p0 = flatGeom.p0();
-        Vec3d p1 = flatGeom.p1();
-        Vec3d p2 = flatGeom.p2();
-        Vec3d p3 = flatGeom.p3();
-        double dy = p3.y - p0.y;
+        IVec3d p0 = flatGeom.p0();
+        IVec3d p1 = flatGeom.p1();
+        IVec3d p2 = flatGeom.p2();
+        IVec3d p3 = flatGeom.p3();
+        double dy = p3.y() - p0.y();
         if (Math.abs(dy) < 0.05) {
             return flatGeom;
         }
 
-        double d1 = Math.hypot(p1.x - p0.x, p1.z - p0.z);
-        double d2 = Math.hypot(p2.x - p1.x, p2.z - p1.z);
-        double d3 = Math.hypot(p3.x - p2.x, p3.z - p2.z);
+        double d1 = Math.hypot(p1.x() - p0.x(), p1.z() - p0.z());
+        double d2 = Math.hypot(p2.x() - p1.x(), p2.z() - p1.z());
+        double d3 = Math.hypot(p3.x() - p2.x(), p3.z() - p2.z());
         double total = d1 + d2 + d3;
 
         TrackSmoothing mode = smoothing != null ? smoothing : TrackSmoothing.BOTH;
@@ -569,6 +575,7 @@ public final class GraphCompiler {
     }
 
     private static CubicGeom resolveLeg(
+            IMathAdapter math,
             TrackEdge e,
             TrackNode from,
             TrackNode to,
@@ -577,19 +584,20 @@ public final class GraphCompiler {
             TrackSmoothing smoothing,
             Map<Integer, Double> nodeGrades
     ) {
-        CubicGeom g = edgeCubicFrom(e, from, to, curvosity, smoothing, nodeGrades);
+        CubicGeom g = edgeCubicFrom(math, e, from, to, curvosity, smoothing, nodeGrades);
         Set<PortKey> consumers = edgeConsumers.get(e.id);
         if (consumers != null && consumers.size() >= 2) {
-            return splitHalfFromStart(g);
+            return splitHalfFromStart(math, g);
         }
         return g;
     }
 
-    private static CubicGeom edgeCubicFrom(TrackEdge e, TrackNode from, TrackNode to, double curvosity) {
-        return edgeCubicFrom(e, from, to, curvosity, TrackSmoothing.BOTH, java.util.Collections.emptyMap());
+    private static CubicGeom edgeCubicFrom(IMathAdapter math, TrackEdge e, TrackNode from, TrackNode to, double curvosity) {
+        return edgeCubicFrom(math, e, from, to, curvosity, TrackSmoothing.BOTH, java.util.Collections.emptyMap());
     }
 
     private static CubicGeom edgeCubicFrom(
+            IMathAdapter math,
             TrackEdge e,
             TrackNode from,
             TrackNode to,
@@ -598,15 +606,15 @@ public final class GraphCompiler {
             Map<Integer, Double> nodeGrades
     ) {
         boolean forward = (e.nodeAId == from.id);
-        Vec3d delta = to.pos.subtract(from.pos);
+        IVec3d delta = to.pos.subtract(from.pos);
         float yawFrom;
         float yawToBack;
         double hFrom;
         double hTo;
         if (e.kind == TrackEdge.EdgeKind.STRAIGHT) {
-            yawFrom = VecUtil.toYaw(delta);
+            yawFrom = math.toYaw(delta);
             yawToBack = TrackNode.normalizeYaw(yawFrom + 180f);
-            double distXZ = Math.hypot(delta.x, delta.z);
+            double distXZ = Math.hypot(delta.x(), delta.z());
             hFrom = Math.max(1.0, distXZ / 3.0);
             hTo = hFrom;
         } else {
@@ -614,70 +622,70 @@ public final class GraphCompiler {
             yawToBack = forward ? e.departureYawAtB(to) : e.departureYawAtA(to);
             double rawHFrom = forward ? e.handleLenA : e.handleLenB;
             double rawHTo = forward ? e.handleLenB : e.handleLenA;
-            double[] defH = defaultHandles(from.pos, yawFrom, to.pos, yawToBack, curvosity);
+            double[] defH = defaultHandles(math, from.pos, yawFrom, to.pos, yawToBack, curvosity);
             hFrom = rawHFrom > 0.1 ? rawHFrom : defH[0];
             hTo = rawHTo > 0.1 ? rawHTo : defH[1];
         }
-        Vec3d p1 = from.pos.add(VecUtil.fromYaw(hFrom, yawFrom));
-        Vec3d p2 = to.pos.add(VecUtil.fromYaw(hTo, yawToBack));
+        IVec3d p1 = from.pos.add(math.fromYaw(hFrom, yawFrom));
+        IVec3d p2 = to.pos.add(math.fromYaw(hTo, yawToBack));
         CubicGeom flatGeom = new CubicGeom(from.pos, p1, p2, to.pos, yawFrom, yawToBack);
         return applyVerticalProfile(flatGeom, e, from, to, smoothing, nodeGrades);
     }
 
-    private static CubicGeom splitHalfFromStart(CubicGeom g) {
-        Vec3d p0 = g.p0();
-        Vec3d p1 = g.p1();
-        Vec3d p2 = g.p2();
-        Vec3d p3 = g.p3();
-        Vec3d q0 = p0.add(p1).scale(0.5);
-        Vec3d q1 = p1.add(p2).scale(0.5);
-        Vec3d q2 = p2.add(p3).scale(0.5);
-        Vec3d r0 = q0.add(q1).scale(0.5);
-        Vec3d r1 = q1.add(q2).scale(0.5);
-        Vec3d m = r0.add(r1).scale(0.5);
-        Vec3d backVec = r0.subtract(m);
+    private static CubicGeom splitHalfFromStart(IMathAdapter math, CubicGeom g) {
+        IVec3d p0 = g.p0();
+        IVec3d p1 = g.p1();
+        IVec3d p2 = g.p2();
+        IVec3d p3 = g.p3();
+        IVec3d q0 = p0.add(p1).scale(0.5);
+        IVec3d q1 = p1.add(p2).scale(0.5);
+        IVec3d q2 = p2.add(p3).scale(0.5);
+        IVec3d r0 = q0.add(q1).scale(0.5);
+        IVec3d r1 = q1.add(q2).scale(0.5);
+        IVec3d m = r0.add(r1).scale(0.5);
+        IVec3d backVec = r0.subtract(m);
         float endYawBack = backVec.lengthSquared() > 1e-6
-                ? VecUtil.toYaw(backVec)
-                : TrackNode.normalizeYaw(VecUtil.toYaw(m.subtract(p0)) + 180f);
+                ? math.toYaw(backVec)
+                : TrackNode.normalizeYaw(math.toYaw(m.subtract(p0)) + 180f);
         return new CubicGeom(p0, q0, r0, m, g.startYaw(), endYawBack);
     }
 
-    private static boolean isGeometricallyStraight(TrackEdge e, TrackNode from, TrackNode to) {
+    private static boolean isGeometricallyStraight(IMathAdapter math, TrackEdge e, TrackNode from, TrackNode to) {
         if (e.kind == TrackEdge.EdgeKind.STRAIGHT) {
             return true;
         }
-        Vec3d delta = to.pos.subtract(from.pos);
-        if (Math.abs(delta.y) >= 0.05) {
+        IVec3d delta = to.pos.subtract(from.pos);
+        if (Math.abs(delta.y()) >= 0.05) {
             return false;
         }
         boolean forward = (e.nodeAId == from.id);
         float yawFrom = forward ? e.departureYawAtA(from) : e.departureYawAtB(from);
         float yawToBack = forward ? e.departureYawAtB(to) : e.departureYawAtA(to);
-        float chordYaw = VecUtil.toYaw(delta);
+        float chordYaw = math.toYaw(delta);
         float chordBack = TrackNode.normalizeYaw(chordYaw + 180f);
         return angleDelta(yawFrom, chordYaw) < COLLINEAR_DEG_THRESHOLD
                 && angleDelta(yawToBack, chordBack) < COLLINEAR_DEG_THRESHOLD;
     }
 
-    private static Vec3d lerp(Vec3d a, Vec3d b, double t) {
+    private static IVec3d lerp(IVec3d a, IVec3d b, double t) {
         return a.add(b.subtract(a).scale(t));
     }
 
-    private static CubicGeom[] splitCubicAt(CubicGeom g, double t) {
-        Vec3d p0 = g.p0();
-        Vec3d p1 = g.p1();
-        Vec3d p2 = g.p2();
-        Vec3d p3 = g.p3();
-        Vec3d q0 = lerp(p0, p1, t);
-        Vec3d q1 = lerp(p1, p2, t);
-        Vec3d q2 = lerp(p2, p3, t);
-        Vec3d r0 = lerp(q0, q1, t);
-        Vec3d r1 = lerp(q1, q2, t);
-        Vec3d m = lerp(r0, r1, t);
-        Vec3d tanFwd = r1.subtract(r0);
+    private static CubicGeom[] splitCubicAt(IMathAdapter math, CubicGeom g, double t) {
+        IVec3d p0 = g.p0();
+        IVec3d p1 = g.p1();
+        IVec3d p2 = g.p2();
+        IVec3d p3 = g.p3();
+        IVec3d q0 = lerp(p0, p1, t);
+        IVec3d q1 = lerp(p1, p2, t);
+        IVec3d q2 = lerp(p2, p3, t);
+        IVec3d r0 = lerp(q0, q1, t);
+        IVec3d r1 = lerp(q1, q2, t);
+        IVec3d m = lerp(r0, r1, t);
+        IVec3d tanFwd = r1.subtract(r0);
         float midFwdYaw = tanFwd.lengthSquared() > 1e-6
-                ? VecUtil.toYaw(tanFwd)
-                : VecUtil.toYaw(p3.subtract(p0));
+                ? math.toYaw(tanFwd)
+                : math.toYaw(p3.subtract(p0));
         float midBackYaw = TrackNode.normalizeYaw(midFwdYaw + 180f);
         return new CubicGeom[]{
                 new CubicGeom(p0, q0, r0, m, g.startYaw(), midBackYaw),
@@ -685,7 +693,7 @@ public final class GraphCompiler {
         };
     }
 
-    private static List<CubicGeom> subdivideCubic(CubicGeom g, int segments) {
+    private static List<CubicGeom> subdivideCubic(IMathAdapter math, CubicGeom g, int segments) {
         if (segments <= 1) {
             return List.of(g);
         }
@@ -693,7 +701,7 @@ public final class GraphCompiler {
         CubicGeom cur = g;
         for (int remaining = segments; remaining >= 2; remaining--) {
             double t = 1.0 / remaining;
-            CubicGeom[] pair = splitCubicAt(cur, t);
+            CubicGeom[] pair = splitCubicAt(math, cur, t);
             result.add(pair[0]);
             cur = pair[1];
         }
@@ -701,26 +709,27 @@ public final class GraphCompiler {
         return result;
     }
 
-    private static CompiledPiece compileCubicPiece(CubicGeom g, RailSettings baseSettings) {
+    private static CompiledPiece compileCubicPiece(IMathAdapter math, CubicGeom g, RailSettings baseSettings) {
         double chord = g.p3().subtract(g.p0()).length();
         if (chord < 0.5) {
             return null;
         }
-        Vec3i originPos = floorVec(g.p0());
-        Vec3d rel0 = g.p0().subtract(originPos);
-        Vec3d rel3 = g.p3().subtract(originPos);
-        double len = Math.max(chord, approximateArcLength(g));
+        IVec3i originPos = floorVec(math, g.p0());
+        IVec3d rel0 = g.p0().subtract(originPos);
+        IVec3d rel3 = g.p3().subtract(originPos);
+        double len = Math.max(chord, approximateArcLength(math, g));
         RailSettings curveSettings = baseSettings.with(b -> {
             b.type = TrackItems.CUSTOM;
             b.length = Math.max(2, (int) Math.ceil(len) + 1);
         });
-        PlacementInfo startInfo = new PlacementInfo(rel0, TrackDirection.NONE, g.startYaw(), g.p1().subtract(originPos));
-        PlacementInfo endInfo = new PlacementInfo(rel3, TrackDirection.NONE, g.endYawBack(), g.p2().subtract(originPos));
+        PlacementInfo startInfo = new PlacementInfo(toCam(rel0), TrackDirection.NONE, g.startYaw(), toCam(g.p1().subtract(originPos)));
+        PlacementInfo endInfo = new PlacementInfo(toCam(rel3), TrackDirection.NONE, g.endYawBack(), toCam(g.p2().subtract(originPos)));
         RailInfo info = new RailInfo(curveSettings, startInfo, endInfo, SwitchState.NONE, SwitchState.NONE, 0);
-        return new CompiledPiece(info, originPos);
+        return new CompiledPiece(info, toCam(originPos));
     }
 
     private static List<CompiledPiece> compilePlainEdgeSubdivided(
+            IMathAdapter math,
             TrackEdge edge,
             TrackNode from,
             TrackNode to,
@@ -728,7 +737,7 @@ public final class GraphCompiler {
             RailSettings baseSettings,
             Map<Integer, Double> nodeGrades
     ) {
-        Vec3d delta = to.pos.subtract(from.pos);
+        IVec3d delta = to.pos.subtract(from.pos);
         double dist = delta.length();
         if (dist < 1.0) {
             return java.util.Collections.emptyList();
@@ -737,12 +746,12 @@ public final class GraphCompiler {
 
         if (edge.kind == TrackEdge.EdgeKind.STRAIGHT) {
             if (dist <= MAX_PIECE_LENGTH) {
-                CompiledPiece single = compilePlainEdge(edge, from, to, forward, baseSettings, nodeGrades);
+                CompiledPiece single = compilePlainEdge(math, edge, from, to, forward, baseSettings, nodeGrades);
                 return single == null ? java.util.Collections.emptyList() : List.of(single);
             }
             int segments = (int) Math.ceil(dist / MAX_PIECE_LENGTH);
-            float yawA = VecUtil.toYaw(delta);
-            boolean flat = Math.abs(delta.y) < 0.05;
+            float yawA = math.toYaw(delta);
+            boolean flat = Math.abs(delta.y()) < 0.05;
             boolean integerLength = Math.abs(dist - Math.round(dist)) < INTEGER_LEN_EPSILON;
             List<CompiledPiece> out = new ArrayList<>(segments);
 
@@ -750,27 +759,27 @@ public final class GraphCompiler {
                 int totalInt = (int) Math.round(dist);
                 int base = totalInt / segments;
                 int rem = totalInt % segments;
-                Vec3d unit = delta.scale(1.0 / dist);
-                Vec3d curPos = from.pos;
+                IVec3d unit = delta.scale(1.0 / dist);
+                IVec3d curPos = from.pos;
                 for (int i = 0; i < segments; i++) {
                     int segDist = base + (i < rem ? 1 : 0);
-                    Vec3i originPos = floorVec(curPos);
-                    Vec3d relA = curPos.subtract(originPos);
+                    IVec3i originPos = floorVec(math, curPos);
+                    IVec3d relA = curPos.subtract(originPos);
                     int length = Math.max(2, segDist + 1);
                     RailSettings straightSettings = baseSettings.with(b -> {
                         b.type = TrackItems.STRAIGHT;
                         b.length = length;
                     });
-                    PlacementInfo startInfo = new PlacementInfo(relA, TrackDirection.NONE, yawA, null);
+                    PlacementInfo startInfo = new PlacementInfo(toCam(relA), TrackDirection.NONE, yawA, null);
                     RailInfo info = new RailInfo(straightSettings, startInfo, null, SwitchState.NONE, SwitchState.NONE, 0);
-                    out.add(new CompiledPiece(info, originPos));
+                    out.add(new CompiledPiece(info, toCam(originPos)));
                     curPos = curPos.add(unit.scale(segDist));
                 }
             } else {
-                CubicGeom g = edgeCubicFrom(edge, from, to, baseSettings.curvosity, smoothing, nodeGrades);
-                List<CubicGeom> subs = subdivideCubic(g, segments);
+                CubicGeom g = edgeCubicFrom(math, edge, from, to, baseSettings.curvosity, smoothing, nodeGrades);
+                List<CubicGeom> subs = subdivideCubic(math, g, segments);
                 for (CubicGeom sub : subs) {
-                    CompiledPiece p = compileCubicPiece(sub, baseSettings);
+                    CompiledPiece p = compileCubicPiece(math, sub, baseSettings);
                     if (p != null) {
                         out.add(p);
                     }
@@ -779,17 +788,17 @@ public final class GraphCompiler {
             return out;
         }
 
-        CubicGeom g = edgeCubicFrom(edge, from, to, baseSettings.curvosity, smoothing, nodeGrades);
-        double arcLen = approximateArcLength(g);
+        CubicGeom g = edgeCubicFrom(math, edge, from, to, baseSettings.curvosity, smoothing, nodeGrades);
+        double arcLen = approximateArcLength(math, g);
         if (arcLen <= MAX_PIECE_LENGTH) {
-            CompiledPiece single = compilePlainEdge(edge, from, to, forward, baseSettings, nodeGrades);
+            CompiledPiece single = compilePlainEdge(math, edge, from, to, forward, baseSettings, nodeGrades);
             return single == null ? java.util.Collections.emptyList() : List.of(single);
         }
         int segments = (int) Math.ceil(arcLen / MAX_PIECE_LENGTH);
-        List<CubicGeom> subs = subdivideCubic(g, segments);
+        List<CubicGeom> subs = subdivideCubic(math, g, segments);
         List<CompiledPiece> out = new ArrayList<>(subs.size());
         for (CubicGeom sub : subs) {
-            CompiledPiece p = compileCubicPiece(sub, baseSettings);
+            CompiledPiece p = compileCubicPiece(math, sub, baseSettings);
             if (p != null) {
                 out.add(p);
             }
@@ -798,6 +807,7 @@ public final class GraphCompiler {
     }
 
     private static CompiledPiece compilePlainEdge(
+            IMathAdapter math,
             TrackEdge edge,
             TrackNode from,
             TrackNode to,
@@ -805,7 +815,7 @@ public final class GraphCompiler {
             RailSettings baseSettings,
             Map<Integer, Double> nodeGrades
     ) {
-        Vec3d delta = to.pos.subtract(from.pos);
+        IVec3d delta = to.pos.subtract(from.pos);
         double dist = delta.length();
         if (dist < 1.0) {
             return null;
@@ -814,19 +824,19 @@ public final class GraphCompiler {
         float yawA;
         float yawBBack;
         if (edge.kind == TrackEdge.EdgeKind.STRAIGHT) {
-            yawA = VecUtil.toYaw(delta);
+            yawA = math.toYaw(delta);
             yawBBack = TrackNode.normalizeYaw(yawA + 180f);
         } else {
             yawA = forward ? edge.departureYawAtA(from) : edge.departureYawAtB(from);
             yawBBack = forward ? edge.departureYawAtB(to) : edge.departureYawAtA(to);
         }
 
-        Vec3i originPos = floorVec(from.pos);
-        Vec3d relA = from.pos.subtract(originPos);
+        IVec3i originPos = floorVec(math, from.pos);
+        IVec3d relA = from.pos.subtract(originPos);
 
-        float chordYaw = VecUtil.toYaw(delta);
+        float chordYaw = math.toYaw(delta);
         float chordBack = TrackNode.normalizeYaw(chordYaw + 180f);
-        boolean flat = Math.abs(delta.y) < 0.05;
+        boolean flat = Math.abs(delta.y()) < 0.05;
         boolean collinear = flat
                 && (edge.kind == TrackEdge.EdgeKind.STRAIGHT
                     || (angleDelta(yawA, chordYaw) < COLLINEAR_DEG_THRESHOLD
@@ -839,25 +849,26 @@ public final class GraphCompiler {
                 b.type = TrackItems.STRAIGHT;
                 b.length = length;
             });
-            PlacementInfo startInfo = new PlacementInfo(relA, TrackDirection.NONE, yawA, null);
+            PlacementInfo startInfo = new PlacementInfo(toCam(relA), TrackDirection.NONE, yawA, null);
             RailInfo info = new RailInfo(straightSettings, startInfo, null, SwitchState.NONE, SwitchState.NONE, 0);
-            return new CompiledPiece(info, originPos);
+            return new CompiledPiece(info, toCam(originPos));
         }
 
         TrackSmoothing smoothing = baseSettings.smoothing != null ? baseSettings.smoothing : TrackSmoothing.BOTH;
-        CubicGeom g = edgeCubicFrom(edge, from, to, baseSettings.curvosity, smoothing, nodeGrades);
-        return compileCubicPiece(g, baseSettings);
+        CubicGeom g = edgeCubicFrom(math, edge, from, to, baseSettings.curvosity, smoothing, nodeGrades);
+        return compileCubicPiece(math, g, baseSettings);
     }
 
-    public static CompiledPiece compileEdge(TrackNode nodeA, TrackNode nodeB, double handleLenA, double handleLenB, RailSettings baseSettings) {
-        return compileSingleEdge(nodeA, nodeB, handleLenA, handleLenB, baseSettings, TrackEdge.EdgeKind.CUSTOM, false);
+    public static CompiledPiece compileEdge(IMathAdapter math, TrackNode nodeA, TrackNode nodeB, double handleLenA, double handleLenB, RailSettings baseSettings) {
+        return compileSingleEdge(math, nodeA, nodeB, handleLenA, handleLenB, baseSettings, TrackEdge.EdgeKind.CUSTOM, false);
     }
 
     /**
      * Compiles a single standalone edge (used by the 3D rubber-band preview).
-     * Uses VecUtil.fromYaw / toYaw matching IR's BuilderCubicCurve tangent convention.
+     * Uses math.fromYaw / toYaw matching IR's BuilderCubicCurve tangent convention.
      */
     public static CompiledPiece compileSingleEdge(
+            IMathAdapter math,
             TrackNode nodeA,
             TrackNode nodeB,
             double handleLenA,
@@ -866,24 +877,24 @@ public final class GraphCompiler {
             TrackEdge.EdgeKind edgeKind,
             boolean isSwitchMain
     ) {
-        Vec3d startPos = nodeA.pos;
-        Vec3d delta = nodeB.pos.subtract(startPos);
+        IVec3d startPos = nodeA.pos;
+        IVec3d delta = nodeB.pos.subtract(startPos);
         double dist = delta.length();
         if (dist < 1.0) {
             return null;
         }
 
-        float yawA = (edgeKind == TrackEdge.EdgeKind.STRAIGHT) ? VecUtil.toYaw(delta) : nodeA.yaw;
-        Vec3i originPos = floorVec(startPos);
-        Vec3d relA = startPos.subtract(originPos);
-        Vec3d relB = nodeB.pos.subtract(originPos);
+        float yawA = (edgeKind == TrackEdge.EdgeKind.STRAIGHT) ? math.toYaw(delta) : nodeA.yaw;
+        IVec3i originPos = floorVec(math, startPos);
+        IVec3d relA = startPos.subtract(originPos);
+        IVec3d relB = nodeB.pos.subtract(originPos);
 
-        float chordYaw = VecUtil.toYaw(delta);
+        float chordYaw = math.toYaw(delta);
         float yawBBack = (edgeKind == TrackEdge.EdgeKind.STRAIGHT)
                 ? TrackNode.normalizeYaw(chordYaw + 180f)
                 : TrackNode.normalizeYaw(nodeB.yaw + 180f);
 
-        boolean flat = Math.abs(delta.y) < 0.05;
+        boolean flat = Math.abs(delta.y()) < 0.05;
         boolean collinear = flat
                 && (edgeKind == TrackEdge.EdgeKind.STRAIGHT
                     || (angleDelta(yawA, chordYaw) < COLLINEAR_DEG_THRESHOLD
@@ -896,25 +907,25 @@ public final class GraphCompiler {
                 b.type = TrackItems.STRAIGHT;
                 b.length = length;
             });
-            PlacementInfo startInfo = new PlacementInfo(relA, TrackDirection.NONE, yawA, null);
+            PlacementInfo startInfo = new PlacementInfo(toCam(relA), TrackDirection.NONE, yawA, null);
             RailInfo info = new RailInfo(straightSettings, startInfo, null, SwitchState.NONE, SwitchState.NONE, 0);
-            return new CompiledPiece(info, originPos);
+            return new CompiledPiece(info, toCam(originPos));
         }
 
         double hA;
         double hB;
         if (edgeKind == TrackEdge.EdgeKind.STRAIGHT) {
-            double distXZ = Math.hypot(delta.x, delta.z);
+            double distXZ = Math.hypot(delta.x(), delta.z());
             hA = Math.max(1.0, distXZ / 3.0);
             hB = hA;
         } else {
-            double[] defH = defaultHandles(relA, yawA, relB, yawBBack, baseSettings.curvosity);
+            double[] defH = defaultHandles(math, relA, yawA, relB, yawBBack, baseSettings.curvosity);
             hA = handleLenA > 0.1 ? handleLenA : defH[0];
             hB = handleLenB > 0.1 ? handleLenB : defH[1];
         }
 
-        Vec3d rawCtrlA = relA.add(VecUtil.fromYaw(hA, yawA));
-        Vec3d rawCtrlB = relB.add(VecUtil.fromYaw(hB, yawBBack));
+        IVec3d rawCtrlA = relA.add(math.fromYaw(hA, yawA));
+        IVec3d rawCtrlB = relB.add(math.fromYaw(hB, yawBBack));
         CubicGeom shaped = applyVerticalProfile(
                 new CubicGeom(relA, rawCtrlA, rawCtrlB, relB, yawA, yawBBack),
                 null,
@@ -923,8 +934,8 @@ public final class GraphCompiler {
                 baseSettings.smoothing,
                 java.util.Collections.emptyMap()
         );
-        Vec3d ctrlA = shaped.p1();
-        Vec3d ctrlB = shaped.p2();
+        IVec3d ctrlA = shaped.p1();
+        IVec3d ctrlB = shaped.p2();
 
         TrackItems targetType = (edgeKind == TrackEdge.EdgeKind.SWITCH_DIVERGING)
                 ? TrackItems.SWITCH
@@ -937,20 +948,20 @@ public final class GraphCompiler {
 
         TrackDirection dir = TrackDirection.NONE;
         if (edgeKind == TrackEdge.EdgeKind.SWITCH_DIVERGING) {
-            dir = computeDirectionByCurvature(shaped, null, yawA);
+            dir = computeDirectionByCurvature(math, shaped, null, yawA);
         }
 
-        PlacementInfo startInfo = new PlacementInfo(relA, dir, yawA, ctrlA);
-        PlacementInfo endInfo = new PlacementInfo(relB, TrackDirection.NONE, yawBBack, ctrlB);
+        PlacementInfo startInfo = new PlacementInfo(toCam(relA), dir, yawA, toCam(ctrlA));
+        PlacementInfo endInfo = new PlacementInfo(toCam(relB), TrackDirection.NONE, yawBBack, toCam(ctrlB));
         RailInfo info = new RailInfo(curveSettings, startInfo, endInfo, SwitchState.NONE, SwitchState.NONE, 0);
-        return new CompiledPiece(info, originPos);
+        return new CompiledPiece(info, toCam(originPos));
     }
 
-    public static boolean hasOriginConflict(List<CompiledPiece> pieces) {
-        return !findConflictOrigins(pieces).isEmpty();
+    public static boolean hasOriginConflict(IMathAdapter math, List<CompiledPiece> pieces) {
+        return !findConflictOrigins(math, pieces).isEmpty();
     }
 
-    public static Set<Vec3i> findConflictOrigins(List<CompiledPiece> pieces) {
+    public static Set<IVec3i> findConflictOrigins(IMathAdapter math, List<CompiledPiece> pieces) {
         // Shared origins are stacked natively via IR's overrideFlexible + replaced TileRail NBT.
         return java.util.Collections.emptySet();
     }
@@ -959,37 +970,37 @@ public final class GraphCompiler {
      * Exact length-invariant initial signed curvature at t = 0 for a cubic Bézier leaving p0 along startYaw.
      * Positive = curving LEFT (+leftVec), negative = curving RIGHT (-leftVec).
      */
-    public static double signedInitialCurvature(Vec3d p0, Vec3d p1, Vec3d p2, float startYaw) {
+    public static double signedInitialCurvature(IMathAdapter math, IVec3d p0, IVec3d p1, IVec3d p2, float startYaw) {
         double hSq = p1.subtract(p0).lengthSquared();
         if (hSq < 1e-6) {
             return 0.0;
         }
-        Vec3d leftVec = VecUtil.fromYaw(1.0, TrackNode.normalizeYaw(startYaw + 90f));
-        Vec3d d2 = p2.subtract(p0);
-        return (2.0 / 3.0) * (d2.x * leftVec.x + d2.z * leftVec.z) / hSq;
+        IVec3d leftVec = math.fromYaw(1.0, TrackNode.normalizeYaw(startYaw + 90f));
+        IVec3d d2 = p2.subtract(p0);
+        return (2.0 / 3.0) * (d2.x() * leftVec.x() + d2.z() * leftVec.z()) / hSq;
     }
 
-    private static double approximateArcLength(CubicGeom g) {
+    private static double approximateArcLength(IMathAdapter math, CubicGeom g) {
         double len = 0.0;
-        Vec3d prev = g.p0();
+        IVec3d prev = g.p0();
         int steps = 32;
         for (int i = 1; i <= steps; i++) {
-            Vec3d curr = TrackGraphSession.evalCubic(g.p0(), g.p1(), g.p2(), g.p3(), i / (double) steps);
+            IVec3d curr = TrackGraphSession.evalCubic(math, g.p0(), g.p1(), g.p2(), g.p3(), i / (double) steps);
             len += curr.subtract(prev).length();
             prev = curr;
         }
         return len;
     }
 
-    private static Vec3d evalCubicAtArcLength(CubicGeom g, double targetDist) {
+    private static IVec3d evalCubicAtArcLength(IMathAdapter math, CubicGeom g, double targetDist) {
         if (targetDist <= 0.0) {
             return g.p0();
         }
         double walked = 0.0;
-        Vec3d prev = g.p0();
+        IVec3d prev = g.p0();
         int steps = 32;
         for (int i = 1; i <= steps; i++) {
-            Vec3d curr = TrackGraphSession.evalCubic(g.p0(), g.p1(), g.p2(), g.p3(), i / (double) steps);
+            IVec3d curr = TrackGraphSession.evalCubic(math, g.p0(), g.p1(), g.p2(), g.p3(), i / (double) steps);
             double seg = curr.subtract(prev).length();
             if (walked + seg >= targetDist && seg > 1e-6) {
                 double f = (targetDist - walked) / seg;
@@ -1006,34 +1017,34 @@ public final class GraphCompiler {
      * IR's TrackDirection.RIGHT shifts the blade LEFT (+leftVec), TrackDirection.LEFT shifts RIGHT (-leftVec).
      * Compares kappa(0) first (invariant to leg length), falling back to equal physical arc lengths.
      */
-    private static TrackDirection computeDirectionByCurvature(CubicGeom divG, CubicGeom mainG, float startYaw) {
-        double kBr = signedInitialCurvature(divG.p0(), divG.p1(), divG.p2(), startYaw);
-        double kMain = (mainG == null) ? 0.0 : signedInitialCurvature(mainG.p0(), mainG.p1(), mainG.p2(), startYaw);
+    private static TrackDirection computeDirectionByCurvature(IMathAdapter math, CubicGeom divG, CubicGeom mainG, float startYaw) {
+        double kBr = signedInitialCurvature(math, divG.p0(), divG.p1(), divG.p2(), startYaw);
+        double kMain = (mainG == null) ? 0.0 : signedInitialCurvature(math, mainG.p0(), mainG.p1(), mainG.p2(), startYaw);
         double dk = kBr - kMain;
         if (Math.abs(dk) > 1e-4) {
             return dk > 0.0 ? TrackDirection.RIGHT : TrackDirection.LEFT;
         }
 
-        Vec3d leftVec = VecUtil.fromYaw(1.0, TrackNode.normalizeYaw(startYaw + 90f));
-        double brLen = approximateArcLength(divG);
-        double maxS = (mainG == null) ? brLen : Math.min(brLen, approximateArcLength(mainG));
+        IVec3d leftVec = math.fromYaw(1.0, TrackNode.normalizeYaw(startYaw + 90f));
+        double brLen = approximateArcLength(math, divG);
+        double maxS = (mainG == null) ? brLen : Math.min(brLen, approximateArcLength(math, mainG));
         for (double s : new double[]{2.0, 4.0, 8.0}) {
             double sampleS = Math.min(s, maxS);
             if (sampleS < 0.25) {
                 break;
             }
-            Vec3d brPt = evalCubicAtArcLength(divG, sampleS);
-            Vec3d mainPt = (mainG == null)
-                    ? divG.p0().add(VecUtil.fromYaw(sampleS, startYaw))
-                    : evalCubicAtArcLength(mainG, sampleS);
-            double diff = (brPt.x - mainPt.x) * leftVec.x + (brPt.z - mainPt.z) * leftVec.z;
+            IVec3d brPt = evalCubicAtArcLength(math, divG, sampleS);
+            IVec3d mainPt = (mainG == null)
+                    ? divG.p0().add(math.fromYaw(sampleS, startYaw))
+                    : evalCubicAtArcLength(math, mainG, sampleS);
+            double diff = (brPt.x() - mainPt.x()) * leftVec.x() + (brPt.z() - mainPt.z()) * leftVec.z();
             if (Math.abs(diff) > 1e-4) {
                 return diff > 0.0 ? TrackDirection.RIGHT : TrackDirection.LEFT;
             }
         }
 
-        Vec3d dEnd = divG.p3().subtract(divG.p0());
-        double sideEnd = dEnd.x * leftVec.x + dEnd.z * leftVec.z;
+        IVec3d dEnd = divG.p3().subtract(divG.p0());
+        double sideEnd = dEnd.x() * leftVec.x() + dEnd.z() * leftVec.z();
         return sideEnd >= 0.0 ? TrackDirection.RIGHT : TrackDirection.LEFT;
     }
 
@@ -1042,8 +1053,8 @@ public final class GraphCompiler {
      * p0 (departing along yawA) and p3 (with back-tangent yawBBack pointing toward p0).
      * Prevents handle overshoot, S-wobbles, and crossing blades on angled curved-to-straight switches.
      */
-    public static double[] defaultHandles(Vec3d p0, float yawA, Vec3d p3, float yawBBack, double curvosity) {
-        Vec3d delta = p3.subtract(p0);
+    public static double[] defaultHandles(IMathAdapter math, IVec3d p0, float yawA, IVec3d p3, float yawBBack, double curvosity) {
+        IVec3d delta = p3.subtract(p0);
         double dist = delta.length();
         double c = Math.max(0.1, curvosity);
         double fallback = Math.max(1.0, dist / 2.0 * c);
@@ -1051,14 +1062,14 @@ public final class GraphCompiler {
             return new double[]{fallback, fallback};
         }
 
-        Vec3d dirA = VecUtil.fromYaw(1.0, yawA);
-        Vec3d dirB = VecUtil.fromYaw(1.0, yawBBack);
-        double det = dirA.z * dirB.x - dirA.x * dirB.z;
+        IVec3d dirA = math.fromYaw(1.0, yawA);
+        IVec3d dirB = math.fromYaw(1.0, yawBBack);
+        double det = dirA.z() * dirB.x() - dirA.x() * dirB.z();
         if (Math.abs(det) > 1e-4) {
-            double u = (delta.z * dirB.x - delta.x * dirB.z) / det;
-            double v = (dirA.x * delta.z - dirA.z * delta.x) / det;
+            double u = (delta.z() * dirB.x() - delta.x() * dirB.z()) / det;
+            double v = (dirA.x() * delta.z() - dirA.z() * delta.x()) / det;
             if (u >= 1.0 && v >= 1.0 && u < 2.0 * dist && v < 2.0 * dist) {
-                double cosTheta = Math.max(-1.0, Math.min(1.0, -(dirA.x * dirB.x + dirA.z * dirB.z)));
+                double cosTheta = Math.max(-1.0, Math.min(1.0, -(dirA.x() * dirB.x() + dirA.z() * dirB.z())));
                 double theta = Math.acos(cosTheta);
                 double k = (theta < 0.05)
                         ? (2.0 / 3.0)
@@ -1076,8 +1087,8 @@ public final class GraphCompiler {
         return diff > 180f ? 360f - diff : diff;
     }
 
-    public static float orientToward(float baseYaw, Vec3d dirToTarget) {
-        float targetYaw = VecUtil.toYaw(dirToTarget);
+    public static float orientToward(IMathAdapter math, float baseYaw, IVec3d dirToTarget) {
+        float targetYaw = math.toYaw(dirToTarget);
         float opposite = TrackNode.normalizeYaw(baseYaw + 180f);
         return angleDelta(baseYaw, targetYaw) <= angleDelta(opposite, targetYaw) ? baseYaw : opposite;
     }
@@ -1087,18 +1098,19 @@ public final class GraphCompiler {
      * (matching BuilderSwitch.lambda$new$1: ceil(maxOverlapDist * 1.2) + 3).
      */
     public static double estimateSwitchStraightLength(
-            Vec3d p0, float yawA, Vec3d ctrl1, Vec3d ctrl2, Vec3d p3, double gaugeScale
+            IMathAdapter math,
+            IVec3d p0, float yawA, IVec3d ctrl1, IVec3d ctrl2, IVec3d p3, double gaugeScale
     ) {
-        Vec3d fwd = VecUtil.fromYaw(1.0, yawA);
-        Vec3d left = VecUtil.fromYaw(1.0, TrackNode.normalizeYaw(yawA + 90f));
+        IVec3d fwd = math.fromYaw(1.0, yawA);
+        IVec3d left = math.fromYaw(1.0, TrackNode.normalizeYaw(yawA + 90f));
         double overlapWidth = 2.2 * gaugeScale + 0.35;
         double maxAlong = 0.0;
         int samples = 32;
         for (int i = 0; i <= samples; i++) {
-            Vec3d pt = TrackGraphSession.evalCubic(p0, ctrl1, ctrl2, p3, i / (double) samples);
-            Vec3d d = pt.subtract(p0);
-            double along = d.x * fwd.x + d.z * fwd.z;
-            double lat = Math.abs(d.x * left.x + d.z * left.z);
+            IVec3d pt = TrackGraphSession.evalCubic(math, p0, ctrl1, ctrl2, p3, i / (double) samples);
+            IVec3d d = pt.subtract(p0);
+            double along = d.x() * fwd.x() + d.z() * fwd.z();
+            double lat = Math.abs(d.x() * left.x() + d.z() * left.z());
             if (along >= 0.0 && lat <= overlapWidth) {
                 maxAlong = Math.max(maxAlong, along);
             }
@@ -1106,11 +1118,23 @@ public final class GraphCompiler {
         return Math.ceil(maxAlong * 1.2) + 3.0;
     }
 
-    private static Vec3i floorVec(Vec3d pos) {
-        return new Vec3i(
-                (int) Math.floor(pos.x),
-                (int) Math.floor(pos.y),
-                (int) Math.floor(pos.z)
+    private static IVec3i floorVec(IMathAdapter math, IVec3d pos) {
+        return math.vec3i(
+                (int) Math.floor(pos.x()),
+                (int) Math.floor(pos.y()),
+                (int) Math.floor(pos.z())
         );
+    }
+
+    private static cam72cam.mod.math.Vec3d toCam(IVec3d v) {
+        return v == null ? null : new cam72cam.mod.math.Vec3d(v.x(), v.y(), v.z());
+    }
+
+    private static cam72cam.mod.math.Vec3i toCam(IVec3i v) {
+        return v == null ? null : new cam72cam.mod.math.Vec3i(v.x(), v.y(), v.z());
+    }
+
+    private static IVec3i fromCam(IMathAdapter math, cam72cam.mod.math.Vec3i v) {
+        return v == null ? null : math.vec3i(v.x, v.y, v.z);
     }
 }

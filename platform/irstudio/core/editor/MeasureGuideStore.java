@@ -1,7 +1,7 @@
 package irstudio.core.editor;
 
-import cam72cam.immersiverailroading.util.VecUtil;
-import cam72cam.mod.math.Vec3d;
+import irstudio.core.adapters.math.IMathAdapter;
+import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.graph.TrackNode;
 
 import java.util.ArrayList;
@@ -9,41 +9,62 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Persistent client-side store for placeable 2D Track Studio measurement guides
  * (Scales/Rulers and Protractors). Independent of track edits and Build commits.
  */
 public final class MeasureGuideStore {
-    private static final MeasureGuideStore INSTANCE = new MeasureGuideStore();
+    private static MeasureGuideStore instance;
+
+    private final IMathAdapter math;
+
+    public MeasureGuideStore(IMathAdapter math) {
+        this.math = Objects.requireNonNull(math, "math");
+    }
+
+    public static MeasureGuideStore init(IMathAdapter math) {
+        instance = new MeasureGuideStore(math);
+        return instance;
+    }
 
     public static MeasureGuideStore get() {
-        return INSTANCE;
+        if (instance == null) {
+            throw new IllegalStateException("MeasureGuideStore not initialized with IMathAdapter");
+        }
+        return instance;
+    }
+
+    public IMathAdapter math() {
+        return math;
     }
 
     public static final class MeasureRuler {
+        private final IMathAdapter math;
         public final int id;
-        public Vec3d a;
-        public Vec3d b;
+        public IVec3d a;
+        public IVec3d b;
         public boolean lockA = false;
         public boolean lockB = false;
 
-        MeasureRuler(int id, Vec3d a, Vec3d b) {
+        MeasureRuler(IMathAdapter math, int id, IVec3d a, IVec3d b) {
+            this.math = math;
             this.id = id;
             this.a = a;
             this.b = b;
         }
 
         public double lengthXZ() {
-            return Math.hypot(b.x - a.x, b.z - a.z);
+            return Math.hypot(b.x() - a.x(), b.z() - a.z());
         }
 
         public float yawDeg() {
-            return TrackNode.normalizeYaw(VecUtil.toYaw(b.subtract(a)));
+            return TrackNode.normalizeYaw(math.toYaw(b.subtract(a)));
         }
 
-        public Vec3d midpoint() {
-            return new Vec3d((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5);
+        public IVec3d midpoint() {
+            return math.vec3d((a.x() + b.x()) * 0.5, (a.y() + b.y()) * 0.5, (a.z() + b.z()) * 0.5);
         }
 
         public boolean setLengthXZ(double newLen) {
@@ -53,9 +74,9 @@ public final class MeasureGuideStore {
             double clamped = Math.max(0.5, Math.min(2000.0, newLen));
             float yaw = lengthXZ() >= 1e-4 ? yawDeg() : 0f;
             if (lockB && !lockA) {
-                a = b.subtract(VecUtil.fromYaw(clamped, yaw));
+                a = b.subtract(math.fromYaw(clamped, yaw));
             } else {
-                b = a.add(VecUtil.fromYaw(clamped, yaw));
+                b = a.add(math.fromYaw(clamped, yaw));
             }
             return true;
         }
@@ -67,9 +88,9 @@ public final class MeasureGuideStore {
             float norm = TrackNode.normalizeYaw(newYaw);
             double len = Math.max(0.5, lengthXZ());
             if (lockB && !lockA) {
-                a = b.subtract(VecUtil.fromYaw(len, norm));
+                a = b.subtract(math.fromYaw(len, norm));
             } else {
-                b = a.add(VecUtil.fromYaw(len, norm));
+                b = a.add(math.fromYaw(len, norm));
             }
             return true;
         }
@@ -80,18 +101,18 @@ public final class MeasureGuideStore {
             }
             boolean moved = false;
             if (!lockA) {
-                double sx = Math.round(a.x / step) * step;
-                double sz = Math.round(a.z / step) * step;
-                if (Math.abs(sx - a.x) > 1e-6 || Math.abs(sz - a.z) > 1e-6) {
-                    a = new Vec3d(sx, a.y, sz);
+                double sx = Math.round(a.x() / step) * step;
+                double sz = Math.round(a.z() / step) * step;
+                if (Math.abs(sx - a.x()) > 1e-6 || Math.abs(sz - a.z()) > 1e-6) {
+                    a = math.vec3d(sx, a.y(), sz);
                     moved = true;
                 }
             }
             if (!lockB) {
-                double sx = Math.round(b.x / step) * step;
-                double sz = Math.round(b.z / step) * step;
-                if (Math.abs(sx - b.x) > 1e-6 || Math.abs(sz - b.z) > 1e-6) {
-                    b = new Vec3d(sx, b.y, sz);
+                double sx = Math.round(b.x() / step) * step;
+                double sz = Math.round(b.z() / step) * step;
+                if (Math.abs(sx - b.x()) > 1e-6 || Math.abs(sz - b.z()) > 1e-6) {
+                    b = math.vec3d(sx, b.y(), sz);
                     moved = true;
                 }
             }
@@ -100,8 +121,9 @@ public final class MeasureGuideStore {
     }
 
     public static final class MeasureProtractor {
+        private final IMathAdapter math;
         public final int id;
-        public Vec3d center;
+        public IVec3d center;
         public double radius;
         public float baseYaw;
         public float rayYaw;
@@ -109,11 +131,12 @@ public final class MeasureGuideStore {
         public boolean lockBase = false;
         public boolean lockRay = false;
 
-        MeasureProtractor(int id, Vec3d center, double radius, float baseYaw, float rayYaw) {
-            this(id, center, radius, baseYaw, rayYaw, false);
+        MeasureProtractor(IMathAdapter math, int id, IVec3d center, double radius, float baseYaw, float rayYaw) {
+            this(math, id, center, radius, baseYaw, rayYaw, false);
         }
 
-        MeasureProtractor(int id, Vec3d center, double radius, float baseYaw, float rayYaw, boolean edgeArc) {
+        MeasureProtractor(IMathAdapter math, int id, IVec3d center, double radius, float baseYaw, float rayYaw, boolean edgeArc) {
+            this.math = math;
             this.id = id;
             this.center = center;
             this.radius = Math.max(3.0, radius);
@@ -122,12 +145,12 @@ public final class MeasureGuideStore {
             this.edgeArc = edgeArc;
         }
 
-        public Vec3d baseTip() {
-            return center.add(VecUtil.fromYaw(radius, baseYaw));
+        public IVec3d baseTip() {
+            return center.add(math.fromYaw(radius, baseYaw));
         }
 
-        public Vec3d rayTip() {
-            return center.add(VecUtil.fromYaw(radius, rayYaw));
+        public IVec3d rayTip() {
+            return center.add(math.fromYaw(radius, rayYaw));
         }
 
         public double signedSweepDeg() {
@@ -166,13 +189,13 @@ public final class MeasureGuideStore {
         public void setRadius(double newRadius) {
             double clamped = Math.max(3.0, Math.min(500.0, newRadius));
             if (lockBase && !lockRay) {
-                Vec3d pinned = baseTip();
+                IVec3d pinned = baseTip();
                 radius = clamped;
-                center = pinned.subtract(VecUtil.fromYaw(radius, baseYaw));
+                center = pinned.subtract(math.fromYaw(radius, baseYaw));
             } else if (lockRay && !lockBase) {
-                Vec3d pinned = rayTip();
+                IVec3d pinned = rayTip();
                 radius = clamped;
-                center = pinned.subtract(VecUtil.fromYaw(radius, rayYaw));
+                center = pinned.subtract(math.fromYaw(radius, rayYaw));
             } else {
                 radius = clamped;
             }
@@ -182,10 +205,10 @@ public final class MeasureGuideStore {
             if (step <= 0.0) {
                 return false;
             }
-            double sx = Math.round(center.x / step) * step;
-            double sz = Math.round(center.z / step) * step;
-            if (Math.abs(sx - center.x) > 1e-6 || Math.abs(sz - center.z) > 1e-6) {
-                center = new Vec3d(sx, center.y, sz);
+            double sx = Math.round(center.x() / step) * step;
+            double sz = Math.round(center.z() / step) * step;
+            if (Math.abs(sx - center.x()) > 1e-6 || Math.abs(sz - center.z()) > 1e-6) {
+                center = math.vec3d(sx, center.y(), sz);
                 return true;
             }
             return false;
@@ -201,16 +224,16 @@ public final class MeasureGuideStore {
         PROTRACTOR_RAY
     }
 
-    public record HandleHit(HandleKind kind, int id, Vec3d hitPos) {
+    public record HandleHit(HandleKind kind, int id, IVec3d hitPos) {
     }
 
-    public record RimSnap(Vec3d point, Vec3d center, double radius, float radialYaw, float tangentYaw, int protractorId) {
+    public record RimSnap(IVec3d point, IVec3d center, double radius, float radialYaw, float tangentYaw, int protractorId) {
     }
 
-    public record DiameterLineSnap(Vec3d point, Vec3d refCenter, float axisYaw, int protractorId) {
+    public record DiameterLineSnap(IVec3d point, IVec3d refCenter, float axisYaw, int protractorId) {
     }
 
-    public record TangentRadiusSnap(double radius, Vec3d touchPoint, Vec3d refCenter, boolean external, int protractorId) {
+    public record TangentRadiusSnap(double radius, IVec3d touchPoint, IVec3d refCenter, boolean external, int protractorId) {
     }
 
     private final Map<Integer, MeasureRuler> rulers = new LinkedHashMap<>();
@@ -221,22 +244,19 @@ public final class MeasureGuideStore {
     private Integer selectedRulerId = null;
     private Integer selectedProtractorId = null;
 
-    private MeasureGuideStore() {
-    }
-
-    public MeasureRuler addRuler(Vec3d a, Vec3d b) {
-        MeasureRuler r = new MeasureRuler(nextRulerId++, a, b);
+    public MeasureRuler addRuler(IVec3d a, IVec3d b) {
+        MeasureRuler r = new MeasureRuler(math, nextRulerId++, a, b);
         rulers.put(r.id, r);
         selectRuler(r.id);
         return r;
     }
 
-    public MeasureProtractor addProtractor(Vec3d center, double radius, float baseYaw, float rayYaw) {
+    public MeasureProtractor addProtractor(IVec3d center, double radius, float baseYaw, float rayYaw) {
         return addProtractor(center, radius, baseYaw, rayYaw, false);
     }
 
-    public MeasureProtractor addProtractor(Vec3d center, double radius, float baseYaw, float rayYaw, boolean edgeArc) {
-        MeasureProtractor p = new MeasureProtractor(nextProtractorId++, center, radius, baseYaw, rayYaw, edgeArc);
+    public MeasureProtractor addProtractor(IVec3d center, double radius, float baseYaw, float rayYaw, boolean edgeArc) {
+        MeasureProtractor p = new MeasureProtractor(math, nextProtractorId++, center, radius, baseYaw, rayYaw, edgeArc);
         protractors.put(p.id, p);
         selectProtractor(p.id);
         return p;
@@ -355,7 +375,7 @@ public final class MeasureGuideStore {
         return rulers.isEmpty() && protractors.isEmpty();
     }
 
-    public HandleHit findHandleHit(Vec3d worldPos, double pickRadius) {
+    public HandleHit findHandleHit(IVec3d worldPos, double pickRadius) {
         double bestDistSq = pickRadius * pickRadius;
         HandleHit best = null;
 
@@ -373,13 +393,13 @@ public final class MeasureGuideStore {
             }
         }
         for (MeasureProtractor p : protractors.values()) {
-            Vec3d bTip = p.baseTip();
+            IVec3d bTip = p.baseTip();
             double db = distSqXZ(worldPos, bTip);
             if (db <= bestDistSq) {
                 bestDistSq = db;
                 best = new HandleHit(HandleKind.PROTRACTOR_BASE, p.id, bTip);
             }
-            Vec3d rTip = p.rayTip();
+            IVec3d rTip = p.rayTip();
             double dr = distSqXZ(worldPos, rTip);
             if (dr <= bestDistSq) {
                 bestDistSq = dr;
@@ -399,7 +419,7 @@ public final class MeasureGuideStore {
         double bodyR = pickRadius * 0.75;
         double bestBodySq = bodyR * bodyR;
         for (MeasureRuler r : rulers.values()) {
-            double dSq = distSqPointToSegmentXZ(worldPos.x, worldPos.z, r.a.x, r.a.z, r.b.x, r.b.z);
+            double dSq = distSqPointToSegmentXZ(worldPos.x(), worldPos.z(), r.a.x(), r.a.z(), r.b.x(), r.b.z());
             if (dSq <= bestBodySq) {
                 bestBodySq = dSq;
                 best = new HandleHit(HandleKind.RULER_BODY, r.id, worldPos);
@@ -408,8 +428,8 @@ public final class MeasureGuideStore {
         return best;
     }
 
-    public List<Vec3d> getSnapPointsExcluding(HandleHit exclude) {
-        List<Vec3d> pts = new ArrayList<>();
+    public List<IVec3d> getSnapPointsExcluding(HandleHit exclude) {
+        List<IVec3d> pts = new ArrayList<>();
         for (MeasureRuler r : rulers.values()) {
             if (exclude == null || exclude.id() != r.id || exclude.kind() != HandleKind.RULER_A) {
                 pts.add(r.a);
@@ -432,14 +452,14 @@ public final class MeasureGuideStore {
         return pts;
     }
 
-    public Vec3d findNearestSnapPoint(Vec3d worldPos, double tol) {
+    public IVec3d findNearestSnapPoint(IVec3d worldPos, double tol) {
         return findNearestSnapPointExcluding(worldPos, tol, null);
     }
 
-    public Vec3d findNearestSnapPointExcluding(Vec3d worldPos, double tol, HandleHit exclude) {
+    public IVec3d findNearestSnapPointExcluding(IVec3d worldPos, double tol, HandleHit exclude) {
         double bestSq = tol * tol;
-        Vec3d best = null;
-        for (Vec3d pt : getSnapPointsExcluding(exclude)) {
+        IVec3d best = null;
+        for (IVec3d pt : getSnapPointsExcluding(exclude)) {
             double dSq = distSqXZ(worldPos, pt);
             if (dSq < bestSq) {
                 bestSq = dSq;
@@ -457,15 +477,15 @@ public final class MeasureGuideStore {
                 || exclude.kind() == HandleKind.PROTRACTOR_RAY);
     }
 
-    public RimSnap findNearestProtractorRim(Vec3d worldPos, double tolerance, HandleHit exclude) {
+    public RimSnap findNearestProtractorRim(IVec3d worldPos, double tolerance, HandleHit exclude) {
         double bestErr = tolerance;
         RimSnap best = null;
         for (MeasureProtractor p : protractors.values()) {
             if (isExcludedProtractor(exclude, p.id)) {
                 continue;
             }
-            double dx = worldPos.x - p.center.x;
-            double dz = worldPos.z - p.center.z;
+            double dx = worldPos.x() - p.center.x();
+            double dz = worldPos.z() - p.center.z();
             double dist = Math.hypot(dx, dz);
             if (dist < 0.5) {
                 continue;
@@ -474,8 +494,8 @@ public final class MeasureGuideStore {
             if (err <= bestErr) {
                 bestErr = err;
                 double s = p.radius / dist;
-                Vec3d pt = new Vec3d(p.center.x + dx * s, worldPos.y, p.center.z + dz * s);
-                float radialYaw = TrackNode.normalizeYaw(VecUtil.toYaw(new Vec3d(dx, 0.0, dz)));
+                IVec3d pt = math.vec3d(p.center.x() + dx * s, worldPos.y(), p.center.z() + dz * s);
+                float radialYaw = TrackNode.normalizeYaw(math.toYaw(math.vec3d(dx, 0.0, dz)));
                 float tangentYaw = TrackNode.normalizeYaw(radialYaw + 90f);
                 best = new RimSnap(pt, p.center, p.radius, radialYaw, tangentYaw, p.id);
             }
@@ -483,7 +503,7 @@ public final class MeasureGuideStore {
         return best;
     }
 
-    public DiameterLineSnap findNearestDiameterLine(Vec3d worldPos, double tolerance, HandleHit exclude) {
+    public DiameterLineSnap findNearestDiameterLine(IVec3d worldPos, double tolerance, HandleHit exclude) {
         double bestPerp = tolerance;
         DiameterLineSnap best = null;
         for (MeasureProtractor p : protractors.values()) {
@@ -495,14 +515,14 @@ public final class MeasureGuideStore {
             int count = checkRay ? 2 : 1;
             for (int i = 0; i < count; i++) {
                 float axisYaw = (i == 0) ? p.baseYaw : p.rayYaw;
-                Vec3d u = VecUtil.fromYaw(1.0, axisYaw);
-                double rx = worldPos.x - p.center.x;
-                double rz = worldPos.z - p.center.z;
-                double along = rx * u.x + rz * u.z;
-                double perp = Math.abs(rx * (-u.z) + rz * u.x);
+                IVec3d u = math.fromYaw(1.0, axisYaw);
+                double rx = worldPos.x() - p.center.x();
+                double rz = worldPos.z() - p.center.z();
+                double along = rx * u.x() + rz * u.z();
+                double perp = Math.abs(rx * (-u.z()) + rz * u.x());
                 if (Math.abs(along) >= 0.5 && perp <= bestPerp) {
                     bestPerp = perp;
-                    Vec3d pt = new Vec3d(p.center.x + u.x * along, worldPos.y, p.center.z + u.z * along);
+                    IVec3d pt = math.vec3d(p.center.x() + u.x() * along, worldPos.y(), p.center.z() + u.z() * along);
                     best = new DiameterLineSnap(pt, p.center, axisYaw, p.id);
                 }
             }
@@ -510,15 +530,15 @@ public final class MeasureGuideStore {
         return best;
     }
 
-    public TangentRadiusSnap findNearestTangentRadius(Vec3d center2, double rawRadius, double tolerance, HandleHit exclude) {
+    public TangentRadiusSnap findNearestTangentRadius(IVec3d center2, double rawRadius, double tolerance, HandleHit exclude) {
         double bestErr = tolerance;
         TangentRadiusSnap best = null;
         for (MeasureProtractor p : protractors.values()) {
             if (isExcludedProtractor(exclude, p.id)) {
                 continue;
             }
-            double dx = center2.x - p.center.x;
-            double dz = center2.z - p.center.z;
+            double dx = center2.x() - p.center.x();
+            double dz = center2.z() - p.center.z();
             double d = Math.hypot(dx, dz);
             if (d < 0.5) {
                 continue;
@@ -533,7 +553,7 @@ public final class MeasureGuideStore {
                     double err = Math.abs(rawRadius - rExt);
                     if (err <= bestErr) {
                         bestErr = err;
-                        Vec3d touch = new Vec3d(p.center.x + ux * p.radius, center2.y, p.center.z + uz * p.radius);
+                        IVec3d touch = math.vec3d(p.center.x() + ux * p.radius, center2.y(), p.center.z() + uz * p.radius);
                         best = new TangentRadiusSnap(rExt, touch, p.center, true, p.id);
                     }
                 }
@@ -545,7 +565,7 @@ public final class MeasureGuideStore {
                     double err = Math.abs(rawRadius - rInt);
                     if (err <= bestErr) {
                         bestErr = err;
-                        Vec3d touch = new Vec3d(p.center.x + ux * p.radius, center2.y, p.center.z + uz * p.radius);
+                        IVec3d touch = math.vec3d(p.center.x() + ux * p.radius, center2.y(), p.center.z() + uz * p.radius);
                         best = new TangentRadiusSnap(rInt, touch, p.center, false, p.id);
                     }
                 }
@@ -556,7 +576,7 @@ public final class MeasureGuideStore {
                 double err = Math.abs(rawRadius - rEnc);
                 if (err <= bestErr) {
                     bestErr = err;
-                    Vec3d touch = new Vec3d(p.center.x - ux * p.radius, center2.y, p.center.z - uz * p.radius);
+                    IVec3d touch = math.vec3d(p.center.x() - ux * p.radius, center2.y(), p.center.z() - uz * p.radius);
                     best = new TangentRadiusSnap(rEnc, touch, p.center, false, p.id);
                 }
             }
@@ -564,9 +584,9 @@ public final class MeasureGuideStore {
         return best;
     }
 
-    private static double distSqXZ(Vec3d p, Vec3d q) {
-        double dx = p.x - q.x;
-        double dz = p.z - q.z;
+    private static double distSqXZ(IVec3d p, IVec3d q) {
+        double dx = p.x() - q.x();
+        double dz = p.z() - q.z();
         return dx * dx + dz * dz;
     }
 

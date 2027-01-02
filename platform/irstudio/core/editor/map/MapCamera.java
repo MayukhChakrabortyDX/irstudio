@@ -1,4 +1,4 @@
-package irstudio.core.editor;
+package irstudio.core.editor.map;
 
 import java.io.File;
 import java.io.FileInputStream;

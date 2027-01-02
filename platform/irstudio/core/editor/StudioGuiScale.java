@@ -1,5 +1,7 @@
 package irstudio.core.editor;
 
+import irstudio.core.editor.map.ElevationWarningScreen;
+import irstudio.core.editor.map.TrackMapScreen;
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -35,7 +37,7 @@ public final class StudioGuiScale {
     public static boolean isStudioScreen(Screen s) {
         return s instanceof TrackMapScreen
                 || s instanceof TrackSettingsScreen
-                || s instanceof TrackMapScreen.ElevationWarningScreen;
+                || s instanceof ElevationWarningScreen;
     }
 
     public static int getMode() {

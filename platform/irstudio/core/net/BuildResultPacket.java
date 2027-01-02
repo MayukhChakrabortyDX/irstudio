@@ -39,7 +39,7 @@ public class BuildResultPacket extends Packet {
             session.clear();
             MapRegionCache.get().markLoadedChunksForRefresh();
         } else {
-            session.setLastBlockedOrigin(hasBlockedPos ? blockedPos : null);
+            session.setLastBlockedOrigin(hasBlockedPos ? session.math().vec3i(blockedPos.x, blockedPos.y, blockedPos.z) : null);
         }
     }
 }

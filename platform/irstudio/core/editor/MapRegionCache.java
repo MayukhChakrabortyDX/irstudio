@@ -1,5 +1,6 @@
 package irstudio.core.editor;
 
+import irstudio.core.editor.map.TrackMapScreen;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;

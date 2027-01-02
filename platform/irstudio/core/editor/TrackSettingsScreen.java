@@ -415,7 +415,7 @@ public class TrackSettingsScreen extends Screen {
         gg.fill(0, 0, this.width, this.height, 0x99080B10);
 
         // Uniform sectioned Minecraft panel matching Presets popover
-        TrackMapScreen.drawMcPanel(gg, panelX, panelY, PANEL_W, PANEL_H);
+        StudioGuiChrome.drawMcPanel(gg, panelX, panelY, PANEL_W, PANEL_H);
         gg.drawString(this.font, "TRACK STYLE & BALLAST", panelX + 10, panelY + 9, 0xFF55FFFF, false);
 
         if (toastText != null && System.currentTimeMillis() < toastExpireMs) {
@@ -431,12 +431,12 @@ public class TrackSettingsScreen extends Screen {
             int tw = this.font.width(catTitle);
             gg.drawString(this.font, catTitle, panelX + PANEL_W - tw - 10, panelY + 9, 0xFFD0D8E0, false);
         }
-        TrackMapScreen.drawMcDividerH(gg, panelX + 8, panelY + 21, panelX + PANEL_W - 8);
+        StudioGuiChrome.drawMcDividerH(gg, panelX + 8, panelY + 21, panelX + PANEL_W - 8);
 
         // Left column section headers & divider matching Presets
         int lx = panelX + 10;
         gg.drawString(this.font, "CATEGORY", lx, panelY + 27, 0xFF55FFFF, false);
-        TrackMapScreen.drawMcDividerH(gg, lx, panelY + 125, lx + LEFT_COL_W);
+        StudioGuiChrome.drawMcDividerH(gg, lx, panelY + 125, lx + LEFT_COL_W);
         gg.drawString(this.font, "TRACK OPTIONS", lx, panelY + 131, 0xFFFFCC55, false);
 
         // Column divider
@@ -444,7 +444,7 @@ public class TrackSettingsScreen extends Screen {
         gg.fill(listX - 5, panelY + 26, listX - 4, panelY + PANEL_H - 8, 0xFF5E5E5E);
 
         // Recessed scrollable item slot panel
-        TrackMapScreen.drawMcSlot(gg, listX, listY, listW, listH);
+        StudioGuiChrome.drawMcSlot(gg, listX, listY, listW, listH);
 
         List<Object> items = getFilteredItems();
         int visibleRows = Math.max(1, listH / ROW_H);
@@ -532,7 +532,7 @@ public class TrackSettingsScreen extends Screen {
     }
 
     private void renderTrackPreview(GuiGraphics gg, RailSettings cur) {
-        TrackMapScreen.drawMcSlot(gg, prevX, prevY, prevW, prevH);
+        StudioGuiChrome.drawMcSlot(gg, prevX, prevY, prevW, prevH);
 
         long nowMs = System.currentTimeMillis();
         if (lastRenderMs != 0L && !draggingPreview) {

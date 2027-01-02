@@ -1,7 +1,5 @@
 package irstudio.core.graph;
 
-import cam72cam.mod.math.Vec3d;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,10 +27,10 @@ public final class TrackPresets {
         double r = Math.max(6.0, radius);
         double k = BEZIER_CIRCLE_K * r;
 
-        TrackNode n = session.createNodeRaw(new Vec3d(cx, y, cz - r), 90f, TrackNode.NodeKind.WAYPOINT);
-        TrackNode e = session.createNodeRaw(new Vec3d(cx + r, y, cz), 0f, TrackNode.NodeKind.WAYPOINT);
-        TrackNode s = session.createNodeRaw(new Vec3d(cx, y, cz + r), 270f, TrackNode.NodeKind.WAYPOINT);
-        TrackNode w = session.createNodeRaw(new Vec3d(cx - r, y, cz), 180f, TrackNode.NodeKind.WAYPOINT);
+        TrackNode n = session.createNodeRaw(session.math().vec3d(cx, y, cz - r), 90f, TrackNode.NodeKind.WAYPOINT);
+        TrackNode e = session.createNodeRaw(session.math().vec3d(cx + r, y, cz), 0f, TrackNode.NodeKind.WAYPOINT);
+        TrackNode s = session.createNodeRaw(session.math().vec3d(cx, y, cz + r), 270f, TrackNode.NodeKind.WAYPOINT);
+        TrackNode w = session.createNodeRaw(session.math().vec3d(cx - r, y, cz), 180f, TrackNode.NodeKind.WAYPOINT);
 
         session.createEdgeRaw(n.id, e.id, k, k, TrackEdge.EdgeKind.CUSTOM, false);
         session.createEdgeRaw(e.id, s.id, k, k, TrackEdge.EdgeKind.CUSTOM, false);
@@ -55,10 +53,10 @@ public final class TrackPresets {
         double kx = BEZIER_CIRCLE_K * radX;
         double kz = BEZIER_CIRCLE_K * radZ;
 
-        TrackNode n = session.createNodeRaw(new Vec3d(cx, y, cz - radZ), 90f, TrackNode.NodeKind.WAYPOINT);
-        TrackNode e = session.createNodeRaw(new Vec3d(cx + radX, y, cz), 0f, TrackNode.NodeKind.WAYPOINT);
-        TrackNode s = session.createNodeRaw(new Vec3d(cx, y, cz + radZ), 270f, TrackNode.NodeKind.WAYPOINT);
-        TrackNode w = session.createNodeRaw(new Vec3d(cx - radX, y, cz), 180f, TrackNode.NodeKind.WAYPOINT);
+        TrackNode n = session.createNodeRaw(session.math().vec3d(cx, y, cz - radZ), 90f, TrackNode.NodeKind.WAYPOINT);
+        TrackNode e = session.createNodeRaw(session.math().vec3d(cx + radX, y, cz), 0f, TrackNode.NodeKind.WAYPOINT);
+        TrackNode s = session.createNodeRaw(session.math().vec3d(cx, y, cz + radZ), 270f, TrackNode.NodeKind.WAYPOINT);
+        TrackNode w = session.createNodeRaw(session.math().vec3d(cx - radX, y, cz), 180f, TrackNode.NodeKind.WAYPOINT);
         n.yawManuallySet = true;
         e.yawManuallySet = true;
         s.yawManuallySet = true;
@@ -95,8 +93,8 @@ public final class TrackPresets {
         double ex = sx + endOffX;
         double ez = sz + endOffZ;
 
-        TrackNode start = session.createNodeRaw(new Vec3d(sx, y, sz), 90f, TrackNode.NodeKind.ENDPOINT);
-        TrackNode end = session.createNodeRaw(new Vec3d(ex, y, ez), TrackNode.normalizeYaw(90f + (float) sweepDegrees), TrackNode.NodeKind.ENDPOINT);
+        TrackNode start = session.createNodeRaw(session.math().vec3d(sx, y, sz), 90f, TrackNode.NodeKind.ENDPOINT);
+        TrackNode end = session.createNodeRaw(session.math().vec3d(ex, y, ez), TrackNode.normalizeYaw(90f + (float) sweepDegrees), TrackNode.NodeKind.ENDPOINT);
         start.yawManuallySet = true;
         end.yawManuallySet = true;
 
@@ -121,16 +119,16 @@ public final class TrackPresets {
         double z2 = cz + halfS;
 
         // Track 1 (Eastbound 90°): A1 -> SW1 -> B1
-        TrackNode a1 = session.createNodeRaw(new Vec3d(cx - halfL, y, z1), 90f, TrackNode.NodeKind.ENDPOINT);
-        TrackNode sw1 = session.createNodeRaw(new Vec3d(cx - dx, y, z1), 90f, TrackNode.NodeKind.SWITCH_ROOT);
-        TrackNode b1 = session.createNodeRaw(new Vec3d(cx + halfL, y, z1), 90f, TrackNode.NodeKind.ENDPOINT);
+        TrackNode a1 = session.createNodeRaw(session.math().vec3d(cx - halfL, y, z1), 90f, TrackNode.NodeKind.ENDPOINT);
+        TrackNode sw1 = session.createNodeRaw(session.math().vec3d(cx - dx, y, z1), 90f, TrackNode.NodeKind.SWITCH_ROOT);
+        TrackNode b1 = session.createNodeRaw(session.math().vec3d(cx + halfL, y, z1), 90f, TrackNode.NodeKind.ENDPOINT);
         session.createEdgeRaw(a1.id, sw1.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, false);
         session.createEdgeRaw(sw1.id, b1.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, true);
 
         // Track 2 (Westbound 270°): A2 -> SW2 -> B2
-        TrackNode a2 = session.createNodeRaw(new Vec3d(cx - halfL, y, z2), 90f, TrackNode.NodeKind.ENDPOINT);
-        TrackNode sw2 = session.createNodeRaw(new Vec3d(cx + dx, y, z2), 270f, TrackNode.NodeKind.SWITCH_ROOT);
-        TrackNode b2 = session.createNodeRaw(new Vec3d(cx + halfL, y, z2), 90f, TrackNode.NodeKind.ENDPOINT);
+        TrackNode a2 = session.createNodeRaw(session.math().vec3d(cx - halfL, y, z2), 90f, TrackNode.NodeKind.ENDPOINT);
+        TrackNode sw2 = session.createNodeRaw(session.math().vec3d(cx + dx, y, z2), 270f, TrackNode.NodeKind.SWITCH_ROOT);
+        TrackNode b2 = session.createNodeRaw(session.math().vec3d(cx + halfL, y, z2), 90f, TrackNode.NodeKind.ENDPOINT);
         session.createEdgeRaw(a2.id, sw2.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, false);
         session.createEdgeRaw(sw2.id, b2.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, true);
 
@@ -156,19 +154,19 @@ public final class TrackPresets {
         double z2 = cz + halfS;
 
         // Track 1: A1 -> SW1 (East) -> SW2 (West) -> B1
-        TrackNode a1 = session.createNodeRaw(new Vec3d(cx - halfL, y, z1), 90f, TrackNode.NodeKind.ENDPOINT);
-        TrackNode sw1 = session.createNodeRaw(new Vec3d(cx - dx, y, z1), 90f, TrackNode.NodeKind.SWITCH_ROOT);
-        TrackNode sw2 = session.createNodeRaw(new Vec3d(cx + dx, y, z1), 270f, TrackNode.NodeKind.SWITCH_ROOT);
-        TrackNode b1 = session.createNodeRaw(new Vec3d(cx + halfL, y, z1), 90f, TrackNode.NodeKind.ENDPOINT);
+        TrackNode a1 = session.createNodeRaw(session.math().vec3d(cx - halfL, y, z1), 90f, TrackNode.NodeKind.ENDPOINT);
+        TrackNode sw1 = session.createNodeRaw(session.math().vec3d(cx - dx, y, z1), 90f, TrackNode.NodeKind.SWITCH_ROOT);
+        TrackNode sw2 = session.createNodeRaw(session.math().vec3d(cx + dx, y, z1), 270f, TrackNode.NodeKind.SWITCH_ROOT);
+        TrackNode b1 = session.createNodeRaw(session.math().vec3d(cx + halfL, y, z1), 90f, TrackNode.NodeKind.ENDPOINT);
         session.createEdgeRaw(a1.id, sw1.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, false);
         session.createEdgeRaw(sw1.id, sw2.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, true);
         session.createEdgeRaw(sw2.id, b1.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, true);
 
         // Track 2: A2 -> SW3 (East) -> SW4 (West) -> B2
-        TrackNode a2 = session.createNodeRaw(new Vec3d(cx - halfL, y, z2), 90f, TrackNode.NodeKind.ENDPOINT);
-        TrackNode sw3 = session.createNodeRaw(new Vec3d(cx - dx, y, z2), 90f, TrackNode.NodeKind.SWITCH_ROOT);
-        TrackNode sw4 = session.createNodeRaw(new Vec3d(cx + dx, y, z2), 270f, TrackNode.NodeKind.SWITCH_ROOT);
-        TrackNode b2 = session.createNodeRaw(new Vec3d(cx + halfL, y, z2), 90f, TrackNode.NodeKind.ENDPOINT);
+        TrackNode a2 = session.createNodeRaw(session.math().vec3d(cx - halfL, y, z2), 90f, TrackNode.NodeKind.ENDPOINT);
+        TrackNode sw3 = session.createNodeRaw(session.math().vec3d(cx - dx, y, z2), 90f, TrackNode.NodeKind.SWITCH_ROOT);
+        TrackNode sw4 = session.createNodeRaw(session.math().vec3d(cx + dx, y, z2), 270f, TrackNode.NodeKind.SWITCH_ROOT);
+        TrackNode b2 = session.createNodeRaw(session.math().vec3d(cx + halfL, y, z2), 90f, TrackNode.NodeKind.ENDPOINT);
         session.createEdgeRaw(a2.id, sw3.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, false);
         session.createEdgeRaw(sw3.id, sw4.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, true);
         session.createEdgeRaw(sw4.id, b2.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, true);
@@ -192,18 +190,18 @@ public final class TrackPresets {
         double halfS = Math.max(2.5, spacing / 2.0);
 
         // East-West pair
-        TrackNode ew1a = session.createNodeRaw(new Vec3d(cx - halfL, y, cz - halfS), 90f, TrackNode.NodeKind.ENDPOINT);
-        TrackNode ew1b = session.createNodeRaw(new Vec3d(cx + halfL, y, cz - halfS), 90f, TrackNode.NodeKind.ENDPOINT);
-        TrackNode ew2a = session.createNodeRaw(new Vec3d(cx - halfL, y, cz + halfS), 90f, TrackNode.NodeKind.ENDPOINT);
-        TrackNode ew2b = session.createNodeRaw(new Vec3d(cx + halfL, y, cz + halfS), 90f, TrackNode.NodeKind.ENDPOINT);
+        TrackNode ew1a = session.createNodeRaw(session.math().vec3d(cx - halfL, y, cz - halfS), 90f, TrackNode.NodeKind.ENDPOINT);
+        TrackNode ew1b = session.createNodeRaw(session.math().vec3d(cx + halfL, y, cz - halfS), 90f, TrackNode.NodeKind.ENDPOINT);
+        TrackNode ew2a = session.createNodeRaw(session.math().vec3d(cx - halfL, y, cz + halfS), 90f, TrackNode.NodeKind.ENDPOINT);
+        TrackNode ew2b = session.createNodeRaw(session.math().vec3d(cx + halfL, y, cz + halfS), 90f, TrackNode.NodeKind.ENDPOINT);
         session.createEdgeRaw(ew1a.id, ew1b.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, false);
         session.createEdgeRaw(ew2a.id, ew2b.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, false);
 
         // North-South pair
-        TrackNode ns1a = session.createNodeRaw(new Vec3d(cx - halfS, y, cz - halfL), 0f, TrackNode.NodeKind.ENDPOINT);
-        TrackNode ns1b = session.createNodeRaw(new Vec3d(cx - halfS, y, cz + halfL), 0f, TrackNode.NodeKind.ENDPOINT);
-        TrackNode ns2a = session.createNodeRaw(new Vec3d(cx + halfS, y, cz - halfL), 0f, TrackNode.NodeKind.ENDPOINT);
-        TrackNode ns2b = session.createNodeRaw(new Vec3d(cx + halfS, y, cz + halfL), 0f, TrackNode.NodeKind.ENDPOINT);
+        TrackNode ns1a = session.createNodeRaw(session.math().vec3d(cx - halfS, y, cz - halfL), 0f, TrackNode.NodeKind.ENDPOINT);
+        TrackNode ns1b = session.createNodeRaw(session.math().vec3d(cx - halfS, y, cz + halfL), 0f, TrackNode.NodeKind.ENDPOINT);
+        TrackNode ns2a = session.createNodeRaw(session.math().vec3d(cx + halfS, y, cz - halfL), 0f, TrackNode.NodeKind.ENDPOINT);
+        TrackNode ns2b = session.createNodeRaw(session.math().vec3d(cx + halfS, y, cz + halfL), 0f, TrackNode.NodeKind.ENDPOINT);
         session.createEdgeRaw(ns1a.id, ns1b.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, false);
         session.createEdgeRaw(ns2a.id, ns2b.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, false);
 
@@ -238,14 +236,14 @@ public final class TrackPresets {
 
         for (int i = 0; i < count; i++) {
             double zi = zStart + i * stepZ;
-            TrackNode entry = session.createNodeRaw(new Vec3d(i == 0 ? xStart : xCursor, y, zi), 90f, TrackNode.NodeKind.ENDPOINT);
-            TrackNode end = session.createNodeRaw(new Vec3d(xEnd, y, zi), 90f, TrackNode.NodeKind.ENDPOINT);
+            TrackNode entry = session.createNodeRaw(session.math().vec3d(i == 0 ? xStart : xCursor, y, zi), 90f, TrackNode.NodeKind.ENDPOINT);
+            TrackNode end = session.createNodeRaw(session.math().vec3d(xEnd, y, zi), 90f, TrackNode.NodeKind.ENDPOINT);
             createdIds.add(entry.id);
             createdIds.add(end.id);
 
             if (i < count - 1) {
                 double swX = (i == 0) ? xCursor : (xCursor + stubBeforeNextSw);
-                TrackNode sw = session.createNodeRaw(new Vec3d(swX, y, zi), 90f, TrackNode.NodeKind.SWITCH_ROOT);
+                TrackNode sw = session.createNodeRaw(session.math().vec3d(swX, y, zi), 90f, TrackNode.NodeKind.SWITCH_ROOT);
                 createdIds.add(sw.id);
                 session.createEdgeRaw(entry.id, sw.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, false);
                 session.createEdgeRaw(sw.id, end.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, true);
