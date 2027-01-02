@@ -12,6 +12,9 @@ import cam72cam.mod.text.PlayerMessage;
 import cam72cam.mod.world.World;
 import com.irtrackstudio.adapters.math.NeoForgeMathAdapter;
 import com.irtrackstudio.adapters.rail.NeoForgeRailAdapter;
+import com.irtrackstudio.adapters.rail.NeoForgeRailInfo;
+import com.irtrackstudio.adapters.server.NeoForgeServerPlayer;
+import com.irtrackstudio.adapters.world.NeoForgeServerWorld;
 import irstudio.core.adapters.math.IVec3i;
 import irstudio.core.graph.CompiledPiece;
 import irstudio.core.graph.TrackGraphSession;
@@ -52,7 +55,7 @@ public class NeoForgeCommitGraphPacket extends Packet {
             entry.setBoolean("attach", piece.attachToParentSwitch());
             try {
                 TagCompound holderTag = new TagCompound();
-                TagSerializer.serialize(holderTag, new InfoHolder((RailInfo) piece.info().nativeHandle()));
+                TagSerializer.serialize(holderTag, new InfoHolder(((NeoForgeRailInfo) piece.info()).nativeRailInfo()));
                 entry.set("infoHolder", holderTag);
             } catch (SerializationException e) {
                 throw new RuntimeException("Failed to serialize RailInfo", e);
@@ -110,7 +113,7 @@ public class NeoForgeCommitGraphPacket extends Packet {
         int batchCount = payload.hasKey("batchCount") ? payload.getInteger("batchCount") : 1;
         int gradeOrd = payload.hasKey("gradeMode") ? payload.getInteger("gradeMode") : 0;
         TrackGraphSession.GradeMode gradeMode = TrackGraphSession.GradeMode.fromOrdinal(gradeOrd);
-        ServerBuildQueue.receiveBatch(player, world, batchId, batchIndex, batchCount, pieces, gradeMode);
+        ServerBuildQueue.receiveBatch(new NeoForgeServerPlayer(player), new NeoForgeServerWorld(world), batchId, batchIndex, batchCount, pieces, gradeMode);
     }
 
     private static class InfoHolder {

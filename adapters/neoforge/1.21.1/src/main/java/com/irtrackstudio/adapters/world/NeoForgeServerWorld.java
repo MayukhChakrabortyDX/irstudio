@@ -1,14 +1,18 @@
 package com.irtrackstudio.adapters.world;
 
+import cam72cam.mod.world.World;
 import irstudio.core.adapters.world.IGradingPalette;
 import irstudio.core.adapters.world.IServerWorld;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+
+import java.util.Objects;
 
 /**
  * NeoForge 1.21.1 implementation of {@link IServerWorld}.
@@ -37,11 +41,17 @@ public final class NeoForgeServerWorld implements IServerWorld {
             Blocks.STONE.defaultBlockState()
     );
 
+    private final World umcWorld;
     private final ServerLevel level;
     private final BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
 
-    public NeoForgeServerWorld(ServerLevel level) {
-        this.level = level;
+    public NeoForgeServerWorld(World umcWorld) {
+        this.umcWorld = Objects.requireNonNull(umcWorld, "umcWorld");
+        this.level = (umcWorld.internal instanceof ServerLevel sl) ? sl : null;
+    }
+
+    public World umcWorld() {
+        return umcWorld;
     }
 
     @Override
@@ -157,6 +167,30 @@ public final class NeoForgeServerWorld implements IServerWorld {
     public void setDeepFill(int wx, int y, int wz, IGradingPalette palette) {
         mpos.set(wx, y, wz);
         level.setBlock(mpos, ((NeoForgeGradingPalette) palette).deepFill(), BLOCK_FLAGS);
+    }
+
+    @Override
+    public boolean canGradeTerrain() {
+        return level != null;
+    }
+
+    @Override
+    public boolean isChunkForced(int cx, int cz) {
+        return level != null && level.getForcedChunks().contains(ChunkPos.asLong(cx, cz));
+    }
+
+    @Override
+    public void setChunkForced(int cx, int cz, boolean forced) {
+        if (level != null) {
+            level.setChunkForced(cx, cz, forced);
+        }
+    }
+
+    @Override
+    public void loadChunk(int cx, int cz) {
+        if (level != null) {
+            level.getChunk(cx, cz);
+        }
     }
 
     private static boolean isRailBlock(BlockState st) {

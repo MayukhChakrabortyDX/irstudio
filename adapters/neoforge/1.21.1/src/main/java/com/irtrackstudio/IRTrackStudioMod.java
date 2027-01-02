@@ -14,8 +14,8 @@ import com.irtrackstudio.adapters.gui.NeoForgeGuiAdapter;
 import com.irtrackstudio.adapters.math.NeoForgeMathAdapter;
 import com.irtrackstudio.adapters.net.NeoForgeNetworkAdapter;
 import com.irtrackstudio.adapters.rail.NeoForgeRailAdapter;
+import com.irtrackstudio.adapters.server.NeoForgeServerAdapter;
 import com.irtrackstudio.adapters.world.NeoForgeClientWorldAdapter;
-import com.irtrackstudio.adapters.world.NeoForgeServerWorldAdapter;
 import irstudio.core.editor.MapRegionCache;
 import irstudio.core.editor.MeasureGuideStore;
 import irstudio.core.editor.StudioGuiScale;
@@ -44,7 +44,7 @@ public class IRTrackStudioMod extends ModCore.Mod {
     public void commonEvent(ModEvent event) {
         if (event == ModEvent.CONSTRUCT) {
             GraphCommitService.init(NeoForgeNetworkAdapter.INSTANCE);
-            ServerBuildQueue.init(NeoForgeMathAdapter.INSTANCE, NeoForgeServerWorldAdapter.INSTANCE, NeoForgeNetworkAdapter.INSTANCE);
+            ServerBuildQueue.init(NeoForgeMathAdapter.INSTANCE, NeoForgeNetworkAdapter.INSTANCE, NeoForgeServerAdapter.INSTANCE);
             NeoForgeNetworkAdapter.INSTANCE.registerPackets();
         }
     }

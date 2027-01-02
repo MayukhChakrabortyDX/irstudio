@@ -1,10 +1,11 @@
 package com.irtrackstudio.adapters.net;
 
-import cam72cam.mod.entity.Player;
 import cam72cam.mod.net.Packet;
 import cam72cam.mod.net.PacketDirection;
+import com.irtrackstudio.adapters.server.NeoForgeServerPlayer;
 import irstudio.core.adapters.math.IVec3i;
 import irstudio.core.adapters.net.INetworkAdapter;
+import irstudio.core.adapters.server.IServerPlayer;
 import irstudio.core.graph.CompiledPiece;
 import irstudio.core.graph.TrackGraphSession;
 
@@ -33,7 +34,7 @@ public final class NeoForgeNetworkAdapter implements INetworkAdapter {
     }
 
     @Override
-    public void sendBuildResult(Object targetPlayer, boolean success, IVec3i blockedPos) {
-        new NeoForgeBuildResultPacket(success, blockedPos).sendToPlayer((Player) targetPlayer);
+    public void sendBuildResult(IServerPlayer targetPlayer, boolean success, IVec3i blockedPos) {
+        new NeoForgeBuildResultPacket(success, blockedPos).sendToPlayer(((NeoForgeServerPlayer) targetPlayer).umcPlayer());
     }
 }

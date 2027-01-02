@@ -31,4 +31,12 @@ public interface IServerWorld {
     void setSubFill(int wx, int y, int wz, IGradingPalette palette);
 
     void setDeepFill(int wx, int y, int wz, IGradingPalette palette);
+
+    boolean canGradeTerrain();
+
+    boolean isChunkForced(int cx, int cz);
+
+    void setChunkForced(int cx, int cz, boolean forced);
+
+    void loadChunk(int cx, int cz);
 }

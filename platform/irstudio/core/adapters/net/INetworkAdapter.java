@@ -1,6 +1,7 @@
 package irstudio.core.adapters.net;
 
 import irstudio.core.adapters.math.IVec3i;
+import irstudio.core.adapters.server.IServerPlayer;
 import irstudio.core.graph.CompiledPiece;
 import irstudio.core.graph.TrackGraphSession;
 
@@ -16,12 +17,11 @@ public interface INetworkAdapter {
     );
 
     /**
-     * Sends a build result packet to a server-side player handle.
-     * {@code targetPlayer} will be narrowed to {@code IServerPlayer} in the {@code server} pass.
+     * Sends a build result packet to a server-side player.
      */
-    void sendBuildResult(Object targetPlayer, boolean success, IVec3i blockedPos);
+    void sendBuildResult(IServerPlayer targetPlayer, boolean success, IVec3i blockedPos);
 
-    default void sendBuildResult(Object targetPlayer, boolean success) {
+    default void sendBuildResult(IServerPlayer targetPlayer, boolean success) {
         sendBuildResult(targetPlayer, success, null);
     }
 }

@@ -25,9 +25,4 @@ public interface IRailInfo {
     float endYaw();
 
     IVec3d endControl();
-
-    /**
-     * Temporary bridge returning the underlying native RailInfo until the net/server adapter passes.
-     */
-    Object nativeHandle();
 }

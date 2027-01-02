@@ -75,8 +75,7 @@ public final class NeoForgeRailInfo implements IRailInfo {
         return delegate.customInfo != null ? CamVec3d.wrap(delegate.customInfo.control) : null;
     }
 
-    @Override
-    public Object nativeHandle() {
+    public RailInfo nativeRailInfo() {
         return delegate;
     }
 }
