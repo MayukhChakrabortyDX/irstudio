@@ -350,7 +350,88 @@ public class MapRegionCache {
         }
     }
 
-    private record TileSnapshot(int rx, int rz, int[] chunkIndices, int[] chunkColors, short[] chunkHeights, short[] chunkGroundHeights, byte[] chunkWaterDepth) {
+    private static final class TileSnapshot {
+        private final int rx;
+        private final int rz;
+        private final int[] chunkIndices;
+        private final int[] chunkColors;
+        private final short[] chunkHeights;
+        private final short[] chunkGroundHeights;
+        private final byte[] chunkWaterDepth;
+
+        private TileSnapshot(int rx, int rz, int[] chunkIndices, int[] chunkColors, short[] chunkHeights, short[] chunkGroundHeights, byte[] chunkWaterDepth) {
+            this.rx = rx;
+            this.rz = rz;
+            this.chunkIndices = chunkIndices;
+            this.chunkColors = chunkColors;
+            this.chunkHeights = chunkHeights;
+            this.chunkGroundHeights = chunkGroundHeights;
+            this.chunkWaterDepth = chunkWaterDepth;
+        }
+
+        private int rx() {
+            return rx;
+        }
+
+        private int rz() {
+            return rz;
+        }
+
+        private int[] chunkIndices() {
+            return chunkIndices;
+        }
+
+        private int[] chunkColors() {
+            return chunkColors;
+        }
+
+        private short[] chunkHeights() {
+            return chunkHeights;
+        }
+
+        private short[] chunkGroundHeights() {
+            return chunkGroundHeights;
+        }
+
+        private byte[] chunkWaterDepth() {
+            return chunkWaterDepth;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof TileSnapshot)) return false;
+            TileSnapshot that = (TileSnapshot) o;
+            return rx == that.rx
+                    && rz == that.rz
+                    && Arrays.equals(chunkIndices, that.chunkIndices)
+                    && Arrays.equals(chunkColors, that.chunkColors)
+                    && Arrays.equals(chunkHeights, that.chunkHeights)
+                    && Arrays.equals(chunkGroundHeights, that.chunkGroundHeights)
+                    && Arrays.equals(chunkWaterDepth, that.chunkWaterDepth);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hash(rx, rz);
+            result = 31 * result + Arrays.hashCode(chunkIndices);
+            result = 31 * result + Arrays.hashCode(chunkColors);
+            result = 31 * result + Arrays.hashCode(chunkHeights);
+            result = 31 * result + Arrays.hashCode(chunkGroundHeights);
+            result = 31 * result + Arrays.hashCode(chunkWaterDepth);
+            return result;
+        }
+
+        @Override
+        public String toString() {
+            return "TileSnapshot[rx=" + rx
+                    + ", rz=" + rz
+                    + ", chunkIndices=" + Arrays.toString(chunkIndices)
+                    + ", chunkColors=" + Arrays.toString(chunkColors)
+                    + ", chunkHeights=" + Arrays.toString(chunkHeights)
+                    + ", chunkGroundHeights=" + Arrays.toString(chunkGroundHeights)
+                    + ", chunkWaterDepth=" + Arrays.toString(chunkWaterDepth) + "]";
+        }
     }
 
     private final Map<Long, RegionTile> tiles = new HashMap<>();

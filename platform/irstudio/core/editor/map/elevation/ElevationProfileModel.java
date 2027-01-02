@@ -11,24 +11,191 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 public final class ElevationProfileModel {
-    public record ProfileNodeMarker(
-            int nodeId,
-            double s,
-            double trackY,
-            double groundY,
-            double worldX,
-            double worldZ,
-            TrackNode.NodeKind kind,
-            boolean selected,
-            int screenX,
-            int screenY
-    ) {
+    public static final class ProfileNodeMarker {
+        private final int nodeId;
+        private final double s;
+        private final double trackY;
+        private final double groundY;
+        private final double worldX;
+        private final double worldZ;
+        private final TrackNode.NodeKind kind;
+        private final boolean selected;
+        private final int screenX;
+        private final int screenY;
+
+        public ProfileNodeMarker(
+                int nodeId,
+                double s,
+                double trackY,
+                double groundY,
+                double worldX,
+                double worldZ,
+                TrackNode.NodeKind kind,
+                boolean selected,
+                int screenX,
+                int screenY
+        ) {
+            this.nodeId = nodeId;
+            this.s = s;
+            this.trackY = trackY;
+            this.groundY = groundY;
+            this.worldX = worldX;
+            this.worldZ = worldZ;
+            this.kind = kind;
+            this.selected = selected;
+            this.screenX = screenX;
+            this.screenY = screenY;
+        }
+
+        public int nodeId() {
+            return nodeId;
+        }
+
+        public double s() {
+            return s;
+        }
+
+        public double trackY() {
+            return trackY;
+        }
+
+        public double groundY() {
+            return groundY;
+        }
+
+        public double worldX() {
+            return worldX;
+        }
+
+        public double worldZ() {
+            return worldZ;
+        }
+
+        public TrackNode.NodeKind kind() {
+            return kind;
+        }
+
+        public boolean selected() {
+            return selected;
+        }
+
+        public int screenX() {
+            return screenX;
+        }
+
+        public int screenY() {
+            return screenY;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof ProfileNodeMarker)) return false;
+            ProfileNodeMarker that = (ProfileNodeMarker) o;
+            return nodeId == that.nodeId
+                    && Double.compare(that.s, s) == 0
+                    && Double.compare(that.trackY, trackY) == 0
+                    && Double.compare(that.groundY, groundY) == 0
+                    && Double.compare(that.worldX, worldX) == 0
+                    && Double.compare(that.worldZ, worldZ) == 0
+                    && selected == that.selected
+                    && screenX == that.screenX
+                    && screenY == that.screenY
+                    && Objects.equals(kind, that.kind);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(nodeId, s, trackY, groundY, worldX, worldZ, kind, selected, screenX, screenY);
+        }
+
+        @Override
+        public String toString() {
+            return "ProfileNodeMarker[nodeId=" + nodeId
+                    + ", s=" + s
+                    + ", trackY=" + trackY
+                    + ", groundY=" + groundY
+                    + ", worldX=" + worldX
+                    + ", worldZ=" + worldZ
+                    + ", kind=" + kind
+                    + ", selected=" + selected
+                    + ", screenX=" + screenX
+                    + ", screenY=" + screenY + "]";
+        }
     }
 
-    public record ProfileBtn(int x0, int y0, int w, int h, String id, String label) {
+    public static final class ProfileBtn {
+        private final int x0;
+        private final int y0;
+        private final int w;
+        private final int h;
+        private final String id;
+        private final String label;
+
+        public ProfileBtn(int x0, int y0, int w, int h, String id, String label) {
+            this.x0 = x0;
+            this.y0 = y0;
+            this.w = w;
+            this.h = h;
+            this.id = id;
+            this.label = label;
+        }
+
+        public int x0() {
+            return x0;
+        }
+
+        public int y0() {
+            return y0;
+        }
+
+        public int w() {
+            return w;
+        }
+
+        public int h() {
+            return h;
+        }
+
+        public String id() {
+            return id;
+        }
+
+        public String label() {
+            return label;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof ProfileBtn)) return false;
+            ProfileBtn that = (ProfileBtn) o;
+            return x0 == that.x0
+                    && y0 == that.y0
+                    && w == that.w
+                    && h == that.h
+                    && Objects.equals(id, that.id)
+                    && Objects.equals(label, that.label);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(x0, y0, w, h, id, label);
+        }
+
+        @Override
+        public String toString() {
+            return "ProfileBtn[x0=" + x0
+                    + ", y0=" + y0
+                    + ", w=" + w
+                    + ", h=" + h
+                    + ", id=" + id
+                    + ", label=" + label + "]";
+        }
     }
 
     public boolean profileVisible = false;

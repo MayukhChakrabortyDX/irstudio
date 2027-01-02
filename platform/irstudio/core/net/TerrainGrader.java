@@ -15,6 +15,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Civil-engineering Cut-and-Fill terrain grader for Track Studio:
@@ -29,7 +30,66 @@ public final class TerrainGrader {
     private TerrainGrader() {
     }
 
-    public record ColumnTask(int wx, int wz, int fillY, int cutY, boolean isRoadbed) {
+    public static final class ColumnTask {
+        private final int wx;
+        private final int wz;
+        private final int fillY;
+        private final int cutY;
+        private final boolean isRoadbed;
+
+        public ColumnTask(int wx, int wz, int fillY, int cutY, boolean isRoadbed) {
+            this.wx = wx;
+            this.wz = wz;
+            this.fillY = fillY;
+            this.cutY = cutY;
+            this.isRoadbed = isRoadbed;
+        }
+
+        public int wx() {
+            return wx;
+        }
+
+        public int wz() {
+            return wz;
+        }
+
+        public int fillY() {
+            return fillY;
+        }
+
+        public int cutY() {
+            return cutY;
+        }
+
+        public boolean isRoadbed() {
+            return isRoadbed;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof ColumnTask)) return false;
+            ColumnTask that = (ColumnTask) o;
+            return wx == that.wx
+                    && wz == that.wz
+                    && fillY == that.fillY
+                    && cutY == that.cutY
+                    && isRoadbed == that.isRoadbed;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(wx, wz, fillY, cutY, isRoadbed);
+        }
+
+        @Override
+        public String toString() {
+            return "ColumnTask[wx=" + wx
+                    + ", wz=" + wz
+                    + ", fillY=" + fillY
+                    + ", cutY=" + cutY
+                    + ", isRoadbed=" + isRoadbed + "]";
+        }
     }
 
     private static final class MutableCol {

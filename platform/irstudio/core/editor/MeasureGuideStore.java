@@ -224,16 +224,234 @@ public final class MeasureGuideStore {
         PROTRACTOR_RAY
     }
 
-    public record HandleHit(HandleKind kind, int id, IVec3d hitPos) {
+    public static final class HandleHit {
+        private final HandleKind kind;
+        private final int id;
+        private final IVec3d hitPos;
+
+        public HandleHit(HandleKind kind, int id, IVec3d hitPos) {
+            this.kind = kind;
+            this.id = id;
+            this.hitPos = hitPos;
+        }
+
+        public HandleKind kind() {
+            return kind;
+        }
+
+        public int id() {
+            return id;
+        }
+
+        public IVec3d hitPos() {
+            return hitPos;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof HandleHit)) return false;
+            HandleHit that = (HandleHit) o;
+            return id == that.id
+                    && Objects.equals(kind, that.kind)
+                    && Objects.equals(hitPos, that.hitPos);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(kind, id, hitPos);
+        }
+
+        @Override
+        public String toString() {
+            return "HandleHit[kind=" + kind + ", id=" + id + ", hitPos=" + hitPos + "]";
+        }
     }
 
-    public record RimSnap(IVec3d point, IVec3d center, double radius, float radialYaw, float tangentYaw, int protractorId) {
+    public static final class RimSnap {
+        private final IVec3d point;
+        private final IVec3d center;
+        private final double radius;
+        private final float radialYaw;
+        private final float tangentYaw;
+        private final int protractorId;
+
+        public RimSnap(IVec3d point, IVec3d center, double radius, float radialYaw, float tangentYaw, int protractorId) {
+            this.point = point;
+            this.center = center;
+            this.radius = radius;
+            this.radialYaw = radialYaw;
+            this.tangentYaw = tangentYaw;
+            this.protractorId = protractorId;
+        }
+
+        public IVec3d point() {
+            return point;
+        }
+
+        public IVec3d center() {
+            return center;
+        }
+
+        public double radius() {
+            return radius;
+        }
+
+        public float radialYaw() {
+            return radialYaw;
+        }
+
+        public float tangentYaw() {
+            return tangentYaw;
+        }
+
+        public int protractorId() {
+            return protractorId;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof RimSnap)) return false;
+            RimSnap that = (RimSnap) o;
+            return Double.compare(that.radius, radius) == 0
+                    && Float.compare(that.radialYaw, radialYaw) == 0
+                    && Float.compare(that.tangentYaw, tangentYaw) == 0
+                    && protractorId == that.protractorId
+                    && Objects.equals(point, that.point)
+                    && Objects.equals(center, that.center);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(point, center, radius, radialYaw, tangentYaw, protractorId);
+        }
+
+        @Override
+        public String toString() {
+            return "RimSnap[point=" + point
+                    + ", center=" + center
+                    + ", radius=" + radius
+                    + ", radialYaw=" + radialYaw
+                    + ", tangentYaw=" + tangentYaw
+                    + ", protractorId=" + protractorId + "]";
+        }
     }
 
-    public record DiameterLineSnap(IVec3d point, IVec3d refCenter, float axisYaw, int protractorId) {
+    public static final class DiameterLineSnap {
+        private final IVec3d point;
+        private final IVec3d refCenter;
+        private final float axisYaw;
+        private final int protractorId;
+
+        public DiameterLineSnap(IVec3d point, IVec3d refCenter, float axisYaw, int protractorId) {
+            this.point = point;
+            this.refCenter = refCenter;
+            this.axisYaw = axisYaw;
+            this.protractorId = protractorId;
+        }
+
+        public IVec3d point() {
+            return point;
+        }
+
+        public IVec3d refCenter() {
+            return refCenter;
+        }
+
+        public float axisYaw() {
+            return axisYaw;
+        }
+
+        public int protractorId() {
+            return protractorId;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof DiameterLineSnap)) return false;
+            DiameterLineSnap that = (DiameterLineSnap) o;
+            return Float.compare(that.axisYaw, axisYaw) == 0
+                    && protractorId == that.protractorId
+                    && Objects.equals(point, that.point)
+                    && Objects.equals(refCenter, that.refCenter);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(point, refCenter, axisYaw, protractorId);
+        }
+
+        @Override
+        public String toString() {
+            return "DiameterLineSnap[point=" + point
+                    + ", refCenter=" + refCenter
+                    + ", axisYaw=" + axisYaw
+                    + ", protractorId=" + protractorId + "]";
+        }
     }
 
-    public record TangentRadiusSnap(double radius, IVec3d touchPoint, IVec3d refCenter, boolean external, int protractorId) {
+    public static final class TangentRadiusSnap {
+        private final double radius;
+        private final IVec3d touchPoint;
+        private final IVec3d refCenter;
+        private final boolean external;
+        private final int protractorId;
+
+        public TangentRadiusSnap(double radius, IVec3d touchPoint, IVec3d refCenter, boolean external, int protractorId) {
+            this.radius = radius;
+            this.touchPoint = touchPoint;
+            this.refCenter = refCenter;
+            this.external = external;
+            this.protractorId = protractorId;
+        }
+
+        public double radius() {
+            return radius;
+        }
+
+        public IVec3d touchPoint() {
+            return touchPoint;
+        }
+
+        public IVec3d refCenter() {
+            return refCenter;
+        }
+
+        public boolean external() {
+            return external;
+        }
+
+        public int protractorId() {
+            return protractorId;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof TangentRadiusSnap)) return false;
+            TangentRadiusSnap that = (TangentRadiusSnap) o;
+            return Double.compare(that.radius, radius) == 0
+                    && external == that.external
+                    && protractorId == that.protractorId
+                    && Objects.equals(touchPoint, that.touchPoint)
+                    && Objects.equals(refCenter, that.refCenter);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(radius, touchPoint, refCenter, external, protractorId);
+        }
+
+        @Override
+        public String toString() {
+            return "TangentRadiusSnap[radius=" + radius
+                    + ", touchPoint=" + touchPoint
+                    + ", refCenter=" + refCenter
+                    + ", external=" + external
+                    + ", protractorId=" + protractorId + "]";
+        }
     }
 
     private final Map<Integer, MeasureRuler> rulers = new LinkedHashMap<>();

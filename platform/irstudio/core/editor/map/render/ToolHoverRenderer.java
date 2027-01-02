@@ -18,6 +18,7 @@ import irstudio.core.graph.TrackNode;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 public final class ToolHoverRenderer {
     private static final int COLOR_RUBBER_BAND = 0xDDFFE066;
@@ -26,12 +27,63 @@ public final class ToolHoverRenderer {
     private static final int COLOR_HANDLE = 0xFFFFAA22;
     private static final int COLOR_WELD = 0xFF44FF88;
 
-    public record HoverResult(
-            List<IVec3d> activeProfilePts,
-            IVec3d guidePreviewWorld,
-            GuideSnapEngine.ProtractorArmSnap guidePreviewArm,
-            GuideSnapEngine.EdgeArcCenterPreview edgeCenterPreview
-    ) {
+    public static final class HoverResult {
+        private final List<IVec3d> activeProfilePts;
+        private final IVec3d guidePreviewWorld;
+        private final GuideSnapEngine.ProtractorArmSnap guidePreviewArm;
+        private final GuideSnapEngine.EdgeArcCenterPreview edgeCenterPreview;
+
+        public HoverResult(
+                List<IVec3d> activeProfilePts,
+                IVec3d guidePreviewWorld,
+                GuideSnapEngine.ProtractorArmSnap guidePreviewArm,
+                GuideSnapEngine.EdgeArcCenterPreview edgeCenterPreview
+        ) {
+            this.activeProfilePts = activeProfilePts;
+            this.guidePreviewWorld = guidePreviewWorld;
+            this.guidePreviewArm = guidePreviewArm;
+            this.edgeCenterPreview = edgeCenterPreview;
+        }
+
+        public List<IVec3d> activeProfilePts() {
+            return activeProfilePts;
+        }
+
+        public IVec3d guidePreviewWorld() {
+            return guidePreviewWorld;
+        }
+
+        public GuideSnapEngine.ProtractorArmSnap guidePreviewArm() {
+            return guidePreviewArm;
+        }
+
+        public GuideSnapEngine.EdgeArcCenterPreview edgeCenterPreview() {
+            return edgeCenterPreview;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof HoverResult)) return false;
+            HoverResult that = (HoverResult) o;
+            return Objects.equals(activeProfilePts, that.activeProfilePts)
+                    && Objects.equals(guidePreviewWorld, that.guidePreviewWorld)
+                    && Objects.equals(guidePreviewArm, that.guidePreviewArm)
+                    && Objects.equals(edgeCenterPreview, that.edgeCenterPreview);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(activeProfilePts, guidePreviewWorld, guidePreviewArm, edgeCenterPreview);
+        }
+
+        @Override
+        public String toString() {
+            return "HoverResult[activeProfilePts=" + activeProfilePts
+                    + ", guidePreviewWorld=" + guidePreviewWorld
+                    + ", guidePreviewArm=" + guidePreviewArm
+                    + ", edgeCenterPreview=" + edgeCenterPreview + "]";
+        }
     }
 
     private final TrackMapScreen screen;

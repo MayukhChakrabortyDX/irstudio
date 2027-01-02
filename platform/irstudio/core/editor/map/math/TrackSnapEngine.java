@@ -11,8 +11,61 @@ import irstudio.core.graph.TrackEdge;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
 
+import java.util.Objects;
+
 public final class TrackSnapEngine {
-    public record HandleGuideSnap(float yaw, String badge, IVec3d guideSegA, IVec3d guideSegB) {
+    public static final class HandleGuideSnap {
+        private final float yaw;
+        private final String badge;
+        private final IVec3d guideSegA;
+        private final IVec3d guideSegB;
+
+        public HandleGuideSnap(float yaw, String badge, IVec3d guideSegA, IVec3d guideSegB) {
+            this.yaw = yaw;
+            this.badge = badge;
+            this.guideSegA = guideSegA;
+            this.guideSegB = guideSegB;
+        }
+
+        public float yaw() {
+            return yaw;
+        }
+
+        public String badge() {
+            return badge;
+        }
+
+        public IVec3d guideSegA() {
+            return guideSegA;
+        }
+
+        public IVec3d guideSegB() {
+            return guideSegB;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof HandleGuideSnap)) return false;
+            HandleGuideSnap that = (HandleGuideSnap) o;
+            return Float.compare(that.yaw, yaw) == 0
+                    && Objects.equals(badge, that.badge)
+                    && Objects.equals(guideSegA, that.guideSegA)
+                    && Objects.equals(guideSegB, that.guideSegB);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(yaw, badge, guideSegA, guideSegB);
+        }
+
+        @Override
+        public String toString() {
+            return "HandleGuideSnap[yaw=" + yaw
+                    + ", badge=" + badge
+                    + ", guideSegA=" + guideSegA
+                    + ", guideSegB=" + guideSegB + "]";
+        }
     }
 
     private final IMathAdapter math;

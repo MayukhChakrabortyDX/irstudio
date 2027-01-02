@@ -9,11 +9,98 @@ import irstudio.core.editor.MeasureGuideStore;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
 
+import java.util.Objects;
+
 public final class GuideSnapEngine {
-    public record ProtractorArmSnap(double radius, float yaw) {
+    public static final class ProtractorArmSnap {
+        private final double radius;
+        private final float yaw;
+
+        public ProtractorArmSnap(double radius, float yaw) {
+            this.radius = radius;
+            this.yaw = yaw;
+        }
+
+        public double radius() {
+            return radius;
+        }
+
+        public float yaw() {
+            return yaw;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof ProtractorArmSnap)) return false;
+            ProtractorArmSnap that = (ProtractorArmSnap) o;
+            return Double.compare(that.radius, radius) == 0
+                    && Float.compare(that.yaw, yaw) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(radius, yaw);
+        }
+
+        @Override
+        public String toString() {
+            return "ProtractorArmSnap[radius=" + radius + ", yaw=" + yaw + "]";
+        }
     }
 
-    public record EdgeArcCenterPreview(IVec3d center, double radius, float baseYaw, boolean tangentLocked) {
+    public static final class EdgeArcCenterPreview {
+        private final IVec3d center;
+        private final double radius;
+        private final float baseYaw;
+        private final boolean tangentLocked;
+
+        public EdgeArcCenterPreview(IVec3d center, double radius, float baseYaw, boolean tangentLocked) {
+            this.center = center;
+            this.radius = radius;
+            this.baseYaw = baseYaw;
+            this.tangentLocked = tangentLocked;
+        }
+
+        public IVec3d center() {
+            return center;
+        }
+
+        public double radius() {
+            return radius;
+        }
+
+        public float baseYaw() {
+            return baseYaw;
+        }
+
+        public boolean tangentLocked() {
+            return tangentLocked;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof EdgeArcCenterPreview)) return false;
+            EdgeArcCenterPreview that = (EdgeArcCenterPreview) o;
+            return Double.compare(that.radius, radius) == 0
+                    && Float.compare(that.baseYaw, baseYaw) == 0
+                    && tangentLocked == that.tangentLocked
+                    && Objects.equals(center, that.center);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(center, radius, baseYaw, tangentLocked);
+        }
+
+        @Override
+        public String toString() {
+            return "EdgeArcCenterPreview[center=" + center
+                    + ", radius=" + radius
+                    + ", baseYaw=" + baseYaw
+                    + ", tangentLocked=" + tangentLocked + "]";
+        }
     }
 
     private final IMathAdapter math;

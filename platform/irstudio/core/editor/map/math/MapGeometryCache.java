@@ -12,24 +12,148 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public final class MapGeometryCache {
     public static final int COLOR_EDGE_STRAIGHT = 0xFFF2F6FA;
     public static final int COLOR_EDGE_CUSTOM = 0xFF3CE0FF;
     public static final int COLOR_EDGE_SWITCH = 0xFFFF55DC;
 
-    public record CachedEdge(
-            TrackEdge edge,
-            List<IVec3d> pts,
-            List<IVec3d> leftRail,
-            List<IVec3d> rightRail,
-            List<IVec3d> leftBed,
-            List<IVec3d> rightBed,
-            double minX, double maxX, double minZ, double maxZ,
-            TrackCurveMath.CurveMetrics metrics,
-            int railColor,
-            boolean isTurnout
-    ) {
+    public static final class CachedEdge {
+        private final TrackEdge edge;
+        private final List<IVec3d> pts;
+        private final List<IVec3d> leftRail;
+        private final List<IVec3d> rightRail;
+        private final List<IVec3d> leftBed;
+        private final List<IVec3d> rightBed;
+        private final double minX;
+        private final double maxX;
+        private final double minZ;
+        private final double maxZ;
+        private final TrackCurveMath.CurveMetrics metrics;
+        private final int railColor;
+        private final boolean isTurnout;
+
+        public CachedEdge(
+                TrackEdge edge,
+                List<IVec3d> pts,
+                List<IVec3d> leftRail,
+                List<IVec3d> rightRail,
+                List<IVec3d> leftBed,
+                List<IVec3d> rightBed,
+                double minX, double maxX, double minZ, double maxZ,
+                TrackCurveMath.CurveMetrics metrics,
+                int railColor,
+                boolean isTurnout
+        ) {
+            this.edge = edge;
+            this.pts = pts;
+            this.leftRail = leftRail;
+            this.rightRail = rightRail;
+            this.leftBed = leftBed;
+            this.rightBed = rightBed;
+            this.minX = minX;
+            this.maxX = maxX;
+            this.minZ = minZ;
+            this.maxZ = maxZ;
+            this.metrics = metrics;
+            this.railColor = railColor;
+            this.isTurnout = isTurnout;
+        }
+
+        public TrackEdge edge() {
+            return edge;
+        }
+
+        public List<IVec3d> pts() {
+            return pts;
+        }
+
+        public List<IVec3d> leftRail() {
+            return leftRail;
+        }
+
+        public List<IVec3d> rightRail() {
+            return rightRail;
+        }
+
+        public List<IVec3d> leftBed() {
+            return leftBed;
+        }
+
+        public List<IVec3d> rightBed() {
+            return rightBed;
+        }
+
+        public double minX() {
+            return minX;
+        }
+
+        public double maxX() {
+            return maxX;
+        }
+
+        public double minZ() {
+            return minZ;
+        }
+
+        public double maxZ() {
+            return maxZ;
+        }
+
+        public TrackCurveMath.CurveMetrics metrics() {
+            return metrics;
+        }
+
+        public int railColor() {
+            return railColor;
+        }
+
+        public boolean isTurnout() {
+            return isTurnout;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof CachedEdge)) return false;
+            CachedEdge that = (CachedEdge) o;
+            return Double.compare(that.minX, minX) == 0
+                    && Double.compare(that.maxX, maxX) == 0
+                    && Double.compare(that.minZ, minZ) == 0
+                    && Double.compare(that.maxZ, maxZ) == 0
+                    && railColor == that.railColor
+                    && isTurnout == that.isTurnout
+                    && Objects.equals(edge, that.edge)
+                    && Objects.equals(pts, that.pts)
+                    && Objects.equals(leftRail, that.leftRail)
+                    && Objects.equals(rightRail, that.rightRail)
+                    && Objects.equals(leftBed, that.leftBed)
+                    && Objects.equals(rightBed, that.rightBed)
+                    && Objects.equals(metrics, that.metrics);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(edge, pts, leftRail, rightRail, leftBed, rightBed, minX, maxX, minZ, maxZ, metrics, railColor, isTurnout);
+        }
+
+        @Override
+        public String toString() {
+            return "CachedEdge[edge=" + edge
+                    + ", pts=" + pts
+                    + ", leftRail=" + leftRail
+                    + ", rightRail=" + rightRail
+                    + ", leftBed=" + leftBed
+                    + ", rightBed=" + rightBed
+                    + ", minX=" + minX
+                    + ", maxX=" + maxX
+                    + ", minZ=" + minZ
+                    + ", maxZ=" + maxZ
+                    + ", metrics=" + metrics
+                    + ", railColor=" + railColor
+                    + ", isTurnout=" + isTurnout + "]";
+        }
     }
 
     private final IMathAdapter math;

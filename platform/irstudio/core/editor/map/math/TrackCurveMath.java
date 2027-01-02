@@ -10,12 +10,99 @@ import irstudio.core.graph.TrackNode;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public final class TrackCurveMath {
-    public record CurveMetrics(double arcLength, double minRadius, IVec3d midPoint) {
+    public static final class CurveMetrics {
+        private final double arcLength;
+        private final double minRadius;
+        private final IVec3d midPoint;
+
+        public CurveMetrics(double arcLength, double minRadius, IVec3d midPoint) {
+            this.arcLength = arcLength;
+            this.minRadius = minRadius;
+            this.midPoint = midPoint;
+        }
+
+        public double arcLength() {
+            return arcLength;
+        }
+
+        public double minRadius() {
+            return minRadius;
+        }
+
+        public IVec3d midPoint() {
+            return midPoint;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof CurveMetrics)) return false;
+            CurveMetrics that = (CurveMetrics) o;
+            return Double.compare(that.arcLength, arcLength) == 0
+                    && Double.compare(that.minRadius, minRadius) == 0
+                    && Objects.equals(midPoint, that.midPoint);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(arcLength, minRadius, midPoint);
+        }
+
+        @Override
+        public String toString() {
+            return "CurveMetrics[arcLength=" + arcLength
+                    + ", minRadius=" + minRadius
+                    + ", midPoint=" + midPoint + "]";
+        }
     }
 
-    public record SCurveParams(float depYaw, double handleLen, double lateralOffset) {
+    public static final class SCurveParams {
+        private final float depYaw;
+        private final double handleLen;
+        private final double lateralOffset;
+
+        public SCurveParams(float depYaw, double handleLen, double lateralOffset) {
+            this.depYaw = depYaw;
+            this.handleLen = handleLen;
+            this.lateralOffset = lateralOffset;
+        }
+
+        public float depYaw() {
+            return depYaw;
+        }
+
+        public double handleLen() {
+            return handleLen;
+        }
+
+        public double lateralOffset() {
+            return lateralOffset;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof SCurveParams)) return false;
+            SCurveParams that = (SCurveParams) o;
+            return Float.compare(that.depYaw, depYaw) == 0
+                    && Double.compare(that.handleLen, handleLen) == 0
+                    && Double.compare(that.lateralOffset, lateralOffset) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(depYaw, handleLen, lateralOffset);
+        }
+
+        @Override
+        public String toString() {
+            return "SCurveParams[depYaw=" + depYaw
+                    + ", handleLen=" + handleLen
+                    + ", lateralOffset=" + lateralOffset + "]";
+        }
     }
 
     private final IMathAdapter math;

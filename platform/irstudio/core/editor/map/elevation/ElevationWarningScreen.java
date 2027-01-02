@@ -14,21 +14,125 @@ import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.editor.StudioGuiScale;
 import irstudio.core.graph.TrackGraphSession;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 public class ElevationWarningScreen implements IScreen {
-    public record Info(
-            double minY,
-            double maxY,
-            int slopedEdgeCount,
-            double maxGradePct,
-            double levelTargetY,
-            TrackGraphSession.GradeMode gradeMode,
-            List<IVec3d> profilePts,
-            double[] nodeCumS,
-            double[] nodeTrackYs,
-            double totalLen
-    ) {
+    public static final class Info {
+        private final double minY;
+        private final double maxY;
+        private final int slopedEdgeCount;
+        private final double maxGradePct;
+        private final double levelTargetY;
+        private final TrackGraphSession.GradeMode gradeMode;
+        private final List<IVec3d> profilePts;
+        private final double[] nodeCumS;
+        private final double[] nodeTrackYs;
+        private final double totalLen;
+
+        public Info(
+                double minY,
+                double maxY,
+                int slopedEdgeCount,
+                double maxGradePct,
+                double levelTargetY,
+                TrackGraphSession.GradeMode gradeMode,
+                List<IVec3d> profilePts,
+                double[] nodeCumS,
+                double[] nodeTrackYs,
+                double totalLen
+        ) {
+            this.minY = minY;
+            this.maxY = maxY;
+            this.slopedEdgeCount = slopedEdgeCount;
+            this.maxGradePct = maxGradePct;
+            this.levelTargetY = levelTargetY;
+            this.gradeMode = gradeMode;
+            this.profilePts = profilePts;
+            this.nodeCumS = nodeCumS;
+            this.nodeTrackYs = nodeTrackYs;
+            this.totalLen = totalLen;
+        }
+
+        public double minY() {
+            return minY;
+        }
+
+        public double maxY() {
+            return maxY;
+        }
+
+        public int slopedEdgeCount() {
+            return slopedEdgeCount;
+        }
+
+        public double maxGradePct() {
+            return maxGradePct;
+        }
+
+        public double levelTargetY() {
+            return levelTargetY;
+        }
+
+        public TrackGraphSession.GradeMode gradeMode() {
+            return gradeMode;
+        }
+
+        public List<IVec3d> profilePts() {
+            return profilePts;
+        }
+
+        public double[] nodeCumS() {
+            return nodeCumS;
+        }
+
+        public double[] nodeTrackYs() {
+            return nodeTrackYs;
+        }
+
+        public double totalLen() {
+            return totalLen;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof Info)) return false;
+            Info that = (Info) o;
+            return Double.compare(that.minY, minY) == 0
+                    && Double.compare(that.maxY, maxY) == 0
+                    && slopedEdgeCount == that.slopedEdgeCount
+                    && Double.compare(that.maxGradePct, maxGradePct) == 0
+                    && Double.compare(that.levelTargetY, levelTargetY) == 0
+                    && Double.compare(that.totalLen, totalLen) == 0
+                    && Objects.equals(gradeMode, that.gradeMode)
+                    && Objects.equals(profilePts, that.profilePts)
+                    && Arrays.equals(nodeCumS, that.nodeCumS)
+                    && Arrays.equals(nodeTrackYs, that.nodeTrackYs);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hash(minY, maxY, slopedEdgeCount, maxGradePct, levelTargetY, gradeMode, profilePts, totalLen);
+            result = 31 * result + Arrays.hashCode(nodeCumS);
+            result = 31 * result + Arrays.hashCode(nodeTrackYs);
+            return result;
+        }
+
+        @Override
+        public String toString() {
+            return "Info[minY=" + minY
+                    + ", maxY=" + maxY
+                    + ", slopedEdgeCount=" + slopedEdgeCount
+                    + ", maxGradePct=" + maxGradePct
+                    + ", levelTargetY=" + levelTargetY
+                    + ", gradeMode=" + gradeMode
+                    + ", profilePts=" + profilePts
+                    + ", nodeCumS=" + Arrays.toString(nodeCumS)
+                    + ", nodeTrackYs=" + Arrays.toString(nodeTrackYs)
+                    + ", totalLen=" + totalLen + "]";
+        }
     }
 
     private final TrackMapScreen parent;
