@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./assets/banner.png" alt="IR Track Studio — 2D CAD Track Planning for Immersive Railroading" width="100%" />
+</p>
+
 # IR Track Studio
 
 [![Latest Release](https://img.shields.io/github/v/release/MayukhChakrabortyDX/irstudio?style=flat-square&color=38bdf8&label=release)](https://github.com/MayukhChakrabortyDX/irstudio/releases/latest)
