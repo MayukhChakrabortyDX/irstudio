@@ -9,7 +9,7 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class GraphCommitService {
-    public static final int MAX_PIECES_PER_PACKET = 128;
+    public static final int MAX_PIECES_PER_PACKET = INetworkAdapter.DEFAULT_MAX_PIECES_PER_PACKET;
     private static final AtomicLong NEXT_BATCH_ID = new AtomicLong(1L);
     private static INetworkAdapter network;
 
@@ -36,13 +36,6 @@ public final class GraphCommitService {
             return;
         }
         long batchId = NEXT_BATCH_ID.getAndIncrement();
-        int total = pieces.size();
-        int batchCount = (total + MAX_PIECES_PER_PACKET - 1) / MAX_PIECES_PER_PACKET;
-        INetworkAdapter adapter = requireNetwork();
-        for (int b = 0; b < batchCount; b++) {
-            int start = b * MAX_PIECES_PER_PACKET;
-            int end = Math.min(total, start + MAX_PIECES_PER_PACKET);
-            adapter.sendCommitBatch(batchId, b, batchCount, pieces.subList(start, end), gradeMode);
-        }
+        requireNetwork().sendCommitAll(batchId, pieces, gradeMode);
     }
 }

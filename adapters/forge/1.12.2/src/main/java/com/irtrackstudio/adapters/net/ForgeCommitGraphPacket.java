@@ -43,25 +43,41 @@ public class ForgeCommitGraphPacket extends Packet {
     }
 
     public ForgeCommitGraphPacket(List<CompiledPiece> pieces, long batchId, int batchIndex, int batchCount, TrackGraphSession.GradeMode gradeMode) {
+        initHeader(batchId, batchIndex, batchCount, gradeMode, pieces.size());
+        for (int i = 0; i < pieces.size(); i++) {
+            payload.set("p_" + i, serializePiece(pieces.get(i)));
+        }
+    }
+
+    static ForgeCommitGraphPacket fromSerializedEntries(List<TagCompound> serializedEntries, long batchId, int batchIndex, int batchCount, TrackGraphSession.GradeMode gradeMode) {
+        ForgeCommitGraphPacket packet = new ForgeCommitGraphPacket();
+        packet.initHeader(batchId, batchIndex, batchCount, gradeMode, serializedEntries.size());
+        for (int i = 0; i < serializedEntries.size(); i++) {
+            packet.payload.set("p_" + i, serializedEntries.get(i));
+        }
+        return packet;
+    }
+
+    private void initHeader(long batchId, int batchIndex, int batchCount, TrackGraphSession.GradeMode gradeMode, int count) {
         payload.setLong("batchId", batchId);
         payload.setInteger("batchIndex", batchIndex);
         payload.setInteger("batchCount", batchCount);
         payload.setInteger("gradeMode", (gradeMode != null ? gradeMode : TrackGraphSession.GradeMode.OFF).ordinal());
-        payload.setInteger("count", pieces.size());
-        for (int i = 0; i < pieces.size(); i++) {
-            CompiledPiece piece = pieces.get(i);
-            TagCompound entry = new TagCompound();
-            entry.setVec3i("origin", toCam(piece.originPos()));
-            entry.setBoolean("attach", piece.attachToParentSwitch());
-            try {
-                TagCompound holderTag = new TagCompound();
-                TagSerializer.serialize(holderTag, new InfoHolder(((ForgeRailInfo) piece.info()).nativeRailInfo()));
-                entry.set("infoHolder", holderTag);
-            } catch (SerializationException e) {
-                throw new RuntimeException("Failed to serialize RailInfo", e);
-            }
-            payload.set("p_" + i, entry);
+        payload.setInteger("count", count);
+    }
+
+    static TagCompound serializePiece(CompiledPiece piece) {
+        TagCompound entry = new TagCompound();
+        entry.setVec3i("origin", toCam(piece.originPos()));
+        entry.setBoolean("attach", piece.attachToParentSwitch());
+        try {
+            TagCompound holderTag = new TagCompound();
+            TagSerializer.serialize(holderTag, new InfoHolder(((ForgeRailInfo) piece.info()).nativeRailInfo()));
+            entry.set("infoHolder", holderTag);
+        } catch (SerializationException e) {
+            throw new RuntimeException("Failed to serialize RailInfo", e);
         }
+        return entry;
     }
 
     @Override
