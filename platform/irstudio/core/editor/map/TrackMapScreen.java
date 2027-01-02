@@ -37,6 +37,7 @@ import irstudio.core.adapters.gui.IScreen;
 import irstudio.core.adapters.gui.IScreenHost;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
+import irstudio.core.adapters.rail.IRailAdapter;
 import irstudio.core.editor.MapRegionCache;
 import irstudio.core.editor.MeasureGuideStore;
 import irstudio.core.editor.StudioGuiScale;
@@ -45,7 +46,7 @@ import irstudio.core.graph.CompiledPiece;
 import irstudio.core.graph.TrackEdge;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
-import irstudio.core.net.CommitGraphPacket;
+import irstudio.core.net.GraphCommitService;
 
 import java.util.List;
 import java.util.Objects;
@@ -138,6 +139,7 @@ public class TrackMapScreen implements IScreen {
     private final IMathAdapter math;
     private final IGuiAdapter gui;
     private final IClientAdapter client;
+    private final IRailAdapter rail;
     private IScreenHost host;
     private IFont font;
     public int width;
@@ -170,14 +172,15 @@ public class TrackMapScreen implements IScreen {
     public final SwitchAndGuideToolController guideTool;
     private final ToolHoverRenderer toolHoverRenderer;
 
-    public TrackMapScreen(IMathAdapter math, IGuiAdapter gui, IClientAdapter client) {
-        this(math, gui, client, TrackGraphSession.get(), MeasureGuideStore.get());
+    public TrackMapScreen(IMathAdapter math, IGuiAdapter gui, IClientAdapter client, IRailAdapter rail) {
+        this(math, gui, client, rail, TrackGraphSession.get(), MeasureGuideStore.get());
     }
 
-    public TrackMapScreen(IMathAdapter math, IGuiAdapter gui, IClientAdapter client, TrackGraphSession session, MeasureGuideStore guides) {
+    public TrackMapScreen(IMathAdapter math, IGuiAdapter gui, IClientAdapter client, IRailAdapter rail, TrackGraphSession session, MeasureGuideStore guides) {
         this.math = Objects.requireNonNull(math, "math");
         this.gui = Objects.requireNonNull(gui, "gui");
         this.client = Objects.requireNonNull(client, "client");
+        this.rail = Objects.requireNonNull(rail, "rail");
         this.camera = new MapCamera(this.gui.getGameDirectory());
         this.session = Objects.requireNonNull(session, "session");
         this.guides = Objects.requireNonNull(guides, "guides");
@@ -330,6 +333,10 @@ public class TrackMapScreen implements IScreen {
 
     public IGuiAdapter gui() {
         return gui;
+    }
+
+    public IRailAdapter rail() {
+        return rail;
     }
 
     public <T extends IGuiWidget> T addUiWidget(T widget) {
@@ -764,7 +771,7 @@ public class TrackMapScreen implements IScreen {
 
     public void fitViewToGraph() {
         TrackGraphSession session = TrackGraphSession.get();
-        double gauge = session.getBaseSettings().gauge.value();
+        double gauge = session.getBaseSettings().gauge().value();
         double[] bounds = geomCache.computeGraphBounds(session, gauge);
         if (bounds == null) {
             centerOnPlayer();
@@ -822,8 +829,8 @@ public class TrackMapScreen implements IScreen {
         keyRotateController.update(session, mouseX, mouseY, isPanning, this.width, this.height, TOP_BAR_H, BOTTOM_BAR_H);
 
         // 3. Draw cached edges with viewport AABB culling & 4-tier zoom LOD
-        double gauge = session.getBaseSettings().gauge.value();
-        double gaugeScale = session.getBaseSettings().gauge.scale();
+        double gauge = session.getBaseSettings().gauge().value();
+        double gaugeScale = session.getBaseSettings().gauge().scale();
         geomCache.ensure(session, gauge);
 
         boolean isMultiEarly = session.hasMultiSelection();
@@ -1233,7 +1240,7 @@ public class TrackMapScreen implements IScreen {
         if (!pieces.isEmpty()) {
             session.setLastBlockedOrigin(null);
             session.setCommitInFlight(true);
-            CommitGraphPacket.sendAll(pieces, session.getGradeMode());
+            GraphCommitService.sendAll(pieces, session.getGradeMode());
             StudioGuiScale.restoreVanillaScale();
             gui.setScreen(null);
         }

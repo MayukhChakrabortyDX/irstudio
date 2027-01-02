@@ -135,8 +135,7 @@ public final class NeoForgeGraphicsContext implements IGraphicsContext {
         }
     }
 
-    @Override
-    public Object nativePoseStack() {
+    public com.mojang.blaze3d.vertex.PoseStack nativePoseStack() {
         return delegate.pose();
     }
 }

@@ -1,10 +1,10 @@
 package irstudio.core.graph;
 
-import cam72cam.immersiverailroading.util.RailInfo;
-import cam72cam.mod.math.Vec3i;
+import irstudio.core.adapters.math.IVec3i;
+import irstudio.core.adapters.rail.IRailInfo;
 
-public record CompiledPiece(RailInfo info, Vec3i originPos, boolean attachToParentSwitch) {
-    public CompiledPiece(RailInfo info, Vec3i originPos) {
+public record CompiledPiece(IRailInfo info, IVec3i originPos, boolean attachToParentSwitch) {
+    public CompiledPiece(IRailInfo info, IVec3i originPos) {
         this(info, originPos, false);
     }
 }

@@ -1,18 +1,14 @@
 package irstudio.core.graph;
 
-import cam72cam.immersiverailroading.items.nbt.RailSettings;
-import cam72cam.immersiverailroading.library.Gauge;
-import cam72cam.immersiverailroading.library.SwitchState;
-import cam72cam.immersiverailroading.library.TrackDirection;
-import cam72cam.immersiverailroading.library.TrackItems;
-import cam72cam.immersiverailroading.library.TrackPositionType;
-import cam72cam.immersiverailroading.library.TrackSmoothing;
-import cam72cam.immersiverailroading.util.PlacementInfo;
-import cam72cam.immersiverailroading.util.RailInfo;
-import cam72cam.mod.item.ItemStack;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.adapters.math.IVec3i;
+import irstudio.core.adapters.rail.IRailAdapter;
+import irstudio.core.adapters.rail.IRailInfo;
+import irstudio.core.adapters.rail.IRailSettings;
+import irstudio.core.adapters.rail.RailDirection;
+import irstudio.core.adapters.rail.RailSmoothing;
+import irstudio.core.adapters.rail.RailTrackType;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -42,26 +38,6 @@ public final class GraphCompiler {
     private static final double INTEGER_LEN_EPSILON = 0.05;
 
     private GraphCompiler() {
-    }
-
-    public static RailSettings defaultSettings() {
-        return new RailSettings(
-                Gauge.from(Gauge.STANDARD),
-                "default",
-                TrackItems.CUSTOM,
-                10,
-                90f,
-                1f,
-                TrackPositionType.SMOOTH,
-                TrackSmoothing.BOTH,
-                TrackDirection.NONE,
-                ItemStack.EMPTY,
-                ItemStack.EMPTY,
-                false,
-                false,
-                1,
-                1
-        );
     }
 
     private record PortKey(int nodeId, int side) {
@@ -113,16 +89,17 @@ public final class GraphCompiler {
 
     public static List<CompiledPiece> compileSession(TrackGraphSession session) {
         IMathAdapter math = session.math();
+        IRailAdapter rail = session.rail();
         List<CompiledPiece> pieces = new ArrayList<>();
         Set<IVec3i> usedOrigins = new HashSet<>();
         Set<Integer> handledEdgeIds = new HashSet<>();
-        RailSettings baseSettings = session.getBaseSettings();
-        double curvosity = baseSettings.curvosity;
+        IRailSettings baseSettings = session.getBaseSettings();
+        double curvosity = baseSettings.curvosity();
 
         // Step A: Build port incidence map across all valid edges.
         Map<PortKey, List<TrackEdge>> portEdges = buildPortMap(session);
         Map<Integer, Double> nodeGrades = computeNodeVerticalGrades(math, session, portEdges);
-        TrackSmoothing smoothing = baseSettings.smoothing != null ? baseSettings.smoothing : TrackSmoothing.BOTH;
+        RailSmoothing smoothing = baseSettings.smoothing() != null ? baseSettings.smoothing() : RailSmoothing.BOTH;
 
         // Step B: Analyze every turnout port (degree >= 2) deterministically.
         List<PortKey> turnoutKeys = new ArrayList<>();
@@ -199,48 +176,56 @@ public final class GraphCompiler {
 
             // Parent main route: SWITCH + customInfo.direction = LEFT triggers RailInfoMixin -> BuilderCubicCurve!
             double mainDist = mainG.p3().subtract(mainG.p0()).length();
-            RailSettings parentSettings = baseSettings.with(b -> {
-                b.type = TrackItems.SWITCH;
-                b.length = Math.max(2, (int) Math.ceil(mainDist) + 1);
-            });
-            PlacementInfo parentStart = new PlacementInfo(toCam(rel0), TrackDirection.NONE, mainG.startYaw(), toCam(mainG.p1().subtract(originPos)));
-            PlacementInfo parentEnd = new PlacementInfo(toCam(mainG.p3().subtract(originPos)), TrackDirection.LEFT, mainG.endYawBack(), toCam(mainG.p2().subtract(originPos)));
-            CompiledPiece parentPiece = new CompiledPiece(
-                    new RailInfo(parentSettings, parentStart, parentEnd, SwitchState.NONE, SwitchState.NONE, 0),
-                    toCam(originPos),
-                    false
+            int parentLen = Math.max(2, (int) Math.ceil(mainDist) + 1);
+            IRailInfo parentInfo = rail.createCurveInfo(
+                    baseSettings,
+                    RailTrackType.SWITCH,
+                    parentLen,
+                    rel0,
+                    RailDirection.NONE,
+                    mainG.startYaw(),
+                    mainG.p1().subtract(originPos),
+                    mainG.p3().subtract(originPos),
+                    RailDirection.LEFT,
+                    mainG.endYawBack(),
+                    mainG.p2().subtract(originPos)
             );
+            CompiledPiece parentPiece = new CompiledPiece(parentInfo, originPos, false);
 
             // Child diverging leg: exact curvature-difference handedness, attaches onto parent immediately after!
             double divDist = divG.p3().subtract(divG.p0()).length();
-            TrackDirection brDir = computeDirectionByCurvature(math, divG, mainG, mainG.startYaw());
-            RailSettings childSettings = baseSettings.with(b -> {
-                b.type = TrackItems.CUSTOM;
-                b.length = Math.max(2, (int) Math.ceil(divDist) + 1);
-            });
-            PlacementInfo childStart = new PlacementInfo(toCam(rel0), brDir, divG.startYaw(), toCam(divG.p1().subtract(originPos)));
-            PlacementInfo childEnd = new PlacementInfo(toCam(divG.p3().subtract(originPos)), TrackDirection.NONE, divG.endYawBack(), toCam(divG.p2().subtract(originPos)));
-            CompiledPiece childPiece = new CompiledPiece(
-                    new RailInfo(childSettings, childStart, childEnd, SwitchState.NONE, SwitchState.NONE, 0),
-                    toCam(originPos),
-                    true
+            RailDirection brDir = computeDirectionByCurvature(math, divG, mainG, mainG.startYaw());
+            int childLen = Math.max(2, (int) Math.ceil(divDist) + 1);
+            IRailInfo childInfo = rail.createCurveInfo(
+                    baseSettings,
+                    RailTrackType.CUSTOM,
+                    childLen,
+                    rel0,
+                    brDir,
+                    divG.startYaw(),
+                    divG.p1().subtract(originPos),
+                    divG.p3().subtract(originPos),
+                    RailDirection.NONE,
+                    divG.endYawBack(),
+                    divG.p2().subtract(originPos)
             );
+            CompiledPiece childPiece = new CompiledPiece(childInfo, originPos, true);
 
             usedOrigins.add(originPos);
             pieces.add(parentPiece);
             pieces.add(childPiece);
 
             for (CubicGeom tail : mainTail) {
-                CompiledPiece p = compileCubicPiece(math, tail, baseSettings);
+                CompiledPiece p = compileCubicPiece(math, rail, tail, baseSettings);
                 if (p != null) {
-                    usedOrigins.add(fromCam(math, p.originPos()));
+                    usedOrigins.add(p.originPos());
                     pieces.add(p);
                 }
             }
             for (CubicGeom tail : divTail) {
-                CompiledPiece p = compileCubicPiece(math, tail, baseSettings);
+                CompiledPiece p = compileCubicPiece(math, rail, tail, baseSettings);
                 if (p != null) {
-                    usedOrigins.add(fromCam(math, p.originPos()));
+                    usedOrigins.add(p.originPos());
                     pieces.add(p);
                 }
             }
@@ -260,24 +245,24 @@ public final class GraphCompiler {
 
             boolean preferReverse = turnoutNodeIds.contains(a.id) && !turnoutNodeIds.contains(b.id);
             List<CompiledPiece> emitted = preferReverse
-                    ? compilePlainEdgeSubdivided(math, edge, b, a, false, baseSettings, nodeGrades)
-                    : compilePlainEdgeSubdivided(math, edge, a, b, true, baseSettings, nodeGrades);
+                    ? compilePlainEdgeSubdivided(math, rail, edge, b, a, false, baseSettings, nodeGrades)
+                    : compilePlainEdgeSubdivided(math, rail, edge, a, b, true, baseSettings, nodeGrades);
 
             if (emitted.size() == 1) {
                 CompiledPiece piece = emitted.get(0);
-                if (usedOrigins.contains(fromCam(math, piece.originPos()))) {
+                if (usedOrigins.contains(piece.originPos())) {
                     CompiledPiece flipped = preferReverse
-                            ? compilePlainEdge(math, edge, a, b, true, baseSettings, nodeGrades)
-                            : compilePlainEdge(math, edge, b, a, false, baseSettings, nodeGrades);
-                    if (flipped != null && !usedOrigins.contains(fromCam(math, flipped.originPos()))) {
+                            ? compilePlainEdge(math, rail, edge, a, b, true, baseSettings, nodeGrades)
+                            : compilePlainEdge(math, rail, edge, b, a, false, baseSettings, nodeGrades);
+                    if (flipped != null && !usedOrigins.contains(flipped.originPos())) {
                         piece = flipped;
                     }
                 }
-                usedOrigins.add(fromCam(math, piece.originPos()));
+                usedOrigins.add(piece.originPos());
                 pieces.add(piece);
             } else {
                 for (CompiledPiece piece : emitted) {
-                    usedOrigins.add(fromCam(math, piece.originPos()));
+                    usedOrigins.add(piece.originPos());
                     pieces.add(piece);
                 }
             }
@@ -377,7 +362,7 @@ public final class GraphCompiler {
             TrackGraphSession session,
             Map<PortKey, List<TrackEdge>> portEdges
     ) {
-        double curvosity = session.getBaseSettings().curvosity;
+        double curvosity = session.getBaseSettings().curvosity();
         Map<Integer, Double> grades = new HashMap<>();
         for (TrackNode node : session.getNodes()) {
             List<TrackEdge> plusEdges = portEdges.get(new PortKey(node.id, 1));
@@ -503,10 +488,10 @@ public final class GraphCompiler {
         if (a == null || b == null) {
             return null;
         }
-        var settings = session.getBaseSettings();
-        TrackSmoothing smoothing = settings.smoothing != null ? settings.smoothing : TrackSmoothing.BOTH;
+        IRailSettings settings = session.getBaseSettings();
+        RailSmoothing smoothing = settings.smoothing() != null ? settings.smoothing() : RailSmoothing.BOTH;
         IMathAdapter math = session.math();
-        CubicGeom g = edgeCubicFrom(math, edge, a, b, settings.curvosity, smoothing, nodeGrades);
+        CubicGeom g = edgeCubicFrom(math, edge, a, b, settings.curvosity(), smoothing, nodeGrades);
         return new IVec3d[]{g.p0(), g.p1(), g.p2(), g.p3()};
     }
 
@@ -515,7 +500,7 @@ public final class GraphCompiler {
             TrackEdge e,
             TrackNode from,
             TrackNode to,
-            TrackSmoothing smoothing,
+            RailSmoothing smoothing,
             Map<Integer, Double> nodeGrades
     ) {
         IVec3d p0 = flatGeom.p0();
@@ -532,7 +517,7 @@ public final class GraphCompiler {
         double d3 = Math.hypot(p3.x() - p2.x(), p3.z() - p2.z());
         double total = d1 + d2 + d3;
 
-        TrackSmoothing mode = smoothing != null ? smoothing : TrackSmoothing.BOTH;
+        RailSmoothing mode = smoothing != null ? smoothing : RailSmoothing.BOTH;
         double dy1;
         double dy2;
         switch (mode) {
@@ -581,7 +566,7 @@ public final class GraphCompiler {
             TrackNode to,
             double curvosity,
             Map<Integer, Set<PortKey>> edgeConsumers,
-            TrackSmoothing smoothing,
+            RailSmoothing smoothing,
             Map<Integer, Double> nodeGrades
     ) {
         CubicGeom g = edgeCubicFrom(math, e, from, to, curvosity, smoothing, nodeGrades);
@@ -593,7 +578,7 @@ public final class GraphCompiler {
     }
 
     private static CubicGeom edgeCubicFrom(IMathAdapter math, TrackEdge e, TrackNode from, TrackNode to, double curvosity) {
-        return edgeCubicFrom(math, e, from, to, curvosity, TrackSmoothing.BOTH, java.util.Collections.emptyMap());
+        return edgeCubicFrom(math, e, from, to, curvosity, RailSmoothing.BOTH, java.util.Collections.emptyMap());
     }
 
     private static CubicGeom edgeCubicFrom(
@@ -602,7 +587,7 @@ public final class GraphCompiler {
             TrackNode from,
             TrackNode to,
             double curvosity,
-            TrackSmoothing smoothing,
+            RailSmoothing smoothing,
             Map<Integer, Double> nodeGrades
     ) {
         boolean forward = (e.nodeAId == from.id);
@@ -709,7 +694,7 @@ public final class GraphCompiler {
         return result;
     }
 
-    private static CompiledPiece compileCubicPiece(IMathAdapter math, CubicGeom g, RailSettings baseSettings) {
+    private static CompiledPiece compileCubicPiece(IMathAdapter math, IRailAdapter rail, CubicGeom g, IRailSettings baseSettings) {
         double chord = g.p3().subtract(g.p0()).length();
         if (chord < 0.5) {
             return null;
@@ -718,23 +703,31 @@ public final class GraphCompiler {
         IVec3d rel0 = g.p0().subtract(originPos);
         IVec3d rel3 = g.p3().subtract(originPos);
         double len = Math.max(chord, approximateArcLength(math, g));
-        RailSettings curveSettings = baseSettings.with(b -> {
-            b.type = TrackItems.CUSTOM;
-            b.length = Math.max(2, (int) Math.ceil(len) + 1);
-        });
-        PlacementInfo startInfo = new PlacementInfo(toCam(rel0), TrackDirection.NONE, g.startYaw(), toCam(g.p1().subtract(originPos)));
-        PlacementInfo endInfo = new PlacementInfo(toCam(rel3), TrackDirection.NONE, g.endYawBack(), toCam(g.p2().subtract(originPos)));
-        RailInfo info = new RailInfo(curveSettings, startInfo, endInfo, SwitchState.NONE, SwitchState.NONE, 0);
-        return new CompiledPiece(info, toCam(originPos));
+        int pieceLen = Math.max(2, (int) Math.ceil(len) + 1);
+        IRailInfo info = rail.createCurveInfo(
+                baseSettings,
+                RailTrackType.CUSTOM,
+                pieceLen,
+                rel0,
+                RailDirection.NONE,
+                g.startYaw(),
+                g.p1().subtract(originPos),
+                rel3,
+                RailDirection.NONE,
+                g.endYawBack(),
+                g.p2().subtract(originPos)
+        );
+        return new CompiledPiece(info, originPos);
     }
 
     private static List<CompiledPiece> compilePlainEdgeSubdivided(
             IMathAdapter math,
+            IRailAdapter rail,
             TrackEdge edge,
             TrackNode from,
             TrackNode to,
             boolean forward,
-            RailSettings baseSettings,
+            IRailSettings baseSettings,
             Map<Integer, Double> nodeGrades
     ) {
         IVec3d delta = to.pos.subtract(from.pos);
@@ -742,11 +735,11 @@ public final class GraphCompiler {
         if (dist < 1.0) {
             return java.util.Collections.emptyList();
         }
-        TrackSmoothing smoothing = baseSettings.smoothing != null ? baseSettings.smoothing : TrackSmoothing.BOTH;
+        RailSmoothing smoothing = baseSettings.smoothing() != null ? baseSettings.smoothing() : RailSmoothing.BOTH;
 
         if (edge.kind == TrackEdge.EdgeKind.STRAIGHT) {
             if (dist <= MAX_PIECE_LENGTH) {
-                CompiledPiece single = compilePlainEdge(math, edge, from, to, forward, baseSettings, nodeGrades);
+                CompiledPiece single = compilePlainEdge(math, rail, edge, from, to, forward, baseSettings, nodeGrades);
                 return single == null ? java.util.Collections.emptyList() : List.of(single);
             }
             int segments = (int) Math.ceil(dist / MAX_PIECE_LENGTH);
@@ -766,20 +759,15 @@ public final class GraphCompiler {
                     IVec3i originPos = floorVec(math, curPos);
                     IVec3d relA = curPos.subtract(originPos);
                     int length = Math.max(2, segDist + 1);
-                    RailSettings straightSettings = baseSettings.with(b -> {
-                        b.type = TrackItems.STRAIGHT;
-                        b.length = length;
-                    });
-                    PlacementInfo startInfo = new PlacementInfo(toCam(relA), TrackDirection.NONE, yawA, null);
-                    RailInfo info = new RailInfo(straightSettings, startInfo, null, SwitchState.NONE, SwitchState.NONE, 0);
-                    out.add(new CompiledPiece(info, toCam(originPos)));
+                    IRailInfo info = rail.createStraightInfo(baseSettings, length, relA, yawA);
+                    out.add(new CompiledPiece(info, originPos));
                     curPos = curPos.add(unit.scale(segDist));
                 }
             } else {
-                CubicGeom g = edgeCubicFrom(math, edge, from, to, baseSettings.curvosity, smoothing, nodeGrades);
+                CubicGeom g = edgeCubicFrom(math, edge, from, to, baseSettings.curvosity(), smoothing, nodeGrades);
                 List<CubicGeom> subs = subdivideCubic(math, g, segments);
                 for (CubicGeom sub : subs) {
-                    CompiledPiece p = compileCubicPiece(math, sub, baseSettings);
+                    CompiledPiece p = compileCubicPiece(math, rail, sub, baseSettings);
                     if (p != null) {
                         out.add(p);
                     }
@@ -788,17 +776,17 @@ public final class GraphCompiler {
             return out;
         }
 
-        CubicGeom g = edgeCubicFrom(math, edge, from, to, baseSettings.curvosity, smoothing, nodeGrades);
+        CubicGeom g = edgeCubicFrom(math, edge, from, to, baseSettings.curvosity(), smoothing, nodeGrades);
         double arcLen = approximateArcLength(math, g);
         if (arcLen <= MAX_PIECE_LENGTH) {
-            CompiledPiece single = compilePlainEdge(math, edge, from, to, forward, baseSettings, nodeGrades);
+            CompiledPiece single = compilePlainEdge(math, rail, edge, from, to, forward, baseSettings, nodeGrades);
             return single == null ? java.util.Collections.emptyList() : List.of(single);
         }
         int segments = (int) Math.ceil(arcLen / MAX_PIECE_LENGTH);
         List<CubicGeom> subs = subdivideCubic(math, g, segments);
         List<CompiledPiece> out = new ArrayList<>(subs.size());
         for (CubicGeom sub : subs) {
-            CompiledPiece p = compileCubicPiece(math, sub, baseSettings);
+            CompiledPiece p = compileCubicPiece(math, rail, sub, baseSettings);
             if (p != null) {
                 out.add(p);
             }
@@ -808,11 +796,12 @@ public final class GraphCompiler {
 
     private static CompiledPiece compilePlainEdge(
             IMathAdapter math,
+            IRailAdapter rail,
             TrackEdge edge,
             TrackNode from,
             TrackNode to,
             boolean forward,
-            RailSettings baseSettings,
+            IRailSettings baseSettings,
             Map<Integer, Double> nodeGrades
     ) {
         IVec3d delta = to.pos.subtract(from.pos);
@@ -845,22 +834,17 @@ public final class GraphCompiler {
 
         if (collinear && integerLength) {
             int length = Math.max(2, (int) Math.round(dist) + 1);
-            RailSettings straightSettings = baseSettings.with(b -> {
-                b.type = TrackItems.STRAIGHT;
-                b.length = length;
-            });
-            PlacementInfo startInfo = new PlacementInfo(toCam(relA), TrackDirection.NONE, yawA, null);
-            RailInfo info = new RailInfo(straightSettings, startInfo, null, SwitchState.NONE, SwitchState.NONE, 0);
-            return new CompiledPiece(info, toCam(originPos));
+            IRailInfo info = rail.createStraightInfo(baseSettings, length, relA, yawA);
+            return new CompiledPiece(info, originPos);
         }
 
-        TrackSmoothing smoothing = baseSettings.smoothing != null ? baseSettings.smoothing : TrackSmoothing.BOTH;
-        CubicGeom g = edgeCubicFrom(math, edge, from, to, baseSettings.curvosity, smoothing, nodeGrades);
-        return compileCubicPiece(math, g, baseSettings);
+        RailSmoothing smoothing = baseSettings.smoothing() != null ? baseSettings.smoothing() : RailSmoothing.BOTH;
+        CubicGeom g = edgeCubicFrom(math, edge, from, to, baseSettings.curvosity(), smoothing, nodeGrades);
+        return compileCubicPiece(math, rail, g, baseSettings);
     }
 
-    public static CompiledPiece compileEdge(IMathAdapter math, TrackNode nodeA, TrackNode nodeB, double handleLenA, double handleLenB, RailSettings baseSettings) {
-        return compileSingleEdge(math, nodeA, nodeB, handleLenA, handleLenB, baseSettings, TrackEdge.EdgeKind.CUSTOM, false);
+    public static CompiledPiece compileEdge(IMathAdapter math, IRailAdapter rail, TrackNode nodeA, TrackNode nodeB, double handleLenA, double handleLenB, IRailSettings baseSettings) {
+        return compileSingleEdge(math, rail, nodeA, nodeB, handleLenA, handleLenB, baseSettings, TrackEdge.EdgeKind.CUSTOM, false);
     }
 
     /**
@@ -869,11 +853,12 @@ public final class GraphCompiler {
      */
     public static CompiledPiece compileSingleEdge(
             IMathAdapter math,
+            IRailAdapter rail,
             TrackNode nodeA,
             TrackNode nodeB,
             double handleLenA,
             double handleLenB,
-            RailSettings baseSettings,
+            IRailSettings baseSettings,
             TrackEdge.EdgeKind edgeKind,
             boolean isSwitchMain
     ) {
@@ -903,13 +888,8 @@ public final class GraphCompiler {
 
         if (edgeKind != TrackEdge.EdgeKind.SWITCH_DIVERGING && collinear && integerLength) {
             int length = Math.max(2, (int) Math.round(dist) + 1);
-            RailSettings straightSettings = baseSettings.with(b -> {
-                b.type = TrackItems.STRAIGHT;
-                b.length = length;
-            });
-            PlacementInfo startInfo = new PlacementInfo(toCam(relA), TrackDirection.NONE, yawA, null);
-            RailInfo info = new RailInfo(straightSettings, startInfo, null, SwitchState.NONE, SwitchState.NONE, 0);
-            return new CompiledPiece(info, toCam(originPos));
+            IRailInfo info = rail.createStraightInfo(baseSettings, length, relA, yawA);
+            return new CompiledPiece(info, originPos);
         }
 
         double hA;
@@ -919,7 +899,7 @@ public final class GraphCompiler {
             hA = Math.max(1.0, distXZ / 3.0);
             hB = hA;
         } else {
-            double[] defH = defaultHandles(math, relA, yawA, relB, yawBBack, baseSettings.curvosity);
+            double[] defH = defaultHandles(math, relA, yawA, relB, yawBBack, baseSettings.curvosity());
             hA = handleLenA > 0.1 ? handleLenA : defH[0];
             hB = handleLenB > 0.1 ? handleLenB : defH[1];
         }
@@ -931,30 +911,36 @@ public final class GraphCompiler {
                 null,
                 nodeA,
                 nodeB,
-                baseSettings.smoothing,
+                baseSettings.smoothing(),
                 java.util.Collections.emptyMap()
         );
         IVec3d ctrlA = shaped.p1();
         IVec3d ctrlB = shaped.p2();
 
-        TrackItems targetType = (edgeKind == TrackEdge.EdgeKind.SWITCH_DIVERGING)
-                ? TrackItems.SWITCH
-                : TrackItems.CUSTOM;
+        RailTrackType targetType = (edgeKind == TrackEdge.EdgeKind.SWITCH_DIVERGING)
+                ? RailTrackType.SWITCH
+                : RailTrackType.CUSTOM;
 
-        RailSettings curveSettings = baseSettings.with(b -> {
-            b.type = targetType;
-            b.length = Math.max(2, (int) Math.ceil(dist) + 1);
-        });
-
-        TrackDirection dir = TrackDirection.NONE;
+        int pieceLen = Math.max(2, (int) Math.ceil(dist) + 1);
+        RailDirection dir = RailDirection.NONE;
         if (edgeKind == TrackEdge.EdgeKind.SWITCH_DIVERGING) {
             dir = computeDirectionByCurvature(math, shaped, null, yawA);
         }
 
-        PlacementInfo startInfo = new PlacementInfo(toCam(relA), dir, yawA, toCam(ctrlA));
-        PlacementInfo endInfo = new PlacementInfo(toCam(relB), TrackDirection.NONE, yawBBack, toCam(ctrlB));
-        RailInfo info = new RailInfo(curveSettings, startInfo, endInfo, SwitchState.NONE, SwitchState.NONE, 0);
-        return new CompiledPiece(info, toCam(originPos));
+        IRailInfo info = rail.createCurveInfo(
+                baseSettings,
+                targetType,
+                pieceLen,
+                relA,
+                dir,
+                yawA,
+                ctrlA,
+                relB,
+                RailDirection.NONE,
+                yawBBack,
+                ctrlB
+        );
+        return new CompiledPiece(info, originPos);
     }
 
     public static boolean hasOriginConflict(IMathAdapter math, List<CompiledPiece> pieces) {
@@ -1017,12 +1003,12 @@ public final class GraphCompiler {
      * IR's TrackDirection.RIGHT shifts the blade LEFT (+leftVec), TrackDirection.LEFT shifts RIGHT (-leftVec).
      * Compares kappa(0) first (invariant to leg length), falling back to equal physical arc lengths.
      */
-    private static TrackDirection computeDirectionByCurvature(IMathAdapter math, CubicGeom divG, CubicGeom mainG, float startYaw) {
+    private static RailDirection computeDirectionByCurvature(IMathAdapter math, CubicGeom divG, CubicGeom mainG, float startYaw) {
         double kBr = signedInitialCurvature(math, divG.p0(), divG.p1(), divG.p2(), startYaw);
         double kMain = (mainG == null) ? 0.0 : signedInitialCurvature(math, mainG.p0(), mainG.p1(), mainG.p2(), startYaw);
         double dk = kBr - kMain;
         if (Math.abs(dk) > 1e-4) {
-            return dk > 0.0 ? TrackDirection.RIGHT : TrackDirection.LEFT;
+            return dk > 0.0 ? RailDirection.RIGHT : RailDirection.LEFT;
         }
 
         IVec3d leftVec = math.fromYaw(1.0, TrackNode.normalizeYaw(startYaw + 90f));
@@ -1039,13 +1025,13 @@ public final class GraphCompiler {
                     : evalCubicAtArcLength(math, mainG, sampleS);
             double diff = (brPt.x() - mainPt.x()) * leftVec.x() + (brPt.z() - mainPt.z()) * leftVec.z();
             if (Math.abs(diff) > 1e-4) {
-                return diff > 0.0 ? TrackDirection.RIGHT : TrackDirection.LEFT;
+                return diff > 0.0 ? RailDirection.RIGHT : RailDirection.LEFT;
             }
         }
 
         IVec3d dEnd = divG.p3().subtract(divG.p0());
         double sideEnd = dEnd.x() * leftVec.x() + dEnd.z() * leftVec.z();
-        return sideEnd >= 0.0 ? TrackDirection.RIGHT : TrackDirection.LEFT;
+        return sideEnd >= 0.0 ? RailDirection.RIGHT : RailDirection.LEFT;
     }
 
     /**
@@ -1124,17 +1110,5 @@ public final class GraphCompiler {
                 (int) Math.floor(pos.y()),
                 (int) Math.floor(pos.z())
         );
-    }
-
-    private static cam72cam.mod.math.Vec3d toCam(IVec3d v) {
-        return v == null ? null : new cam72cam.mod.math.Vec3d(v.x(), v.y(), v.z());
-    }
-
-    private static cam72cam.mod.math.Vec3i toCam(IVec3i v) {
-        return v == null ? null : new cam72cam.mod.math.Vec3i(v.x(), v.y(), v.z());
-    }
-
-    private static IVec3i fromCam(IMathAdapter math, cam72cam.mod.math.Vec3i v) {
-        return v == null ? null : math.vec3i(v.x, v.y, v.z);
     }
 }

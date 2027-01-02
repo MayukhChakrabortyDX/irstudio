@@ -62,7 +62,7 @@ public final class ElevationWarningAnalyzer {
         }
 
         // Trace the steepest sloped chain for the confirmation height-map graph
-        geomCache.ensure(session, session.getBaseSettings().gauge.value());
+        geomCache.ensure(session, session.getBaseSettings().gauge().value());
         int seedId = steepestEdge != null
                 ? Math.min(steepestEdge.nodeAId, steepestEdge.nodeBId)
                 : minNode.id;

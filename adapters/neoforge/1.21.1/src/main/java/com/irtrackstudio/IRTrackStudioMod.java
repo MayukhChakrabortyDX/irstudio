@@ -7,13 +7,13 @@ import cam72cam.mod.entity.Player;
 import cam72cam.mod.event.ClientEvents;
 import cam72cam.mod.input.Keyboard;
 import cam72cam.mod.input.Keyboard.KeyCode;
-import cam72cam.mod.net.Packet;
-import cam72cam.mod.net.PacketDirection;
 import cam72cam.mod.text.PlayerMessage;
 import com.irtrackstudio.adapters.client.NeoForgeClientAdapter;
 import com.irtrackstudio.adapters.graphics.NeoForgeGraphicsAdapter;
 import com.irtrackstudio.adapters.gui.NeoForgeGuiAdapter;
 import com.irtrackstudio.adapters.math.NeoForgeMathAdapter;
+import com.irtrackstudio.adapters.net.NeoForgeNetworkAdapter;
+import com.irtrackstudio.adapters.rail.NeoForgeRailAdapter;
 import com.irtrackstudio.adapters.world.NeoForgeClientWorldAdapter;
 import com.irtrackstudio.adapters.world.NeoForgeServerWorldAdapter;
 import irstudio.core.editor.MapRegionCache;
@@ -22,8 +22,7 @@ import irstudio.core.editor.StudioGuiScale;
 import irstudio.core.editor.map.TrackMapScreen;
 import irstudio.core.graph.CompiledPiece;
 import irstudio.core.graph.TrackGraphSession;
-import irstudio.core.net.BuildResultPacket;
-import irstudio.core.net.CommitGraphPacket;
+import irstudio.core.net.GraphCommitService;
 import irstudio.core.net.ServerBuildQueue;
 import net.minecraft.client.Minecraft;
 
@@ -44,9 +43,9 @@ public class IRTrackStudioMod extends ModCore.Mod {
     @Override
     public void commonEvent(ModEvent event) {
         if (event == ModEvent.CONSTRUCT) {
-            ServerBuildQueue.init(NeoForgeServerWorldAdapter.INSTANCE);
-            Packet.register(CommitGraphPacket::new, PacketDirection.ClientToServer);
-            Packet.register(BuildResultPacket::new, PacketDirection.ServerToClient);
+            GraphCommitService.init(NeoForgeNetworkAdapter.INSTANCE);
+            ServerBuildQueue.init(NeoForgeMathAdapter.INSTANCE, NeoForgeServerWorldAdapter.INSTANCE, NeoForgeNetworkAdapter.INSTANCE);
+            NeoForgeNetworkAdapter.INSTANCE.registerPackets();
         }
     }
 
@@ -54,7 +53,7 @@ public class IRTrackStudioMod extends ModCore.Mod {
     public void clientEvent(ModEvent event) {
         switch (event) {
             case CONSTRUCT:
-                TrackGraphSession.init(NeoForgeMathAdapter.INSTANCE);
+                TrackGraphSession.init(NeoForgeMathAdapter.INSTANCE, NeoForgeRailAdapter.INSTANCE);
                 MeasureGuideStore.init(NeoForgeMathAdapter.INSTANCE);
                 StudioGuiScale.init(NeoForgeGuiAdapter.INSTANCE);
                 MapRegionCache.init(NeoForgeGraphicsAdapter.INSTANCE, NeoForgeClientWorldAdapter.INSTANCE, NeoForgeClientAdapter.INSTANCE);
@@ -111,7 +110,7 @@ public class IRTrackStudioMod extends ModCore.Mod {
         }
         session.setLastBlockedOrigin(null);
         session.setCommitInFlight(true);
-        CommitGraphPacket.sendAll(pieces, session.getGradeMode());
+        GraphCommitService.sendAll(pieces, session.getGradeMode());
     }
 
     private static void onCancelPressed() {
@@ -129,7 +128,12 @@ public class IRTrackStudioMod extends ModCore.Mod {
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.screen == null && mc.level != null) {
             StudioGuiScale.prepareBeforeOpen();
-            NeoForgeGuiAdapter.INSTANCE.setScreen(new TrackMapScreen(NeoForgeMathAdapter.INSTANCE, NeoForgeGuiAdapter.INSTANCE, NeoForgeClientAdapter.INSTANCE));
+            NeoForgeGuiAdapter.INSTANCE.setScreen(new TrackMapScreen(
+                    NeoForgeMathAdapter.INSTANCE,
+                    NeoForgeGuiAdapter.INSTANCE,
+                    NeoForgeClientAdapter.INSTANCE,
+                    NeoForgeRailAdapter.INSTANCE
+            ));
         }
     }
 }

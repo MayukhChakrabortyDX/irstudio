@@ -52,7 +52,7 @@ public final class TrackCurveMath {
 
     public List<IVec3d> sampleCubic(TrackGraphSession session, IVec3d p0, float yawA, IVec3d p3, float yawBBack, double handleLenA, double handleLenB) {
         double dist = p3.subtract(p0).length();
-        double[] defH = GraphCompiler.defaultHandles(math, p0, yawA, p3, yawBBack, session.getBaseSettings().curvosity);
+        double[] defH = GraphCompiler.defaultHandles(math, p0, yawA, p3, yawBBack, session.getBaseSettings().curvosity());
         double hA = handleLenA > 0.1 ? handleLenA : defH[0];
         double hB = handleLenB > 0.1 ? handleLenB : defH[1];
 

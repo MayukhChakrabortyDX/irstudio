@@ -242,7 +242,7 @@ public final class TopMenuBarUi {
         addMenuWidget(trackMenuWidgets, gradeButton);
         styleBtn = screen.gui().createButton("Track Style... (B)", 0, 0, trackW, menuItemH, b -> {
             setOpenMenu(TrackMapScreen.TopMenu.NONE, screenWidth, topBarH);
-            screen.gui().setScreen(new TrackSettingsScreen(screen, screen.gui()));
+            screen.gui().setScreen(new TrackSettingsScreen(screen, screen.gui(), screen.rail()));
         });
         addMenuWidget(trackMenuWidgets, styleBtn);
 

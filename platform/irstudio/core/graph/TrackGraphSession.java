@@ -1,9 +1,10 @@
 package irstudio.core.graph;
 
-import cam72cam.immersiverailroading.items.nbt.RailSettings;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.adapters.math.IVec3i;
+import irstudio.core.adapters.rail.IRailAdapter;
+import irstudio.core.adapters.rail.IRailSettings;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -30,19 +31,28 @@ public class TrackGraphSession {
 
     private static TrackGraphSession instance;
     private static IMathAdapter defaultMath;
+    private static IRailAdapter defaultRail;
 
     private final IMathAdapter math;
+    private final IRailAdapter rail;
 
-    public TrackGraphSession(IMathAdapter math) {
+    public TrackGraphSession(IMathAdapter math, IRailAdapter rail) {
         this.math = Objects.requireNonNull(math, "math");
+        this.rail = Objects.requireNonNull(rail, "rail");
+        this.baseSettings = this.rail.defaultSettings();
     }
 
-    public static void init(IMathAdapter math) {
+    public static void init(IMathAdapter math, IRailAdapter rail) {
         defaultMath = Objects.requireNonNull(math, "math");
+        defaultRail = Objects.requireNonNull(rail, "rail");
     }
 
     public IMathAdapter math() {
         return math;
+    }
+
+    public IRailAdapter rail() {
+        return rail;
     }
 
     private final Map<Integer, TrackNode> nodes = new LinkedHashMap<>();
@@ -87,7 +97,7 @@ public class TrackGraphSession {
     private boolean branchingFromSwitch = false;
     private boolean arcAssist = true;
     private GradeMode gradeMode = GradeMode.OFF;
-    private RailSettings baseSettings = GraphCompiler.defaultSettings();
+    private IRailSettings baseSettings;
     private long commitInFlightUntilMs = 0L;
     private IVec3i lastBlockedOrigin = null;
 
@@ -314,10 +324,10 @@ public class TrackGraphSession {
 
     public static TrackGraphSession get() {
         if (instance == null) {
-            if (defaultMath == null) {
-                throw new IllegalStateException("TrackGraphSession not initialized with IMathAdapter");
+            if (defaultMath == null || defaultRail == null) {
+                throw new IllegalStateException("TrackGraphSession not initialized with IMathAdapter and IRailAdapter");
             }
-            instance = new TrackGraphSession(defaultMath);
+            instance = new TrackGraphSession(defaultMath, defaultRail);
         }
         return instance;
     }
@@ -331,11 +341,11 @@ public class TrackGraphSession {
     public record HandleHit(TrackEdge edge, boolean isStart, IVec3d handlePos) {
     }
 
-    public RailSettings getBaseSettings() {
+    public IRailSettings getBaseSettings() {
         return baseSettings;
     }
 
-    public void setBaseSettings(RailSettings settings) {
+    public void setBaseSettings(IRailSettings settings) {
         this.baseSettings = settings;
         markAllDirty();
     }
@@ -2328,12 +2338,12 @@ public class TrackGraphSession {
         }
 
         double bDist = branchTarget.subtract(node.pos).length();
-        double defaultH = Math.max(1.0, bDist / 2.0 * Math.max(0.1, baseSettings.curvosity));
+        double defaultH = Math.max(1.0, bDist / 2.0 * Math.max(0.1, baseSettings.curvosity()));
         IVec3d bCtrl1 = node.pos.add(math.fromYaw(defaultH, fwdYaw));
         float bBackYaw = GraphCompiler.orientToward(math, node.yaw, node.pos.subtract(branchTarget));
         IVec3d bCtrl2 = branchTarget.add(math.fromYaw(defaultH, bBackYaw));
         double requiredLen = GraphCompiler.estimateSwitchStraightLength(math, 
-                node.pos, fwdYaw, bCtrl1, bCtrl2, branchTarget, baseSettings.gauge.scale());
+                node.pos, fwdYaw, bCtrl1, bCtrl2, branchTarget, baseSettings.gauge().scale());
         double stockLen = Math.max(4.0, Math.min(dist - 2.5, requiredLen));
         IVec3d exitPos = node.pos.add(math.fromYaw(stockLen, fwdYaw));
         TrackNode exitNode = createNodeRaw(exitPos, fwdYaw, TrackNode.NodeKind.WAYPOINT);
@@ -2672,7 +2682,7 @@ public class TrackGraphSession {
         TrackEdge.EdgeKind kind = (branchingFromSwitch && start.kind == TrackNode.NodeKind.SWITCH_ROOT)
                 ? TrackEdge.EdgeKind.SWITCH_DIVERGING
                 : TrackEdge.EdgeKind.CUSTOM;
-        return GraphCompiler.compileSingleEdge(math, previewStart, tempEnd, 0, 0, baseSettings, kind, false);
+        return GraphCompiler.compileSingleEdge(math, rail, previewStart, tempEnd, 0, 0, baseSettings, kind, false);
     }
 
     public List<CompiledPiece> getCompiledPieces() {
@@ -2713,7 +2723,7 @@ public class TrackGraphSession {
     public double[] effectiveHandleLengths(TrackEdge edge, TrackNode a, TrackNode b) {
         float yawA = edge.departureYawAtA(a);
         float yawBBack = edge.departureYawAtB(b);
-        double[] defH = GraphCompiler.defaultHandles(math, a.pos, yawA, b.pos, yawBBack, baseSettings.curvosity);
+        double[] defH = GraphCompiler.defaultHandles(math, a.pos, yawA, b.pos, yawBBack, baseSettings.curvosity());
         double hA = edge.handleLenA > 0.1 ? edge.handleLenA : defH[0];
         double hB = edge.handleLenB > 0.1 ? edge.handleLenB : defH[1];
         return new double[]{hA, hB};

@@ -30,8 +30,6 @@ public interface IGraphicsContext {
 
     void renderItem(Object nativeItemStack, int x, int y);
 
-    Object nativePoseStack();
-
     default void drawRectOutline(int x, int y, int width, int height, int color) {
         fill(x, y, x + width, y + 1, color);
         fill(x, y + height - 1, x + width, y + height, color);

@@ -125,7 +125,7 @@ public final class MapKeyboardController {
                 screen.setToolMode(TrackMapScreen.ToolMode.PROTRACTOR);
                 return true;
             case GuiKey.KEY_B:
-                screen.gui().setScreen(new TrackSettingsScreen(screen, screen.gui()));
+                screen.gui().setScreen(new TrackSettingsScreen(screen, screen.gui(), screen.rail()));
                 return true;
             case GuiKey.KEY_H:
                 screen.cycleMapViewMode();

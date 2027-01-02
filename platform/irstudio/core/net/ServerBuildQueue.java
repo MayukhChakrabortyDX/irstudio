@@ -2,7 +2,9 @@ package irstudio.core.net;
 
 import cam72cam.immersiverailroading.Config.ConfigDamage;
 import cam72cam.immersiverailroading.library.TrackItems;
+import cam72cam.immersiverailroading.tile.TileRail;
 import cam72cam.immersiverailroading.track.BuilderBase;
+import cam72cam.immersiverailroading.track.BuilderIterator;
 import cam72cam.immersiverailroading.track.TrackBase;
 import cam72cam.immersiverailroading.track.TrackGag;
 import cam72cam.immersiverailroading.track.TrackRail;
@@ -14,9 +16,14 @@ import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.text.PlayerMessage;
 import cam72cam.mod.world.World;
+import com.irtrackstudio.access.BuilderSwitchAccess;
+import irstudio.core.adapters.math.IMathAdapter;
+import irstudio.core.adapters.math.IVec3i;
+import irstudio.core.adapters.net.INetworkAdapter;
 import irstudio.core.adapters.world.IServerWorld;
 import irstudio.core.adapters.world.IServerWorldAdapter;
 import irstudio.core.graph.CompiledPiece;
+import irstudio.core.graph.GraphCompiler;
 import irstudio.core.graph.TrackGraphSession;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -35,7 +42,7 @@ import java.util.Set;
 
 /**
  * Tick-budgeted server-side track build queue supporting kilometer-scale graphs:
- * - Reassembles multi-packet batches sent by CommitGraphPacket.sendAll(...)
+ * - Reassembles multi-packet batches sent by GraphCommitService.sendAll(...)
  * - Temporarily force-loads chunks spanned by each piece and releases them on completion/abort/shutdown
  * - Runs PREPARE -> VALIDATE -> BUILD within a 15ms/tick budget with action-bar progress
  */
@@ -49,18 +56,40 @@ public final class ServerBuildQueue {
 
     private static final Map<String, PendingBatch> PENDING_BATCHES = new HashMap<>();
     private static final ArrayDeque<BuildJob> ACTIVE_JOBS = new ArrayDeque<>();
+    private static IMathAdapter mathAdapter;
     private static IServerWorldAdapter worldAdapter;
+    private static INetworkAdapter networkAdapter;
     private static long serverTick = 0L;
 
-    public static void init(IServerWorldAdapter adapter) {
+    public static void init(IMathAdapter math, IServerWorldAdapter adapter, INetworkAdapter network) {
+        mathAdapter = Objects.requireNonNull(math, "math");
         worldAdapter = Objects.requireNonNull(adapter, "adapter");
+        networkAdapter = Objects.requireNonNull(network, "network");
+    }
+
+    private static IMathAdapter requireMathAdapter() {
+        if (mathAdapter == null) {
+            throw new IllegalStateException("ServerBuildQueue not initialized; call init(IMathAdapter, IServerWorldAdapter, INetworkAdapter) first.");
+        }
+        return mathAdapter;
     }
 
     private static IServerWorldAdapter requireWorldAdapter() {
         if (worldAdapter == null) {
-            throw new IllegalStateException("ServerBuildQueue not initialized; call init(IServerWorldAdapter) first.");
+            throw new IllegalStateException("ServerBuildQueue not initialized; call init(IMathAdapter, IServerWorldAdapter, INetworkAdapter) first.");
         }
         return worldAdapter;
+    }
+
+    private static INetworkAdapter requireNetworkAdapter() {
+        if (networkAdapter == null) {
+            throw new IllegalStateException("ServerBuildQueue not initialized; call init(IMathAdapter, IServerWorldAdapter, INetworkAdapter) first.");
+        }
+        return networkAdapter;
+    }
+
+    private static Vec3i toCam(IVec3i v) {
+        return v == null ? null : new Vec3i(v.x(), v.y(), v.z());
     }
 
     private ServerBuildQueue() {
@@ -126,7 +155,7 @@ public final class ServerBuildQueue {
             this.pieces = pieces;
             this.builders = new ArrayList<>(pieces.size());
             if (this.creative && this.gradeMode != TrackGraphSession.GradeMode.OFF && this.serverLevel != null) {
-                this.gradeColumns = TerrainGrader.planColumns(pieces, this.gradeMode);
+                this.gradeColumns = TerrainGrader.planColumns(requireMathAdapter(), pieces, this.gradeMode);
                 this.stage = this.gradeColumns.isEmpty() ? Stage.PREPARE : Stage.GRADE;
             } else {
                 this.stage = Stage.PREPARE;
@@ -149,8 +178,8 @@ public final class ServerBuildQueue {
             if (serverLevel == null) {
                 return;
             }
-            RailInfo info = piece.info();
-            Vec3i origin = piece.originPos();
+            RailInfo info = (RailInfo) piece.info().nativeHandle();
+            Vec3i origin = toCam(piece.originPos());
             double startX = origin.x;
             double startZ = origin.z;
             double endX;
@@ -228,13 +257,14 @@ public final class ServerBuildQueue {
                             break;
                         }
                         CompiledPiece piece = pieces.get(cursor);
-                        RailInfo info = piece.info();
+                        RailInfo info = (RailInfo) piece.info().nativeHandle();
+                        Vec3i origin = toCam(piece.originPos());
                         ensureChunksLoadedForPiece(piece);
 
                         ModCore.info("[Track Studio] Build piece: type=%s len=%d origin=%s attach=%s start=(%.2f,%.2f,%.2f) yaw=%.1f end=(%.2f,%.2f,%.2f) endYaw=%.1f ctrl1=%s ctrl2=%s",
                                 info.settings.type,
                                 info.settings.length,
-                                piece.originPos(),
+                                origin,
                                 piece.attachToParentSwitch(),
                                 info.placementInfo.placementPosition.x,
                                 info.placementInfo.placementPosition.y,
@@ -248,11 +278,11 @@ public final class ServerBuildQueue {
                                 info.customInfo != null ? info.customInfo.control : null
                         );
 
-                        BuilderBase builder = info.getBuilder(world, piece.originPos());
+                        BuilderBase builder = info.getBuilder(world, origin);
                         if (builder == null) {
                             releaseForcedChunks();
-                            player.sendMessage(PlayerMessage.direct("[Track Studio] Invalid track piece at " + piece.originPos() + "."));
-                            new BuildResultPacket(false, piece.originPos()).sendToPlayer(player);
+                            player.sendMessage(PlayerMessage.direct("[Track Studio] Invalid track piece at " + origin + "."));
+                            requireNetworkAdapter().sendBuildResult(player, false, piece.originPos());
                             stage = Stage.DONE;
                             return true;
                         }
@@ -260,7 +290,7 @@ public final class ServerBuildQueue {
                         if (info.settings.type == TrackItems.SWITCH && cursor + 1 < total) {
                             CompiledPiece nextPiece = pieces.get(cursor + 1);
                             if (nextPiece.attachToParentSwitch() && nextPiece.originPos().equals(piece.originPos())) {
-                                BuilderBase childPreview = nextPiece.info().getBuilder(world, nextPiece.originPos());
+                                BuilderBase childPreview = ((RailInfo) nextPiece.info().nativeHandle()).getBuilder(world, toCam(nextPiece.originPos()));
                                 if (childPreview != null) {
                                     avoidPositions = new HashSet<>();
                                     for (TrackBase t : childPreview.getTracksForRender()) {
@@ -269,7 +299,7 @@ public final class ServerBuildQueue {
                                 }
                             }
                         }
-                        CommitGraphPacket.avoidTileRailCollision(world, builder, claimedTileRailPositions, avoidPositions);
+                        avoidTileRailCollision(world, builder, claimedTileRailPositions, avoidPositions);
                         List<TrackBase> tracks = builder.getTracksForRender();
 
                         // Allow close-range junctions (different originPos with overlapping TrackGags)
@@ -283,11 +313,11 @@ public final class ServerBuildQueue {
                             builder.overrideFlexible = true;
                         }
 
-                        List<BuilderBase> existingAtOrigin = buildersByOrigin.get(piece.originPos());
+                        List<BuilderBase> existingAtOrigin = buildersByOrigin.get(origin);
                         if (existingAtOrigin != null && !existingAtOrigin.isEmpty() && piece.attachToParentSwitch()) {
-                            BuilderBase match = CommitGraphPacket.findMatchingSwitchParent(existingAtOrigin, info.placementInfo.yaw);
+                            BuilderBase match = findMatchingSwitchParent(existingAtOrigin, info.placementInfo.yaw);
                             if (match != null) {
-                                Vec3i parentPos = CommitGraphPacket.getTrueParentPos(match);
+                                Vec3i parentPos = getTrueParentPos(match);
                                 for (TrackBase t : tracks) {
                                     if (t instanceof TrackRail) {
                                         t.overrideParent(parentPos);
@@ -295,7 +325,7 @@ public final class ServerBuildQueue {
                                 }
                             }
                         }
-                        buildersByOrigin.computeIfAbsent(piece.originPos(), k -> new ArrayList<>()).add(builder);
+                        buildersByOrigin.computeIfAbsent(origin, k -> new ArrayList<>()).add(builder);
                         if (creative && ConfigDamage.creativePlacementClearsBlocks) {
                             builder.clearArea();
                         }
@@ -322,10 +352,10 @@ public final class ServerBuildQueue {
                         }
                         if (!builders.get(cursor).canBuild()) {
                             releaseForcedChunks();
-                            Vec3i blockedPos = pieces.get(cursor).originPos();
+                            IVec3i blockedPos = pieces.get(cursor).originPos();
                             player.sendMessage(PlayerMessage.direct(
-                                    "[Track Studio] Placement blocked at " + blockedPos + ". Nothing was built. Press [M] to adjust and retry."));
-                            new BuildResultPacket(false, blockedPos).sendToPlayer(player);
+                                    "[Track Studio] Placement blocked at " + toCam(blockedPos) + ". Nothing was built. Press [M] to adjust and retry."));
+                            requireNetworkAdapter().sendBuildResult(player, false, blockedPos);
                             stage = Stage.DONE;
                             return true;
                         }
@@ -354,13 +384,14 @@ public final class ServerBuildQueue {
                             builtCount++;
                         } else {
                             CompiledPiece piece = pieces.get(cursor);
-                            if (piece.info().build(player, piece.originPos(), true) != null) {
+                            Vec3i origin = toCam(piece.originPos());
+                            if (((RailInfo) piece.info().nativeHandle()).build(player, origin, true) != null) {
                                 builtCount++;
                             } else {
                                 releaseForcedChunks();
                                 player.sendMessage(PlayerMessage.direct(
                                         "[Track Studio] Missing materials after placing " + builtCount + "/" + total + " piece(s)."));
-                                new BuildResultPacket(false, piece.originPos()).sendToPlayer(player);
+                                requireNetworkAdapter().sendBuildResult(player, false, piece.originPos());
                                 stage = Stage.DONE;
                                 return true;
                             }
@@ -375,7 +406,7 @@ public final class ServerBuildQueue {
                             player.sendActionBarMessage(PlayerMessage.direct(msg));
                         }
                         player.sendMessage(PlayerMessage.direct(msg));
-                        new BuildResultPacket(true).sendToPlayer(player);
+                        requireNetworkAdapter().sendBuildResult(player, true);
                         stage = Stage.DONE;
                         return true;
                     }
@@ -409,7 +440,7 @@ public final class ServerBuildQueue {
                 k -> new PendingBatch(player, world, batchCount, gradeMode, serverTick));
         if (pending.expectedCount != batchCount) {
             PENDING_BATCHES.remove(key);
-            new BuildResultPacket(false).sendToPlayer(pending.player);
+            requireNetworkAdapter().sendBuildResult(pending.player, false);
             return;
         }
         if (pending.slots.get(batchIndex) == null) {
@@ -427,7 +458,7 @@ public final class ServerBuildQueue {
             if (!combined.isEmpty()) {
                 ACTIVE_JOBS.add(new BuildJob(pending.player, pending.world, combined, pending.gradeMode));
             } else {
-                new BuildResultPacket(false).sendToPlayer(pending.player);
+                requireNetworkAdapter().sendBuildResult(pending.player, false);
             }
         }
     }
@@ -439,7 +470,7 @@ public final class ServerBuildQueue {
             while (it.hasNext()) {
                 PendingBatch pending = it.next().getValue();
                 if (serverTick - pending.createdTick > PENDING_EXPIRE_TICKS) {
-                    new BuildResultPacket(false).sendToPlayer(pending.player);
+                    requireNetworkAdapter().sendBuildResult(pending.player, false);
                     it.remove();
                 }
             }
@@ -459,7 +490,7 @@ public final class ServerBuildQueue {
             job.releaseForcedChunks();
             ModCore.error("[Track Studio] ServerBuildQueue error: %s", e.toString());
             job.player.sendMessage(PlayerMessage.direct("[Track Studio] Build aborted due to an internal error."));
-            new BuildResultPacket(false).sendToPlayer(job.player);
+            requireNetworkAdapter().sendBuildResult(job.player, false);
             done = true;
         }
         if (done) {
@@ -473,5 +504,125 @@ public final class ServerBuildQueue {
         }
         ACTIVE_JOBS.clear();
         PENDING_BATCHES.clear();
+    }
+
+    private static Vec3i getTrueParentPos(BuilderBase b) {
+        if (b instanceof BuilderSwitchAccess sw) {
+            return sw.irtrackstudio$getStraightBuilder().getParentPos();
+        }
+        return b.getParentPos();
+    }
+
+    private static void avoidTileRailCollision(World world, BuilderBase builder, Set<Vec3i> claimed) {
+        avoidTileRailCollision(world, builder, claimed, null);
+    }
+
+    private static void avoidTileRailCollision(World world, BuilderBase builder, Set<Vec3i> claimed, Set<Vec3i> avoidPositions) {
+        if (builder instanceof BuilderSwitchAccess sw) {
+            BuilderIterator sb = sw.irtrackstudio$getStraightBuilder();
+            BuilderIterator tb = sw.irtrackstudio$getTurnBuilder();
+            avoidIteratorTileRailCollision(world, sb, claimed, avoidPositions);
+            avoidIteratorTileRailCollision(world, tb, claimed, null);
+            Vec3i straightParent = sb.getParentPos();
+            for (TrackBase t : tb.getTracksForRender()) {
+                if (t instanceof TrackRail) {
+                    t.overrideParent(straightParent);
+                }
+            }
+            return;
+        }
+        if (builder instanceof BuilderIterator it) {
+            avoidIteratorTileRailCollision(world, it, claimed, avoidPositions);
+            return;
+        }
+        for (TrackBase t : builder.getTracksForRender()) {
+            if (t instanceof TrackRail) {
+                claimed.add(t.getPos());
+            }
+        }
+    }
+
+    private static void avoidIteratorTileRailCollision(World world, BuilderIterator builder, Set<Vec3i> claimed, Set<Vec3i> avoidPositions) {
+        List<TrackBase> tracks = builder.getTracksForRender();
+        int railIdx = -1;
+        for (int i = 0; i < tracks.size(); i++) {
+            if (tracks.get(i) instanceof TrackRail) {
+                railIdx = i;
+                break;
+            }
+        }
+        if (railIdx >= 0) {
+            TrackBase rail = tracks.get(railIdx);
+            Vec3i railPos = rail.getPos();
+            boolean hardCollision = claimed.contains(railPos) || world.getBlockEntity(railPos, TileRail.class) != null;
+            boolean softAvoid = avoidPositions != null && avoidPositions.contains(railPos);
+            if (hardCollision || softAvoid) {
+                int bestCleanIdx = -1;
+                long bestCleanDistSq = Long.MAX_VALUE;
+                int bestFallbackIdx = -1;
+                long bestFallbackDistSq = Long.MAX_VALUE;
+                for (int i = 0; i < tracks.size(); i++) {
+                    TrackBase candidate = tracks.get(i);
+                    if (!(candidate instanceof TrackGag)) {
+                        continue;
+                    }
+                    Vec3i gagPos = candidate.getPos();
+                    if (claimed.contains(gagPos) || world.getBlockEntity(gagPos, TileRail.class) != null) {
+                        continue;
+                    }
+                    long dx = gagPos.x - railPos.x;
+                    long dy = gagPos.y - railPos.y;
+                    long dz = gagPos.z - railPos.z;
+                    long distSq = dx * dx + dy * dy + dz * dz;
+                    boolean avoided = avoidPositions != null && avoidPositions.contains(gagPos);
+                    if (!avoided) {
+                        if (distSq < bestCleanDistSq) {
+                            bestCleanDistSq = distSq;
+                            bestCleanIdx = i;
+                        }
+                    } else if (distSq < bestFallbackDistSq) {
+                        bestFallbackDistSq = distSq;
+                        bestFallbackIdx = i;
+                    }
+                }
+                int chosenGagIdx = bestCleanIdx >= 0 ? bestCleanIdx : (hardCollision ? bestFallbackIdx : -1);
+                if (chosenGagIdx >= 0) {
+                    TrackBase gag = tracks.get(chosenGagIdx);
+                    Vec3i gagPos = gag.getPos();
+                    Vec3i oldRel = railPos.subtract(builder.pos);
+                    Vec3i newRel = gagPos.subtract(builder.pos);
+
+                    TrackGag replacementGag = new TrackGag(builder, oldRel);
+                    replacementGag.setRailHeight(rail.getRailHeight());
+                    replacementGag.setBedHeight(rail.getBedHeight());
+                    replacementGag.setScaleModel(rail.isScaleModel());
+                    replacementGag.setFlexible();
+
+                    TrackRail replacementRail = new TrackRail(builder, newRel);
+                    replacementRail.setRailHeight(gag.getRailHeight());
+                    replacementRail.setBedHeight(gag.getBedHeight());
+                    replacementRail.setScaleModel(gag.isScaleModel());
+
+                    tracks.set(railIdx, replacementGag);
+                    tracks.set(chosenGagIdx, replacementRail);
+                    builder.setParentPos(newRel);
+                }
+            }
+        }
+        for (TrackBase t : tracks) {
+            if (t instanceof TrackRail) {
+                claimed.add(t.getPos());
+            }
+        }
+    }
+
+    private static BuilderBase findMatchingSwitchParent(List<BuilderBase> existing, float yaw) {
+        for (BuilderBase b : existing) {
+            if (b.info.settings.type == TrackItems.SWITCH
+                    && GraphCompiler.angleDelta(b.info.placementInfo.yaw, yaw) < 45f) {
+                return b;
+            }
+        }
+        return null;
     }
 }
