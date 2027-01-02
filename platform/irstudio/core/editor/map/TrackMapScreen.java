@@ -16,7 +16,6 @@ import irstudio.core.graph.TrackEdge;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
 import irstudio.core.net.CommitGraphPacket;
-import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -44,7 +43,7 @@ import java.util.Set;
  * - [S] Switch / Split: click straight edges for switches, click curves to split smoothly
  */
 public class TrackMapScreen extends Screen {
-    private enum ToolMode {
+    enum ToolMode {
         SELECT,
         PEN,
         SWITCH,
@@ -60,7 +59,7 @@ public class TrackMapScreen extends Screen {
         TRACK
     }
 
-    private enum PenMode {
+    enum PenMode {
         STRAIGHT("Line"),
         ARC("Arc"),
         CURVE("Curve"),
@@ -73,7 +72,7 @@ public class TrackMapScreen extends Screen {
         }
     }
 
-    private enum AngleMode {
+    enum AngleMode {
         CENTER,
         EDGE_ARC
     }
@@ -137,19 +136,6 @@ public class TrackMapScreen extends Screen {
     private TrackSnapEngine.HandleGuideSnap activeHandleSnap = null;
     private IVec3d activeHandleOrigin = null;
     private double activeHandleLen = 0.0;
-    private boolean isKeyRotatingHandle = false;
-    private int keyRotateNodeId = -1;
-    private float keyRotateOrigYaw = 0f;
-    private boolean keyRotateOrigManual = false;
-    private Map<Integer, double[]> keyRotateOrigHandles = null;
-    private boolean keyRotateFlip180 = false;
-    private boolean keyRotateUndoPushed = false;
-    private double keyRotateOrbitPx = 48.0;
-    private double keyRotateVirtDX = 48.0;
-    private double keyRotateVirtDY = 0.0;
-    private double keyRotateLastMouseX = 0.0;
-    private double keyRotateLastMouseY = 0.0;
-    private boolean cursorHiddenForRotate = false;
     private TrackNode weldTarget = null;
     private boolean isPanning = false;
     private int panButton = -1;
@@ -185,10 +171,6 @@ public class TrackMapScreen extends Screen {
     private int lastClickedEdgeId = -1;
     private long lastEdgeClickTimeMs = 0L;
 
-    private boolean hasSelBoxBounds = false;
-    private int selBoxX0, selBoxY0, selBoxX1, selBoxY1;
-    private double selRawMinSX, selRawMaxSX, selRawMinSY, selRawMaxSY;
-    private int hoveredScaleCorner = -1;
     private int draggingScaleCorner = -1;
     private Map<Integer, IVec3d> scaleOrigPositions = null;
     private Map<Integer, double[]> scaleOrigHandles = null;
@@ -288,6 +270,9 @@ public class TrackMapScreen extends Screen {
     private final SingleNodeInspectorUi singleInspUi;
     private final MultiNodeInspectorUi multiInspUi;
     private final GuideInspectorUi guideInspUi;
+    private final KeyHandleRotateController keyRotateController;
+    private final NodeSelectionRenderer nodeSelectionRenderer;
+    private final MapKeyboardController keyboardController;
 
     public TrackMapScreen(IMathAdapter math) {
         this(math, TrackGraphSession.get(), MeasureGuideStore.get());
@@ -313,9 +298,94 @@ public class TrackMapScreen extends Screen {
         this.singleInspUi = new SingleNodeInspectorUi(this);
         this.multiInspUi = new MultiNodeInspectorUi(this);
         this.guideInspUi = new GuideInspectorUi(this);
+        this.keyRotateController = new KeyHandleRotateController(this, this.math, this.camera, this.draw2d, this.trackSnap);
+        this.nodeSelectionRenderer = new NodeSelectionRenderer(this.math, this.camera, this.draw2d, this.snapOverlayRenderer);
+        this.keyboardController = new MapKeyboardController(this);
         this.groupDragLastDelta = this.math.vec3dZero();
         centerOnPlayer();
         MapRegionCache.get().markLoadedChunksForRefresh();
+    }
+
+    void setLastMousePos(double x, double y) {
+        this.lastMouseX = x;
+        this.lastMouseY = y;
+    }
+
+    void setSpaceHeld(boolean held) {
+        this.spaceHeld = held;
+    }
+
+    boolean isPenTool() {
+        return toolMode == ToolMode.PEN;
+    }
+
+    boolean isProtractorTool() {
+        return toolMode == ToolMode.PROTRACTOR;
+    }
+
+    void onKeyRotateStarted() {
+        unfocusAllInputs();
+        this.draggingHandle = null;
+        this.activeHandleSnap = null;
+        this.activeHandleOrigin = null;
+        this.activeHandleLen = 0.0;
+    }
+
+    void onKeyRotateEnded() {
+        this.activeHandleSnap = null;
+        this.activeHandleOrigin = null;
+        this.activeHandleLen = 0.0;
+        singleInspUi.invalidateY();
+    }
+
+    void setActiveHandleFeedback(TrackSnapEngine.HandleGuideSnap snap, IVec3d origin, double len) {
+        this.activeHandleSnap = snap;
+        this.activeHandleOrigin = origin;
+        this.activeHandleLen = len;
+    }
+
+    void startPan(double mx, double my, int button) {
+        this.isPanning = true;
+        this.panButton = button;
+        this.panMoved = false;
+        this.panStartMouseX = mx;
+        this.panStartMouseY = my;
+        this.panLastX = mx;
+        this.panLastZ = my;
+    }
+
+    void startKeyRotate(TrackGraphSession session) {
+        keyRotateController.start(session, this.width, this.height, TOP_BAR_H, BOTTOM_BAR_H, this.lastMouseX, this.lastMouseY);
+    }
+
+    void handleEscape(TrackGraphSession session) {
+        if (draggingScaleCorner != -1) {
+            if (scaleOrigPositions != null && scaleCenterWorld != null) {
+                session.scaleNodesFromSnapshot(scaleOrigPositions, scaleOrigHandles, scaleCenterWorld, 1.0);
+            }
+            resetScaleDragState();
+        } else if (penArcEndPos != null || penDraggingCurve) {
+            resetPenDrawingState();
+        } else if (pendingRulerStart != null || pendingEdgeArcStart != null || pendingProtCenter != null) {
+            resetPendingGuidePlacement();
+        } else if (isBoxSelecting) {
+            isBoxSelecting = false;
+        } else if (isGroupDragging) {
+            if (groupDragOrigPositions != null) {
+                session.moveNodesFromSnapshot(groupDragOrigPositions, math.vec3dZero());
+            }
+            resetGroupDragState();
+        } else if (openTopMenu != TopMenu.NONE) {
+            setOpenTopMenu(TopMenu.NONE);
+        } else if (presetsUi.isOpen()) {
+            setPresetsOpen(false);
+        } else if (session.getSelectedCount() > 0) {
+            session.startNewChain();
+        } else if (toolMode != ToolMode.SELECT) {
+            setToolMode(ToolMode.SELECT);
+        } else {
+            this.onClose();
+        }
     }
 
     <T extends GuiEventListener & Renderable & NarratableEntry> T addUiWidget(T widget) {
@@ -396,7 +466,7 @@ public class TrackMapScreen extends Screen {
         this.groupDragHadMulti = false;
     }
 
-    private IVec3d screenDeltaToWorld(double screenDx, double screenDz) {
+    IVec3d screenDeltaToWorld(double screenDx, double screenDz) {
         return switch (camera.quarterTurns()) {
             case 1 -> math.vec3d(-screenDz, 0.0, screenDx);
             case 2 -> math.vec3d(-screenDx, 0.0, -screenDz);
@@ -432,7 +502,7 @@ public class TrackMapScreen extends Screen {
         return toolMode == ToolMode.PROTRACTOR && !presetsUi.isOpen();
     }
 
-    private void setAngleMode(AngleMode mode) {
+    void setAngleMode(AngleMode mode) {
         this.angleMode = mode;
         resetPendingGuidePlacement();
         syncAngleModeWidgets();
@@ -468,7 +538,7 @@ public class TrackMapScreen extends Screen {
         return toolMode == ToolMode.PEN && !presetsUi.isOpen();
     }
 
-    private void setPenMode(PenMode mode) {
+    void setPenMode(PenMode mode) {
         this.penMode = mode;
         resetPenDrawingState();
         syncPenModeWidgets();
@@ -481,12 +551,12 @@ public class TrackMapScreen extends Screen {
         showToast(hint);
     }
 
-    private void cyclePenMode() {
+    void cyclePenMode() {
         PenMode[] vals = PenMode.values();
         setPenMode(vals[(penMode.ordinal() + 1) % vals.length]);
     }
 
-    private void togglePenSingleStructure() {
+    void togglePenSingleStructure() {
         penSingleStructure = !penSingleStructure;
         syncPenModeWidgets();
         showToast(penSingleStructure
@@ -551,193 +621,10 @@ public class TrackMapScreen extends Screen {
         }
     }
 
-    private void warpCursorToGui(double guiX, double guiY) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null || !mc.isWindowActive()) {
-            return;
-        }
-        Window win = mc.getWindow();
-        double clampedX = Math.max(6.0, Math.min(this.width - 6.0, guiX));
-        double clampedY = Math.max(TOP_BAR_H + 6.0, Math.min(this.height - BOTTOM_BAR_H - 6.0, guiY));
-        double winX = clampedX * ((double) win.getScreenWidth() / Math.max(1, win.getGuiScaledWidth()));
-        double winY = clampedY * ((double) win.getScreenHeight() / Math.max(1, win.getGuiScaledHeight()));
-        GLFW.glfwSetCursorPos(win.getWindow(), winX, winY);
-        this.lastMouseX = clampedX;
-        this.lastMouseY = clampedY;
-    }
-
-    private void setCursorHiddenForRotate(boolean hidden) {
-        if (this.cursorHiddenForRotate == hidden) {
-            return;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.getWindow() != null) {
-            GLFW.glfwSetInputMode(mc.getWindow().getWindow(), GLFW.GLFW_CURSOR,
-                    hidden ? GLFW.GLFW_CURSOR_HIDDEN : GLFW.GLFW_CURSOR_NORMAL);
-        }
-        this.cursorHiddenForRotate = hidden;
-    }
-
-    private void startKeyHandleRotate(TrackGraphSession session) {
-        if (session.getSelectedCount() != 1) {
-            showToast("Select a single node to rotate its handle (E)");
-            return;
-        }
-        TrackNode node = session.getNode(session.getSelectedNodeId());
-        if (node == null) {
-            showToast("Select a single node to rotate its handle (E)");
-            return;
-        }
-        unfocusAllInputs();
-        this.draggingHandle = null;
-        this.activeHandleSnap = null;
-        this.activeHandleOrigin = null;
-        this.activeHandleLen = 0.0;
-        this.isKeyRotatingHandle = true;
-        this.keyRotateNodeId = node.id;
-        this.keyRotateOrigYaw = node.yaw;
-        this.keyRotateOrigManual = node.yawManuallySet;
-        this.keyRotateOrigHandles = session.captureConnectedHandleLengths(node.id);
-        this.keyRotateUndoPushed = false;
-        this.keyRotateFlip180 = false;
-        double hLen = session.getSelectedHandleLength();
-        this.keyRotateOrbitPx = Double.isFinite(hLen) ? Math.max(36.0, Math.min(96.0, hLen * camera.pixelsPerBlock())) : 48.0;
-        IVec3d fwd = math.fromYaw(1.0, node.yaw);
-        double dsx = dirToScreenX(fwd.x(), fwd.z());
-        double dsy = dirToScreenY(fwd.x(), fwd.z());
-        double dn = Math.hypot(dsx, dsy);
-        if (dn > 1e-4) {
-            this.keyRotateVirtDX = (dsx / dn) * keyRotateOrbitPx;
-            this.keyRotateVirtDY = (dsy / dn) * keyRotateOrbitPx;
-        } else {
-            this.keyRotateVirtDX = keyRotateOrbitPx;
-            this.keyRotateVirtDY = 0.0;
-        }
-        this.keyRotateLastMouseX = this.lastMouseX;
-        this.keyRotateLastMouseY = this.lastMouseY;
-        setCursorHiddenForRotate(true);
-        if (this.lastMouseX < 24.0 || this.lastMouseX > this.width - 24.0
-                || this.lastMouseY < TOP_BAR_H + 24.0 || this.lastMouseY > this.height - BOTTOM_BAR_H - 24.0) {
-            double cx = this.width * 0.5;
-            double cy = this.height * 0.5;
-            warpCursorToGui(cx, cy);
-            this.keyRotateLastMouseX = cx;
-            this.keyRotateLastMouseY = cy;
-        }
-    }
-
-    private void confirmKeyHandleRotate() {
-        if (this.cursorHiddenForRotate) {
-            TrackNode n = TrackGraphSession.get().getNode(this.keyRotateNodeId);
-            if (n != null) {
-                double nsx = worldToScreenX(n.pos.x(), n.pos.z());
-                double nsy = worldToScreenY(n.pos.x(), n.pos.z());
-                if (nsx >= 0.0 && nsx <= this.width && nsy >= TOP_BAR_H && nsy <= this.height - BOTTOM_BAR_H) {
-                    IVec3d fwd = math.fromYaw(1.0, n.yaw);
-                    double dsx = dirToScreenX(fwd.x(), fwd.z());
-                    double dsy = dirToScreenY(fwd.x(), fwd.z());
-                    double dn = Math.hypot(dsx, dsy);
-                    if (dn > 1e-4) {
-                        warpCursorToGui(nsx + (dsx / dn) * keyRotateOrbitPx, nsy + (dsy / dn) * keyRotateOrbitPx);
-                    }
-                }
-            }
-            setCursorHiddenForRotate(false);
-        }
-        this.isKeyRotatingHandle = false;
-        this.keyRotateNodeId = -1;
-        this.keyRotateOrigHandles = null;
-        this.keyRotateUndoPushed = false;
-        this.activeHandleSnap = null;
-        this.activeHandleOrigin = null;
-        this.activeHandleLen = 0.0;
-        singleInspUi.invalidateY();
-    }
-
-    private void updateKeyHandleRotate(TrackGraphSession session, double mouseX, double mouseY) {
-        if (!isKeyRotatingHandle) {
-            return;
-        }
-        TrackNode rotNode = session.getNode(keyRotateNodeId);
-        if (rotNode == null || session.getSelectedCount() != 1 || !Minecraft.getInstance().isWindowActive()) {
-            confirmKeyHandleRotate();
-            return;
-        }
-        double mdx = mouseX - keyRotateLastMouseX;
-        double mdy = mouseY - keyRotateLastMouseY;
-        keyRotateLastMouseX = mouseX;
-        keyRotateLastMouseY = mouseY;
-
-        if (!isPanning) {
-            boolean freeForm = Screen.hasAltDown();
-            keyRotateVirtDX += mdx;
-            keyRotateVirtDY += mdy;
-            double vdist = Math.hypot(keyRotateVirtDX, keyRotateVirtDY);
-            if (!freeForm && vdist > 1e-3) {
-                keyRotateVirtDX = (keyRotateVirtDX / vdist) * keyRotateOrbitPx;
-                keyRotateVirtDY = (keyRotateVirtDY / vdist) * keyRotateOrbitPx;
-            }
-
-            double nsx = worldToScreenX(rotNode.pos.x(), rotNode.pos.z());
-            double nsy = worldToScreenY(rotNode.pos.x(), rotNode.pos.z());
-            double aimWX = screenToWorldX(nsx + keyRotateVirtDX, nsy + keyRotateVirtDY);
-            double aimWZ = screenToWorldZ(nsx + keyRotateVirtDX, nsy + keyRotateVirtDY);
-            double dist = Math.hypot(aimWX - rotNode.pos.x(), aimWZ - rotNode.pos.z());
-            if (dist > 0.25) {
-                TrackSnapEngine.HandleGuideSnap hSnap = freeForm ? null : trackSnap.snapHandleBearing(rotNode.pos.x(), rotNode.pos.z(), aimWX, aimWZ, false);
-                float aimYaw = (hSnap != null)
-                        ? hSnap.yaw()
-                        : TrackNode.normalizeYaw(math.toYaw(math.vec3d(aimWX - rotNode.pos.x(), 0.0, aimWZ - rotNode.pos.z())));
-                float targetNodeYaw = TrackNode.normalizeYaw(aimYaw + (keyRotateFlip180 ? 180f : 0f));
-                if (!keyRotateUndoPushed && GraphCompiler.angleDelta(targetNodeYaw, keyRotateOrigYaw) > 0.05f) {
-                    session.pushUndoSnapshot();
-                    keyRotateUndoPushed = true;
-                }
-                session.setNodeYawRaw(rotNode.id, targetNodeYaw, true);
-                if (freeForm && dist >= 1.0) {
-                    if (Double.isFinite(session.getSelectedHandleLength())) {
-                        if (!keyRotateUndoPushed) {
-                            session.pushUndoSnapshot();
-                            keyRotateUndoPushed = true;
-                        }
-                        session.setNodeHandleLengthRaw(rotNode.id, dist);
-                    }
-                    keyRotateOrbitPx = Math.max(36.0, Math.min(96.0, Math.hypot(keyRotateVirtDX, keyRotateVirtDY)));
-                }
-                activeHandleSnap = hSnap;
-                activeHandleOrigin = rotNode.pos;
-                activeHandleLen = freeForm ? dist : (keyRotateOrbitPx / Math.max(0.1, camera.pixelsPerBlock()));
-            } else {
-                activeHandleSnap = null;
-                activeHandleOrigin = rotNode.pos;
-                activeHandleLen = 0.0;
-            }
-
-            // Re-center hidden OS cursor only near screen edges so user can spin endlessly without per-frame warping
-            if (mouseX < 20.0 || mouseX > this.width - 20.0
-                    || mouseY < TOP_BAR_H + 20.0 || mouseY > this.height - BOTTOM_BAR_H - 20.0) {
-                double cx = this.width * 0.5;
-                double cy = this.height * 0.5;
-                warpCursorToGui(cx, cy);
-                keyRotateLastMouseX = cx;
-                keyRotateLastMouseY = cy;
-            }
-        }
-    }
-
-    private void cancelKeyHandleRotate(TrackGraphSession session) {
-        if (keyRotateNodeId >= 0) {
-            session.setNodeYawRaw(keyRotateNodeId, keyRotateOrigYaw, keyRotateOrigManual);
-            session.restoreConnectedHandleLengths(keyRotateOrigHandles);
-        }
-        confirmKeyHandleRotate();
-        showToast("Handle rotation cancelled");
-    }
-
-    private void setToolMode(ToolMode mode) {
+    void setToolMode(ToolMode mode) {
         this.toolMode = mode;
-        if (this.isKeyRotatingHandle) {
-            confirmKeyHandleRotate();
+        if (keyRotateController.isActive()) {
+            keyRotateController.confirm(this.width, this.height, TOP_BAR_H, BOTTOM_BAR_H);
         }
         this.draggingHandle = null;
         this.activeHandleSnap = null;
@@ -1276,7 +1163,7 @@ public class TrackMapScreen extends Screen {
         addRenderableWidget(btn);
     }
 
-    private void cycleMapViewMode() {
+    void cycleMapViewMode() {
         MapRegionCache.MapViewMode next = MapRegionCache.get().cycleViewMode();
         if (mapModeBtn != null) {
             mapModeBtn.setMessage(Component.literal("Map: " + next.label));
@@ -1303,7 +1190,7 @@ public class TrackMapScreen extends Screen {
         return (int) Math.floor(sampleSurfaceTrackY(camera.centerX(), camera.centerZ()));
     }
 
-    private void cycleGridStep() {
+    void cycleGridStep() {
         gridStepIndex = (gridStepIndex + 1) % GRID_STEPS.length;
         gridStep = GRID_STEPS[gridStepIndex];
         if (gridButton != null) {
@@ -1364,7 +1251,7 @@ public class TrackMapScreen extends Screen {
         showToast(StudioGuiScale.toastLabel(mc));
     }
 
-    private void cycleElevationMode() {
+    void cycleElevationMode() {
         TrackGraphSession session = TrackGraphSession.get();
         elevationMode = switch (elevationMode) {
             case SURFACE -> ElevationMode.CHAIN;
@@ -1476,7 +1363,7 @@ public class TrackMapScreen extends Screen {
         return String.format("Grid: %.0fm", gridStep);
     }
 
-    private void fitViewToGraph() {
+    void fitViewToGraph() {
         TrackGraphSession session = TrackGraphSession.get();
         double gauge = session.getBaseSettings().gauge.value();
         double[] bounds = geomCache.computeGraphBounds(session, gauge);
@@ -1533,7 +1420,7 @@ public class TrackMapScreen extends Screen {
         terrainGridRenderer.drawAdaptiveGrid(gg, this.width, mapTop, mapBottom, viewMinX, viewMaxX, viewMinZ, viewMaxZ);
 
         // 2b. Update E-key handle rotation BEFORE ensureGeometryCache so curves rebuild on the exact same frame
-        updateKeyHandleRotate(session, mouseX, mouseY);
+        keyRotateController.update(session, mouseX, mouseY, isPanning, this.width, this.height, TOP_BAR_H, BOTTOM_BAR_H);
 
         // 3. Draw cached edges with viewport AABB culling & 4-tier zoom LOD
         double gauge = session.getBaseSettings().gauge.value();
@@ -1553,7 +1440,7 @@ public class TrackMapScreen extends Screen {
 
         hoveredEdge = null;
         if (toolMode == ToolMode.SELECT && !isPanning && !spaceHeld && !isBoxSelecting
-                && !isGroupDragging && !isKeyRotatingHandle && draggingNodeId == null && draggingHandle == null
+                && !isGroupDragging && !keyRotateController.isActive() && draggingNodeId == null && draggingHandle == null
                 && mouseY >= mapTop && mouseY < mapBottom && !overOverlayEarly) {
             double hWX = screenToWorldX(mouseX, mouseY);
             double hWZ = screenToWorldZ(mouseX, mouseY);
@@ -1574,136 +1461,11 @@ public class TrackMapScreen extends Screen {
                 gauge, gaugeScale, this.width, mapTop, mapBottom, showDimensions
         );
 
-        // 5. Figma Bézier handles on selected node
-        for (TrackGraphSession.HandleHit h : session.getVisibleHandles()) {
-            TrackNode anchor = session.getNode(h.isStart() ? h.edge().nodeAId : h.edge().nodeBId);
-            if (anchor == null) {
-                continue;
-            }
-            double ax = worldToScreenX(anchor.pos.x(), anchor.pos.z());
-            double ay = worldToScreenY(anchor.pos.x(), anchor.pos.z());
-            double hx = worldToScreenX(h.handlePos().x(), h.handlePos().z());
-            double hy = worldToScreenY(h.handlePos().x(), h.handlePos().z());
-            drawLine(gg, ax, ay, hx, hy, 0xAAFFFFFF, 1);
-
-            int ix = (int) Math.round(hx);
-            int iy = (int) Math.round(hy);
-            gg.fill(ix - 4, iy - 4, ix + 5, iy + 5, 0xFF000000);
-            gg.fill(ix - 3, iy - 3, ix + 4, iy + 4, COLOR_HANDLE);
-            gg.fill(ix - 1, iy - 1, ix + 2, iy + 2, 0xFFFFFFFF);
+        nodeSelectionRenderer.drawBezierHandles(gg, session);
+        keyRotateController.renderDial(gg, this.font, session, activeHandleSnap);
+        if (draggingHandle != null || keyRotateController.isActive() || (penDraggingCurve && penCurveDragged)) {
+            nodeSelectionRenderer.drawHandleSightRay(gg, this.font, activeHandleSnap, activeHandleOrigin, activeHandleLen);
         }
-
-        // 5a. Interactive E-key handle rotation dial (pure render — updated before ensureGeometryCache)
-        if (isKeyRotatingHandle) {
-            TrackNode rotNode = session.getNode(keyRotateNodeId);
-            if (rotNode != null) {
-                double nsx = worldToScreenX(rotNode.pos.x(), rotNode.pos.z());
-                double nsy = worldToScreenY(rotNode.pos.x(), rotNode.pos.z());
-                boolean freeForm = Screen.hasAltDown();
-
-                // Circular orbit ring around node (dimmed when Alt free-form is active)
-                int ringCol = freeForm ? 0x33FFDD66 : 0x66FFDD66;
-                int ringSegs = 36;
-                for (int i = 0; i < ringSegs; i++) {
-                    double a0 = (i * Math.PI * 2.0) / ringSegs;
-                    double a1 = ((i + 1) * Math.PI * 2.0) / ringSegs;
-                    drawLine(gg,
-                            nsx + Math.cos(a0) * keyRotateOrbitPx, nsy + Math.sin(a0) * keyRotateOrbitPx,
-                            nsx + Math.cos(a1) * keyRotateOrbitPx, nsy + Math.sin(a1) * keyRotateOrbitPx,
-                            ringCol, 1);
-                }
-
-                // Node lock ring
-                int inx = (int) Math.round(nsx);
-                int iny = (int) Math.round(nsy);
-                int rr = 8;
-                gg.fill(inx - rr, iny - rr, inx + rr + 1, iny - rr + 1, 0xFFFFDD44);
-                gg.fill(inx - rr, iny + rr, inx + rr + 1, iny + rr + 1, 0xFFFFDD44);
-                gg.fill(inx - rr, iny - rr, inx - rr + 1, iny + rr + 1, 0xFFFFDD44);
-                gg.fill(inx + rr, iny - rr, inx + rr + 1, iny + rr + 1, 0xFFFFDD44);
-
-                // Handle spoke & knob (follows virtual cursor freely on Alt, locked to orbit ring otherwise)
-                double knobSX;
-                double knobSY;
-                int spokeCol;
-                if (freeForm) {
-                    knobSX = nsx + keyRotateVirtDX;
-                    knobSY = nsy + keyRotateVirtDY;
-                    spokeCol = 0xFFFFDD66;
-                } else {
-                    IVec3d knobDir = math.fromYaw(1.0, rotNode.yaw);
-                    double kdx = dirToScreenX(knobDir.x(), knobDir.z());
-                    double kdy = dirToScreenY(knobDir.x(), knobDir.z());
-                    double kn = Math.hypot(kdx, kdy);
-                    knobSX = kn > 1e-4 ? nsx + (kdx / kn) * keyRotateOrbitPx : (nsx + keyRotateVirtDX);
-                    knobSY = kn > 1e-4 ? nsy + (kdy / kn) * keyRotateOrbitPx : (nsy + keyRotateVirtDY);
-                    spokeCol = activeHandleSnap != null ? 0xFF55FFFF : 0xFFFFAA22;
-                }
-                drawLine(gg, nsx, nsy, knobSX, knobSY, 0xCC000000, 4);
-                drawLine(gg, nsx, nsy, knobSX, knobSY, spokeCol, 2);
-
-                int ikx = (int) Math.round(knobSX);
-                int iky = (int) Math.round(knobSY);
-                gg.fill(ikx - 5, iky - 5, ikx + 6, iky + 6, 0xFF000000);
-                gg.fill(ikx - 4, iky - 4, ikx + 5, iky + 5, spokeCol);
-                gg.fill(ikx - 1, iky - 1, ikx + 2, iky + 2, 0xFFFFFFFF);
-
-                if (freeForm) {
-                    double hLen = session.getSelectedHandleLength();
-                    String yLbl = Double.isFinite(hLen)
-                            ? String.format("∠ %.1f° · H:%.1fm [FREE]", rotNode.yaw, hLen)
-                            : String.format("∠ %.1f° [FREE]", rotNode.yaw);
-                    int bw = this.font.width(yLbl);
-                    int lx = ikx + 10;
-                    int ly = iky - 10;
-                    gg.fill(lx - 2, ly - 1, lx + bw + 2, ly + 9, 0xDD10141A);
-                    gg.drawString(this.font, yLbl, lx, ly, 0xFFFFDD66, false);
-                } else if (activeHandleSnap == null) {
-                    String yLbl = String.format("∠ %.1f°", rotNode.yaw);
-                    int bw = this.font.width(yLbl);
-                    int lx = ikx + 10;
-                    int ly = iky - 10;
-                    gg.fill(lx - 2, ly - 1, lx + bw + 2, ly + 9, 0xDD10141A);
-                    gg.drawString(this.font, yLbl, lx, ly, 0xFFFFDD66, false);
-                }
-            }
-        }
-
-        // 5b. Parallel sight ray & matched-guide highlight when dragging or key-rotating a yaw handle
-        if ((draggingHandle != null || isKeyRotatingHandle || (penDraggingCurve && penCurveDragged))
-                && activeHandleSnap != null && activeHandleOrigin != null) {
-            if (activeHandleSnap.guideSegA() != null && activeHandleSnap.guideSegB() != null) {
-                double gaX = worldToScreenX(activeHandleSnap.guideSegA().x(), activeHandleSnap.guideSegA().z());
-                double gaY = worldToScreenY(activeHandleSnap.guideSegA().x(), activeHandleSnap.guideSegA().z());
-                double gbX = worldToScreenX(activeHandleSnap.guideSegB().x(), activeHandleSnap.guideSegB().z());
-                double gbY = worldToScreenY(activeHandleSnap.guideSegB().x(), activeHandleSnap.guideSegB().z());
-                drawLine(gg, gaX, gaY, gbX, gbY, 0xCC55FFFF, 3);
-            }
-            double rayHalf = Math.max(40.0, activeHandleLen * 2.0);
-            IVec3d rDir = math.fromYaw(1.0, activeHandleSnap.yaw());
-            IVec3d rStart = activeHandleOrigin.add(rDir.scale(-rayHalf));
-            IVec3d rEnd = activeHandleOrigin.add(rDir.scale(rayHalf));
-            double sx0 = worldToScreenX(rStart.x(), rStart.z());
-            double sy0 = worldToScreenY(rStart.x(), rStart.z());
-            double sx1 = worldToScreenX(rEnd.x(), rEnd.z());
-            double sy1 = worldToScreenY(rEnd.x(), rEnd.z());
-            double segLen = Math.hypot(sx1 - sx0, sy1 - sy0);
-            int dashCount = Math.max(1, (int) (segLen / 8.0));
-            for (int i = 0; i < dashCount; i += 2) {
-                double t0 = i / (double) dashCount;
-                double t1 = Math.min(1.0, (i + 1) / (double) dashCount);
-                drawLine(gg, sx0 + (sx1 - sx0) * t0, sy0 + (sy1 - sy0) * t0,
-                        sx0 + (sx1 - sx0) * t1, sy0 + (sy1 - sy0) * t1, 0xDD55FFFF, 1);
-            }
-            IVec3d tip = activeHandleOrigin.add(rDir.scale(Math.max(4.0, activeHandleLen)));
-            int tx = (int) Math.round(worldToScreenX(tip.x(), tip.z())) + 8;
-            int ty = (int) Math.round(worldToScreenY(tip.x(), tip.z())) - 12;
-            String badge = String.format("[%s · %.1f°]", activeHandleSnap.badge(), activeHandleSnap.yaw());
-            int bw = this.font.width(badge);
-            gg.fill(tx - 2, ty - 1, tx + bw + 2, ty + 9, 0xDD10141A);
-            gg.drawString(this.font, badge, tx, ty, 0xFF55FFFF, false);
-        }
-
         // 6. Mode-specific hover cues
         trackSnap.clearGuides();
         double rawWX = screenToWorldX(mouseX, mouseY);
@@ -1730,7 +1492,7 @@ public class TrackMapScreen extends Screen {
 
         List<IVec3d> activeProfilePts = null;
 
-        if (mouseY >= mapTop && mouseY < mapBottom && !isPanning && !isKeyRotatingHandle && !overDock) {
+        if (mouseY >= mapTop && mouseY < mapBottom && !isPanning && !keyRotateController.isActive() && !overDock) {
             double pickRadius = Math.max(1.0, 12.0 / camera.pixelsPerBlock());
 
             if (draggingNodeId != null) {
@@ -1779,7 +1541,7 @@ public class TrackMapScreen extends Screen {
                                 double hz = worldToScreenY(hFwd.x(), hFwd.z());
                                 double bx = worldToScreenX(hBack.x(), hBack.z());
                                 double bz = worldToScreenY(hBack.x(), hBack.z());
-                                drawLine(gg, bx, bz, hx, hz, 0xCCFFFFFF, 1);
+                                draw2d.drawLine(gg, bx, bz, hx, hz, 0xCCFFFFFF, 1);
                                 int ihx = (int) Math.round(hx), ihz = (int) Math.round(hz);
                                 int ibx = (int) Math.round(bx), ibz = (int) Math.round(bz);
                                 gg.fill(ihx - 4, ihz - 4, ihx + 5, ihz + 5, 0xFF000000);
@@ -1811,7 +1573,7 @@ public class TrackMapScreen extends Screen {
                                     IVec3d hIn = penCurveTargetPos.add(math.fromYaw(penCurveDragHandleLen, endBack));
                                     double ox = worldToScreenX(hOut.x(), hOut.z()), oy = worldToScreenY(hOut.x(), hOut.z());
                                     double ix = worldToScreenX(hIn.x(), hIn.z()), iy = worldToScreenY(hIn.x(), hIn.z());
-                                    drawLine(gg, ix, iy, ox, oy, 0xCCFFFFFF, 1);
+                                    draw2d.drawLine(gg, ix, iy, ox, oy, 0xCCFFFFFF, 1);
                                     int iox = (int) Math.round(ox), ioy = (int) Math.round(oy);
                                     int iix = (int) Math.round(ix), iiy = (int) Math.round(iy);
                                     gg.fill(iox - 4, ioy - 4, iox + 5, ioy + 5, 0xFF000000);
@@ -1841,8 +1603,8 @@ public class TrackMapScreen extends Screen {
                                 if (showDimensions) {
                                     double cx = worldToScreenX(sol.center().x(), sol.center().z());
                                     double cy = worldToScreenY(sol.center().x(), sol.center().z());
-                                    drawLine(gg, cx, cy, worldToScreenX(sel.pos.x(), sel.pos.z()), worldToScreenY(sel.pos.x(), sel.pos.z()), 0x77FFE066, 1);
-                                    drawLine(gg, cx, cy, worldToScreenX(penArcEndPos.x(), penArcEndPos.z()), worldToScreenY(penArcEndPos.x(), penArcEndPos.z()), 0x77FFE066, 1);
+                                    draw2d.drawLine(gg, cx, cy, worldToScreenX(sel.pos.x(), sel.pos.z()), worldToScreenY(sel.pos.x(), sel.pos.z()), 0x77FFE066, 1);
+                                    draw2d.drawLine(gg, cx, cy, worldToScreenX(penArcEndPos.x(), penArcEndPos.z()), worldToScreenY(penArcEndPos.x(), penArcEndPos.z()), 0x77FFE066, 1);
                                     int icx = (int) Math.round(cx), icy = (int) Math.round(cy);
                                     gg.fill(icx - 4, icy, icx + 5, icy + 1, 0xDDFFE066);
                                     gg.fill(icx, icy - 4, icx + 1, icy + 5, 0xDDFFE066);
@@ -2026,7 +1788,7 @@ public class TrackMapScreen extends Screen {
         IVec3d guidePreviewWorld = hoverWorld;
         GuideSnapEngine.ProtractorArmSnap guidePreviewArm = null;
         GuideSnapEngine.EdgeArcCenterPreview edgeCenterPreview = null;
-        if (mouseY >= mapTop && mouseY < mapBottom && !isPanning && !isKeyRotatingHandle && !overDock) {
+        if (mouseY >= mapTop && mouseY < mapBottom && !isPanning && !keyRotateController.isActive() && !overDock) {
             if (draggingGuide != null) {
                 MeasureGuideStore store = MeasureGuideStore.get();
                 switch (draggingGuide.kind()) {
@@ -2113,223 +1875,15 @@ public class TrackMapScreen extends Screen {
                 pendingProtCenter, pendingProtRadius, pendingProtBaseYaw
         );
 
-        // 7. Nodes + protractor ring + graduated tangent ruler + tangent arrows + labels
-        Integer selId = session.getSelectedNodeId();
-        Integer dragId = session.getGrabbedNodeId();
-        if (session.getSelectedCount() == 1 && selId != null) {
-            TrackNode selGuide = session.getNode(selId);
-            if (selGuide != null) {
-                snapOverlayRenderer.drawNodeProtractorGuide(gg, this.font, selGuide, showDimensions);
-            }
-        }
-        int boxMinX = (int) Math.round(Math.min(boxStartX, boxCurrX));
-        int boxMaxX = (int) Math.round(Math.max(boxStartX, boxCurrX));
-        int boxMinY = (int) Math.round(Math.min(boxStartY, boxCurrY));
-        int boxMaxY = (int) Math.round(Math.max(boxStartY, boxCurrY));
-        boolean activeMarquee = isBoxSelecting && Math.hypot(boxCurrX - boxStartX, boxCurrY - boxStartY) >= 4.0;
-
-        for (TrackNode node : session.getNodes()) {
-            if (node.pos.x() < cullMinX || node.pos.x() > cullMaxX || node.pos.z() < cullMinZ || node.pos.z() > cullMaxZ) {
-                continue;
-            }
-            boolean isSelected = session.isNodeSelected(node.id);
-            boolean isDragged = (dragId != null && dragId == node.id);
-            boolean isSwitch = (node.kind == TrackNode.NodeKind.SWITCH_ROOT);
-
-            double sx = worldToScreenX(node.pos.x(), node.pos.z());
-            double sy = worldToScreenY(node.pos.x(), node.pos.z());
-            int ix = (int) Math.round(sx);
-            int iy = (int) Math.round(sy);
-            boolean inMarquee = activeMarquee && sx >= boxMinX && sx <= boxMaxX && sy >= boxMinY && sy <= boxMaxY;
-
-            int col;
-            if (isDragged) {
-                col = COLOR_NODE_DRAG;
-            } else if (isSwitch) {
-                col = COLOR_NODE_SWITCH;
-            } else if (isSelected) {
-                col = COLOR_NODE_SELECTED;
-            } else {
-                col = COLOR_NODE_NORMAL;
-            }
-
-            if (camera.pixelsPerBlock() >= 6.0) {
-                // Tier 1: full tangent arrows, node squares, labels
-                IVec3d dir = math.fromYaw(Math.max(1.4, 14.0 / camera.pixelsPerBlock()), node.yaw);
-                double tx = worldToScreenX(node.pos.x() + dir.x(), node.pos.z() + dir.z());
-                double ty = worldToScreenY(node.pos.x() + dir.x(), node.pos.z() + dir.z());
-                drawLine(gg, sx, sy, tx, ty, 0xFF000000, 3);
-                drawLine(gg, sx, sy, tx, ty, isSwitch ? COLOR_NODE_SWITCH : 0xFFFFFFFF, isSwitch ? 2 : 1);
-
-                if (isSwitch) {
-                    IVec3d back = math.fromYaw(-0.6, node.yaw);
-                    IVec3d side = math.fromYaw(0.4, TrackNode.normalizeYaw(node.yaw + 90f));
-                    double ax = worldToScreenX(node.pos.x() + dir.x() + back.x() + side.x(), node.pos.z() + dir.z() + back.z() + side.z());
-                    double ay = worldToScreenY(node.pos.x() + dir.x() + back.x() + side.x(), node.pos.z() + dir.z() + back.z() + side.z());
-                    double bx = worldToScreenX(node.pos.x() + dir.x() + back.x() - side.x(), node.pos.z() + dir.z() + back.z() - side.z());
-                    double by = worldToScreenY(node.pos.x() + dir.x() + back.x() - side.x(), node.pos.z() + dir.z() + back.z() - side.z());
-                    drawLine(gg, tx, ty, ax, ay, 0xFF000000, 3);
-                    drawLine(gg, tx, ty, bx, by, 0xFF000000, 3);
-                    drawLine(gg, tx, ty, ax, ay, COLOR_NODE_SWITCH, 2);
-                    drawLine(gg, tx, ty, bx, by, COLOR_NODE_SWITCH, 2);
-                }
-
-                if (isSelected || inMarquee) {
-                    gg.fill(ix - 6, iy - 6, ix + 7, iy + 7, COLOR_NODE_SELECTED);
-                }
-                gg.fill(ix - 5, iy - 5, ix + 6, iy + 6, 0xFF000000);
-                gg.fill(ix - 3, iy - 3, ix + 4, iy + 4, col);
-
-                String label = "#" + node.id + (isSwitch ? " SW" : "");
-                gg.drawString(this.font, label, ix + 7, iy - 4, 0xFFFFFFFF, true);
-            } else if (camera.pixelsPerBlock() >= 2.5) {
-                // Tier 2: compact nodes, arrows & labels only for switches/selected/dragged
-                if (isSwitch || isSelected || isDragged) {
-                    IVec3d dir = math.fromYaw(Math.max(1.4, 12.0 / camera.pixelsPerBlock()), node.yaw);
-                    double tx = worldToScreenX(node.pos.x() + dir.x(), node.pos.z() + dir.z());
-                    double ty = worldToScreenY(node.pos.x() + dir.x(), node.pos.z() + dir.z());
-                    drawLine(gg, sx, sy, tx, ty, 0xFF000000, 3);
-                    drawLine(gg, sx, sy, tx, ty, isSwitch ? COLOR_NODE_SWITCH : 0xFFFFFFFF, isSwitch ? 2 : 1);
-                    if (isSwitch) {
-                        IVec3d back = math.fromYaw(-0.6, node.yaw);
-                        IVec3d side = math.fromYaw(0.4, TrackNode.normalizeYaw(node.yaw + 90f));
-                        double ax = worldToScreenX(node.pos.x() + dir.x() + back.x() + side.x(), node.pos.z() + dir.z() + back.z() + side.z());
-                        double ay = worldToScreenY(node.pos.x() + dir.x() + back.x() + side.x(), node.pos.z() + dir.z() + back.z() + side.z());
-                        double bx = worldToScreenX(node.pos.x() + dir.x() + back.x() - side.x(), node.pos.z() + dir.z() + back.z() - side.z());
-                        double by = worldToScreenY(node.pos.x() + dir.x() + back.x() - side.x(), node.pos.z() + dir.z() + back.z() - side.z());
-                        drawLine(gg, tx, ty, ax, ay, 0xFF000000, 3);
-                        drawLine(gg, tx, ty, bx, by, 0xFF000000, 3);
-                        drawLine(gg, tx, ty, ax, ay, COLOR_NODE_SWITCH, 2);
-                        drawLine(gg, tx, ty, bx, by, COLOR_NODE_SWITCH, 2);
-                    }
-                }
-                if (isSelected || inMarquee) {
-                    gg.fill(ix - 5, iy - 5, ix + 6, iy + 6, COLOR_NODE_SELECTED);
-                }
-                gg.fill(ix - 4, iy - 4, ix + 5, iy + 5, 0xFF000000);
-                gg.fill(ix - 2, iy - 2, ix + 3, iy + 3, col);
-                if (isSwitch || isSelected || isDragged) {
-                    String label = "#" + node.id + (isSwitch ? " SW" : "");
-                    gg.drawString(this.font, label, ix + 6, iy - 4, 0xFFFFFFFF, true);
-                }
-            } else if (camera.pixelsPerBlock() >= 0.8) {
-                // Tier 3: macro hubs & tiny waypoint dots
-                if (isSwitch || isSelected || isDragged || inMarquee) {
-                    if (isSelected || inMarquee) {
-                        gg.fill(ix - 5, iy - 5, ix + 6, iy + 6, COLOR_NODE_SELECTED);
-                    }
-                    gg.fill(ix - 4, iy - 4, ix + 5, iy + 5, 0xFF000000);
-                    gg.fill(ix - 3, iy - 3, ix + 4, iy + 4, col);
-                    if ((isSelected || isDragged) && session.getSelectedCount() <= 4) {
-                        gg.drawString(this.font, "#" + node.id + (isSwitch ? " SW" : ""), ix + 6, iy - 4, 0xFFFFFFFF, true);
-                    }
-                } else {
-                    gg.fill(ix - 2, iy - 2, ix + 3, iy + 3, 0xFF000000);
-                    gg.fill(ix - 1, iy - 1, ix + 2, iy + 2, col);
-                }
-            } else {
-                // Tier 4: strategic switch hubs & selected/dragged nodes only
-                if (isSwitch || isSelected || isDragged || inMarquee) {
-                    if (isSelected || inMarquee) {
-                        gg.fill(ix - 4, iy - 4, ix + 5, iy + 5, COLOR_NODE_SELECTED);
-                    }
-                    gg.fill(ix - 3, iy - 3, ix + 4, iy + 4, 0xFF000000);
-                    gg.fill(ix - 2, iy - 2, ix + 3, iy + 3, col);
-                }
-            }
-        }
-
-        // 7a. Multi-selection bounding box & marquee selection rectangle
-        hasSelBoxBounds = false;
-        if (isMulti) {
-            double minSX = Double.POSITIVE_INFINITY, maxSX = Double.NEGATIVE_INFINITY;
-            double minSY = Double.POSITIVE_INFINITY, maxSY = Double.NEGATIVE_INFINITY;
-            double selMinX = Double.POSITIVE_INFINITY, selMaxX = Double.NEGATIVE_INFINITY;
-            double selMinZ = Double.POSITIVE_INFINITY, selMaxZ = Double.NEGATIVE_INFINITY;
-            int cnt = 0;
-            for (int id : session.getSelectedNodeIds()) {
-                TrackNode n = session.getNode(id);
-                if (n == null) {
-                    continue;
-                }
-                double sx = worldToScreenX(n.pos.x(), n.pos.z());
-                double sy = worldToScreenY(n.pos.x(), n.pos.z());
-                minSX = Math.min(minSX, sx);
-                maxSX = Math.max(maxSX, sx);
-                minSY = Math.min(minSY, sy);
-                maxSY = Math.max(maxSY, sy);
-                selMinX = Math.min(selMinX, n.pos.x());
-                selMaxX = Math.max(selMaxX, n.pos.x());
-                selMinZ = Math.min(selMinZ, n.pos.z());
-                selMaxZ = Math.max(selMaxZ, n.pos.z());
-                cnt++;
-            }
-            if (cnt > 1) {
-                selRawMinSX = minSX;
-                selRawMaxSX = maxSX;
-                selRawMinSY = minSY;
-                selRawMaxSY = maxSY;
-                int bx0 = (int) Math.floor(minSX) - 10;
-                int by0 = (int) Math.floor(minSY) - 10;
-                int bx1 = (int) Math.ceil(maxSX) + 10;
-                int by1 = (int) Math.ceil(maxSY) + 10;
-                hasSelBoxBounds = true;
-                selBoxX0 = bx0;
-                selBoxY0 = by0;
-                selBoxX1 = bx1;
-                selBoxY1 = by1;
-                if (draggingScaleCorner == -1) {
-                    hoveredScaleCorner = (toolMode == ToolMode.SELECT && !overDock) ? hitTestScaleCorner(mouseX, mouseY) : -1;
-                }
-                gg.fill(bx0, by0, bx1, by1, 0x181AD9FF);
-                gg.fill(bx0, by0, bx1, by0 + 1, 0xCC1AD9FF);
-                gg.fill(bx0, by1 - 1, bx1, by1, 0xCC1AD9FF);
-                gg.fill(bx0, by0, bx0 + 1, by1, 0xCC1AD9FF);
-                gg.fill(bx1 - 1, by0, bx1, by1, 0xCC1AD9FF);
-
-                // Figma-style draggable corner scale handles (0=NW, 1=NE, 2=SW, 3=SE)
-                int[][] corners = {{bx0, by0}, {bx1, by0}, {bx0, by1}, {bx1, by1}};
-                for (int ci = 0; ci < 4; ci++) {
-                    int hx = corners[ci][0];
-                    int hy = corners[ci][1];
-                    boolean active = (ci == draggingScaleCorner || ci == hoveredScaleCorner);
-                    int borderCol = active ? 0xFFFFE61A : 0xFF1AD9FF;
-                    int fillCol = active ? 0xFFFFEE77 : 0xFFFFFFFF;
-                    gg.fill(hx - 4, hy - 4, hx + 5, hy + 5, 0xFF000000);
-                    gg.fill(hx - 3, hy - 3, hx + 4, hy + 4, borderCol);
-                    gg.fill(hx - 2, hy - 2, hx + 3, hy + 3, fillCol);
-                }
-
-                String bbLabel = String.format("%d nodes · %.0f×%.0fm", cnt, selMaxX - selMinX, selMaxZ - selMinZ);
-                if (draggingScaleCorner != -1) {
-                    bbLabel += String.format("  ×%.2f", scaleLastFactor);
-                    IVec3d activeAnchor = Screen.hasAltDown() ? scaleCenterWorld : scaleCornerAnchorWorld;
-                    if (activeAnchor != null) {
-                        int ax = (int) Math.round(worldToScreenX(activeAnchor.x(), activeAnchor.z()));
-                        int ay = (int) Math.round(worldToScreenY(activeAnchor.x(), activeAnchor.z()));
-                        gg.fill(ax - 5, ay, ax + 6, ay + 1, 0xFFFFE61A);
-                        gg.fill(ax, ay - 5, ax + 1, ay + 6, 0xFFFFE61A);
-                    }
-                    String scalePill = String.format("×%.2f%s", scaleLastFactor, Screen.hasShiftDown() ? " [0.1×]" : "");
-                    int spw = this.font.width(scalePill);
-                    gg.fill(mouseX + 10, mouseY - 14, mouseX + 14 + spw, mouseY - 3, 0xDD10141A);
-                    gg.drawString(this.font, scalePill, mouseX + 12, mouseY - 12, 0xFFFFE61A, false);
-                } else if (isGroupDragging && groupDragLastDelta != null) {
-                    bbLabel += String.format("  Δ%.1f,%.1f", groupDragLastDelta.x(), groupDragLastDelta.z());
-                }
-                int tw = this.font.width(bbLabel);
-                gg.fill(bx0, by0 - 12, bx0 + tw + 6, by0, 0xCC10141A);
-                gg.drawString(this.font, bbLabel, bx0 + 3, by0 - 10, COLOR_NODE_SELECTED, false);
-            }
-        }
-        if (activeMarquee) {
-            gg.fill(boxMinX, boxMinY, boxMaxX, boxMaxY, 0x331AD9FF);
-            gg.fill(boxMinX, boxMinY, boxMaxX, boxMinY + 1, 0xFF1AD9FF);
-            gg.fill(boxMinX, boxMaxY - 1, boxMaxX, boxMaxY, 0xFF1AD9FF);
-            gg.fill(boxMinX, boxMinY, boxMinX + 1, boxMaxY, 0xFF1AD9FF);
-            gg.fill(boxMaxX - 1, boxMinY, boxMaxX, boxMaxY, 0xFF1AD9FF);
-        }
-
+        nodeSelectionRenderer.drawNodesAndSelection(
+                gg, this.font, session,
+                cullMinX, cullMaxX, cullMinZ, cullMaxZ,
+                showDimensions, isMulti, toolMode == ToolMode.SELECT, overDock,
+                mouseX, mouseY,
+                isBoxSelecting, boxStartX, boxStartY, boxCurrX, boxCurrY,
+                draggingScaleCorner, scaleLastFactor, scaleCenterWorld, scaleCornerAnchorWorld,
+                isGroupDragging, groupDragLastDelta
+        );
         // 7b. Visual origin-conflict markers (Voxel Tycoon style, viewport-culled)
         trackLayerRenderer.drawConflictMarkers(gg, this.font, session, cullMinX, cullMaxX, cullMinZ, cullMaxZ);
 
@@ -2435,7 +1989,7 @@ public class TrackMapScreen extends Screen {
         // Minimal top-center pill shown ONLY for conflicts, warnings, or active toasts
         String bannerText = null;
         int bannerColor = 0xFF66FFAA;
-        if (isKeyRotatingHandle) {
+        if (keyRotateController.isActive()) {
             bannerText = "ROTATE HANDLE · Move: aim · Alt: freeform · Scroll: len · RMB: pan · Click/E: apply · Esc: cancel";
             bannerColor = 0xFFFFDD66;
         } else if (session.getEdgeCount() > 0 && session.hasOriginConflict()) {
@@ -2473,44 +2027,9 @@ public class TrackMapScreen extends Screen {
         StudioGuiChrome.drawMcPanel(gg, x0, y0, w, h);
     }
 
-    private int hitTestScaleCorner(double mx, double my) {
-        if (!hasSelBoxBounds || toolMode != ToolMode.SELECT) {
-            return -1;
-        }
-        int[][] corners = {{selBoxX0, selBoxY0}, {selBoxX1, selBoxY0}, {selBoxX0, selBoxY1}, {selBoxX1, selBoxY1}};
-        for (int i = 0; i < 4; i++) {
-            if (Math.abs(mx - corners[i][0]) <= 8.0 && Math.abs(my - corners[i][1]) <= 8.0) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    private void drawLine(GuiGraphics gg, double x0, double y0, double x1, double y1, int color, int thickness) {
-        draw2d.drawLine(gg, x0, y0, x1, y1, color, thickness);
-    }
-
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
-        if (isKeyRotatingHandle) {
-            if (button == 0) {
-                TrackNode n = TrackGraphSession.get().getNode(keyRotateNodeId);
-                confirmKeyHandleRotate();
-                if (n != null) {
-                    showToast(String.format("Handle yaw set to %.1f°", n.yaw));
-                }
-                return true;
-            }
-            if (button == 1 || button == 2) {
-                isPanning = true;
-                panButton = button;
-                panMoved = false;
-                panStartMouseX = mx;
-                panStartMouseY = my;
-                panLastX = mx;
-                panLastZ = my;
-                return true;
-            }
+        if (keyRotateController.handleMouseClick(mx, my, button, this.width, this.height, TOP_BAR_H, BOTTOM_BAR_H)) {
             return true;
         }
         TrackGraphSession curSession = TrackGraphSession.get();
@@ -2564,8 +2083,8 @@ public class TrackMapScreen extends Screen {
 
         if (button == 0) {
             if (toolMode == ToolMode.SELECT) {
-                if (session.hasMultiSelection() && hasSelBoxBounds) {
-                    int corner = hitTestScaleCorner(mx, my);
+                if (session.hasMultiSelection() && nodeSelectionRenderer.hasSelBoxBounds) {
+                    int corner = nodeSelectionRenderer.hitTestScaleCorner(mx, my, toolMode == ToolMode.SELECT);
                     if (corner >= 0) {
                         draggingScaleCorner = corner;
                         scaleOrigPositions = session.captureSelectedPositions();
@@ -2578,8 +2097,8 @@ public class TrackMapScreen extends Screen {
                             scnt++;
                         }
                         scaleCenterWorld = scnt > 0 ? math.vec3d(sxSum / scnt, y, szSum / scnt) : rawWorld;
-                        double oppSX = (corner == 0 || corner == 2) ? selRawMaxSX : selRawMinSX;
-                        double oppSY = (corner == 0 || corner == 1) ? selRawMaxSY : selRawMinSY;
+                        double oppSX = (corner == 0 || corner == 2) ? nodeSelectionRenderer.selRawMaxSX : nodeSelectionRenderer.selRawMinSX;
+                        double oppSY = (corner == 0 || corner == 1) ? nodeSelectionRenderer.selRawMaxSY : nodeSelectionRenderer.selRawMinSY;
                         scaleCornerAnchorWorld = math.vec3d(screenToWorldX(oppSX, oppSY), y, screenToWorldZ(oppSX, oppSY));
                         scaleStartMouseWorld = rawWorld;
                         scaleLastFactor = 1.0;
@@ -2676,8 +2195,8 @@ public class TrackMapScreen extends Screen {
                     groupDragFromEmptyBox = false;
                     return true;
                 }
-                if (session.hasMultiSelection() && hasSelBoxBounds && !Screen.hasShiftDown()
-                        && mx >= selBoxX0 && mx <= selBoxX1 && my >= selBoxY0 && my <= selBoxY1) {
+                if (session.hasMultiSelection() && nodeSelectionRenderer.hasSelBoxBounds && !Screen.hasShiftDown()
+                        && mx >= nodeSelectionRenderer.selBoxX0 && mx <= nodeSelectionRenderer.selBoxX1 && my >= nodeSelectionRenderer.selBoxY0 && my <= nodeSelectionRenderer.selBoxY1) {
                     isGroupDragging = true;
                     groupDragOriginWorld = math.vec3d(rawWX, 0.0, rawWZ);
                     groupDragStartMouseX = mx;
@@ -3338,9 +2857,8 @@ public class TrackMapScreen extends Screen {
             int releasedBtn = panButton;
             isPanning = false;
             panButton = -1;
-            if (isKeyRotatingHandle) {
-                keyRotateLastMouseX = mx;
-                keyRotateLastMouseY = my;
+            if (keyRotateController.isActive()) {
+                keyRotateController.syncLastMouse(mx, my);
                 return true;
             }
             if (releasedBtn == 1 && !panMoved) {
@@ -3392,19 +2910,7 @@ public class TrackMapScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
-        if (isKeyRotatingHandle) {
-            TrackGraphSession session = TrackGraphSession.get();
-            double curLen = session.getSelectedHandleLength();
-            if (Double.isFinite(curLen)) {
-                if (!keyRotateUndoPushed) {
-                    session.pushUndoSnapshot();
-                    keyRotateUndoPushed = true;
-                }
-                double step = Screen.hasShiftDown() ? 5.0 : 1.0;
-                double nextLen = Math.max(1.0, curLen + (scrollY > 0 ? step : -step));
-                session.setNodeHandleLengthRaw(keyRotateNodeId, nextLen);
-                showToast(String.format("Handle length → %.1fm", session.getSelectedHandleLength()));
-            }
+        if (keyRotateController.handleScroll(scrollY)) {
             return true;
         }
         if (profileController.handleScroll(mx, my, scrollY)) {
@@ -3416,8 +2922,7 @@ public class TrackMapScreen extends Screen {
 
     @Override
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_SPACE) {
-            spaceHeld = false;
+        if (keyboardController.keyReleased(keyCode)) {
             return true;
         }
         return super.keyReleased(keyCode, scanCode, modifiers);
@@ -3442,333 +2947,13 @@ public class TrackMapScreen extends Screen {
             return handled ? true : super.keyPressed(keyCode, scanCode, modifiers);
         }
         TrackGraphSession session = TrackGraphSession.get();
-        if (isKeyRotatingHandle) {
-            if (keyCode == GLFW.GLFW_KEY_E || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                TrackNode n = session.getNode(keyRotateNodeId);
-                confirmKeyHandleRotate();
-                if (n != null) {
-                    showToast(String.format("Handle yaw set to %.1f°", n.yaw));
-                }
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                cancelKeyHandleRotate(session);
-                return true;
-            }
+        if (keyRotateController.handleKeyPressed(keyCode, session, this.width, this.height, TOP_BAR_H, BOTTOM_BAR_H)) {
             return true;
         }
-        if (Screen.hasControlDown()) {
-            if (keyCode == GLFW.GLFW_KEY_Z) {
-                if (Screen.hasShiftDown()) {
-                    session.redo();
-                } else {
-                    session.undo();
-                }
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_Y) {
-                session.redo();
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_A) {
-                session.selectAll();
-                setToolMode(ToolMode.SELECT);
-                showToast("Selected all " + session.getSelectedCount() + " node(s)");
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_C) {
-                copySelectionWithToast();
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_X) {
-                if (session.copySelected() > 0) {
-                    int n = session.getSelectedCount();
-                    session.deleteSelectedNode();
-                    showToast("Cut " + n + " node(s)");
-                }
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_V) {
-                pasteClipboardAt(true);
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_D) {
-                duplicateSelectionWithToast();
-                return true;
-            }
-        }
-        switch (keyCode) {
-            case GLFW.GLFW_KEY_1:
-                if (toolMode == ToolMode.PEN) {
-                    setPenMode(PenMode.STRAIGHT);
-                    return true;
-                }
-                if (toolMode == ToolMode.PROTRACTOR) {
-                    setAngleMode(AngleMode.CENTER);
-                    return true;
-                }
-                break;
-            case GLFW.GLFW_KEY_2:
-                if (toolMode == ToolMode.PEN) {
-                    setPenMode(PenMode.ARC);
-                    return true;
-                }
-                if (toolMode == ToolMode.PROTRACTOR) {
-                    setAngleMode(AngleMode.EDGE_ARC);
-                    return true;
-                }
-                break;
-            case GLFW.GLFW_KEY_3:
-                if (toolMode == ToolMode.PEN) {
-                    setPenMode(PenMode.CURVE);
-                    return true;
-                }
-                break;
-            case GLFW.GLFW_KEY_4:
-                if (toolMode == ToolMode.PEN) {
-                    setPenMode(PenMode.S_CURVE);
-                    return true;
-                }
-                break;
-            case GLFW.GLFW_KEY_5:
-                if (toolMode == ToolMode.PEN) {
-                    togglePenSingleStructure();
-                    return true;
-                }
-                break;
-            case GLFW.GLFW_KEY_X:
-                if (toolMode == ToolMode.PEN) {
-                    cyclePenMode();
-                    return true;
-                }
-                break;
-            case GLFW.GLFW_KEY_V:
-                setToolMode(ToolMode.SELECT);
-                return true;
-            case GLFW.GLFW_KEY_P:
-                setToolMode(ToolMode.PEN);
-                return true;
-            case GLFW.GLFW_KEY_S:
-                setToolMode(ToolMode.SWITCH);
-                return true;
-            case GLFW.GLFW_KEY_T:
-                setToolMode(ToolMode.RULER);
-                return true;
-            case GLFW.GLFW_KEY_O:
-                setToolMode(ToolMode.PROTRACTOR);
-                return true;
-            case GLFW.GLFW_KEY_B:
-                Minecraft.getInstance().setScreen(new TrackSettingsScreen(this));
-                return true;
-            case GLFW.GLFW_KEY_H:
-                cycleMapViewMode();
-                return true;
-            case GLFW.GLFW_KEY_N:
-                session.startNewChain();
-                setToolMode(ToolMode.PEN);
-                return true;
-            case GLFW.GLFW_KEY_R: {
-                float rStep = Screen.hasAltDown() ? 1f : 15f;
-                session.rotateSelectedNode(Screen.hasShiftDown() ? -rStep : rStep);
-                return true;
-            }
-            case GLFW.GLFW_KEY_E:
-                startKeyHandleRotate(session);
-                return true;
-            case GLFW.GLFW_KEY_Y:
-                cycleElevationMode();
-                return true;
-            case GLFW.GLFW_KEY_G:
-                cycleGridStep();
-                return true;
-            case GLFW.GLFW_KEY_F:
-                session.flipSelectedSwitch();
-                return true;
-            case GLFW.GLFW_KEY_L:
-                if (session.getSelectedCount() >= 2) {
-                    straightenSelectedWithToast();
-                    return true;
-                }
-                break;
-            case GLFW.GLFW_KEY_DELETE:
-            case GLFW.GLFW_KEY_BACKSPACE:
-                if (MeasureGuideStore.get().hasSelection()) {
-                    MeasureGuideStore.get().deleteSelected();
-                    showToast("Removed guide");
-                } else {
-                    session.deleteSelectedNode();
-                }
-                return true;
-            case GLFW.GLFW_KEY_ENTER:
-            case GLFW.GLFW_KEY_KP_ENTER:
-                commitAndClose();
-                return true;
-            case GLFW.GLFW_KEY_SPACE:
-                spaceHeld = true;
-                return true;
-            case GLFW.GLFW_KEY_UP:
-            case GLFW.GLFW_KEY_DOWN:
-            case GLFW.GLFW_KEY_LEFT:
-            case GLFW.GLFW_KEY_RIGHT: {
-                double sx = (keyCode == GLFW.GLFW_KEY_LEFT) ? -1.0 : (keyCode == GLFW.GLFW_KEY_RIGHT ? 1.0 : 0.0);
-                double sy = (keyCode == GLFW.GLFW_KEY_UP) ? -1.0 : (keyCode == GLFW.GLFW_KEY_DOWN ? 1.0 : 0.0);
-                if (session.getSelectedCount() > 0) {
-                    double step = Screen.hasShiftDown() ? 10.0 : (Screen.hasAltDown() ? 0.5 : 1.0);
-                    IVec3d wDelta = screenDeltaToWorld(sx * step, sy * step);
-                    session.nudgeSelectedXZ(wDelta.x(), wDelta.z());
-                    showToast(String.format("Nudged %d node(s) by %.1fm", session.getSelectedCount(), step));
-                } else {
-                    double panStep = Math.max(12.0, (Screen.hasShiftDown() ? 320.0 : 120.0) / camera.pixelsPerBlock());
-                    IVec3d wDelta = screenDeltaToWorld(sx * panStep, sy * panStep);
-                    camera.setCenter(camera.centerX() + wDelta.x(), camera.centerZ() + wDelta.z());
-                }
-                return true;
-            }
-            case GLFW.GLFW_KEY_HOME:
-            case GLFW.GLFW_KEY_0:
-            case GLFW.GLFW_KEY_KP_0:
-                fitViewToGraph();
-                return true;
-            case GLFW.GLFW_KEY_ESCAPE:
-                if (draggingScaleCorner != -1) {
-                    if (scaleOrigPositions != null && scaleCenterWorld != null) {
-                        session.scaleNodesFromSnapshot(scaleOrigPositions, scaleOrigHandles, scaleCenterWorld, 1.0);
-                    }
-                    resetScaleDragState();
-                } else if (penArcEndPos != null || penDraggingCurve) {
-                    resetPenDrawingState();
-                } else if (pendingRulerStart != null || pendingEdgeArcStart != null || pendingProtCenter != null) {
-                    resetPendingGuidePlacement();
-                } else if (isBoxSelecting) {
-                    isBoxSelecting = false;
-                } else if (isGroupDragging) {
-                    if (groupDragOrigPositions != null) {
-                        session.moveNodesFromSnapshot(groupDragOrigPositions, math.vec3dZero());
-                    }
-                    resetGroupDragState();
-                } else if (openTopMenu != TopMenu.NONE) {
-                    setOpenTopMenu(TopMenu.NONE);
-                } else if (presetsUi.isOpen()) {
-                    setPresetsOpen(false);
-                } else if (session.getSelectedCount() > 0) {
-                    session.startNewChain();
-                } else if (toolMode != ToolMode.SELECT) {
-                    setToolMode(ToolMode.SELECT);
-                } else {
-                    this.onClose();
-                }
-                return true;
-            case GLFW.GLFW_KEY_M:
-                this.onClose();
-                return true;
-            default:
-                return super.keyPressed(keyCode, scanCode, modifiers);
+        if (keyboardController.keyPressed(keyCode, session)) {
+            return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
-    }
-
-    private ElevationWarningScreen.Info analyzeElevationWarning(TrackGraphSession session) {
-        double minY = Double.POSITIVE_INFINITY;
-        double maxY = Double.NEGATIVE_INFINITY;
-        TrackNode firstNode = null;
-        TrackNode minNode = null;
-        TrackNode maxNode = null;
-        for (TrackNode n : session.getNodes()) {
-            if (firstNode == null) {
-                firstNode = n;
-            }
-            if (n.pos.y() < minY) {
-                minY = n.pos.y();
-                minNode = n;
-            }
-            if (n.pos.y() > maxY) {
-                maxY = n.pos.y();
-                maxNode = n;
-            }
-        }
-        if (firstNode == null) {
-            return null;
-        }
-        int slopedEdges = 0;
-        double maxGradePct = 0.0;
-        TrackEdge steepestEdge = null;
-        for (TrackEdge e : session.getEdges()) {
-            TrackNode a = session.getNode(e.nodeAId);
-            TrackNode b = session.getNode(e.nodeBId);
-            if (a == null || b == null) {
-                continue;
-            }
-            double dy = Math.abs(b.pos.y() - a.pos.y());
-            if (dy >= 0.05) {
-                slopedEdges++;
-                double horiz = Math.max(1.0, Math.hypot(b.pos.x() - a.pos.x(), b.pos.z() - a.pos.z()));
-                double grade = (dy / horiz) * 100.0;
-                if (grade > maxGradePct) {
-                    maxGradePct = grade;
-                    steepestEdge = e;
-                }
-            }
-        }
-        if (slopedEdges == 0 && (maxY - minY) < 0.05) {
-            return null;
-        }
-
-        // Trace the steepest sloped chain for the confirmation height-map graph
-        geomCache.ensure(session, session.getBaseSettings().gauge.value());
-        int seedId = steepestEdge != null
-                ? Math.min(steepestEdge.nodeAId, steepestEdge.nodeBId)
-                : minNode.id;
-        List<Integer> chainIds = ElevationProfileModel.traceProfileChain(session, seedId, null);
-        if (chainIds.size() >= 2 && chainIds.get(0) > chainIds.get(chainIds.size() - 1)) {
-            Collections.reverse(chainIds);
-        }
-
-        List<IVec3d> fullPts = new ArrayList<>();
-        double[] nodeCumS;
-        double[] nodeTrackYs;
-        double runningS = 0.0;
-        if (chainIds.size() >= 2) {
-            nodeCumS = new double[chainIds.size()];
-            nodeTrackYs = new double[chainIds.size()];
-            for (int i = 0; i < chainIds.size(); i++) {
-                TrackNode tn = session.getNode(chainIds.get(i));
-                nodeTrackYs[i] = tn != null ? tn.pos.y() : minY;
-            }
-            for (int i = 0; i < chainIds.size() - 1; i++) {
-                List<IVec3d> segPts = geomCache.getEdgePointsOrdered(session, chainIds.get(i), chainIds.get(i + 1));
-                if (segPts.size() < 2) {
-                    nodeCumS[i + 1] = runningS;
-                    continue;
-                }
-                int startIdx = fullPts.isEmpty() ? 0 : 1;
-                if (fullPts.isEmpty()) {
-                    nodeCumS[i] = 0.0;
-                }
-                for (int j = startIdx; j < segPts.size(); j++) {
-                    IVec3d p = segPts.get(j);
-                    if (!fullPts.isEmpty()) {
-                        IVec3d last = fullPts.get(fullPts.size() - 1);
-                        runningS += Math.hypot(p.x() - last.x(), p.z() - last.z());
-                    }
-                    fullPts.add(p);
-                }
-                nodeCumS[i + 1] = runningS;
-            }
-        } else {
-            // Fallback for disconnected nodes at different heights
-            fullPts.add(minNode.pos);
-            fullPts.add(maxNode.pos);
-            runningS = Math.max(1.0, Math.hypot(maxNode.pos.x() - minNode.pos.x(), maxNode.pos.z() - minNode.pos.z()));
-            nodeCumS = new double[]{0.0, runningS};
-            nodeTrackYs = new double[]{minNode.pos.y(), maxNode.pos.y()};
-        }
-
-        TrackNode sel = session.getNode(session.getSelectedNodeId());
-        double levelTargetY = (sel != null) ? sel.pos.y() : firstNode.pos.y();
-        return new ElevationWarningScreen.Info(
-                minY, maxY, slopedEdges, maxGradePct, levelTargetY, session.getGradeMode(),
-                fullPts, nodeCumS, nodeTrackYs, runningS
-        );
     }
 
     void straightenSelectedWithToast() {
@@ -3776,7 +2961,7 @@ public class TrackMapScreen extends Screen {
         showToast(res.message());
     }
 
-    private void commitAndClose() {
+    void commitAndClose() {
         TrackGraphSession session = TrackGraphSession.get();
         if (session.getEdgeCount() == 0 || session.isCommitInFlight()) {
             return;
@@ -3788,7 +2973,7 @@ public class TrackMapScreen extends Screen {
             }
             return;
         }
-        ElevationWarningScreen.Info warn = analyzeElevationWarning(session);
+        ElevationWarningScreen.Info warn = ElevationWarningAnalyzer.analyze(session, geomCache);
         if (warn != null) {
             Minecraft.getInstance().setScreen(new ElevationWarningScreen(this, warn));
             return;
@@ -3798,10 +2983,10 @@ public class TrackMapScreen extends Screen {
 
     @Override
     public void onClose() {
-        if (isKeyRotatingHandle) {
-            confirmKeyHandleRotate();
+        if (keyRotateController.isActive()) {
+            keyRotateController.confirm(this.width, this.height, TOP_BAR_H, BOTTOM_BAR_H);
         }
-        setCursorHiddenForRotate(false);
+        keyRotateController.resetCursorOnClose();
         StudioGuiScale.restoreVanillaScale(Minecraft.getInstance());
         super.onClose();
     }
