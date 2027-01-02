@@ -3,6 +3,6 @@
 ext {
     mod_id      = 'irtrackstudio'
     mod_name    = 'IR Track Studio'
-    mod_version = '0.1.3'
+    mod_version = '0.1.4'
     mod_group   = 'com.irtrackstudio'
 }
