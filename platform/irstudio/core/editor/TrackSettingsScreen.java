@@ -22,20 +22,19 @@ import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.render.StandardModel;
 import cam72cam.mod.render.opengl.RenderContext;
 import cam72cam.mod.render.opengl.RenderState;
+import irstudio.core.adapters.gui.GuiKey;
+import irstudio.core.adapters.gui.IButton;
+import irstudio.core.adapters.gui.IEditBox;
+import irstudio.core.adapters.gui.IFont;
+import irstudio.core.adapters.gui.IGuiAdapter;
+import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.gui.IScreen;
+import irstudio.core.adapters.gui.IScreenHost;
 import irstudio.core.graph.GraphCompiler;
 import irstudio.core.graph.TrackGraphSession;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
-import org.lwjgl.glfw.GLFW;
-import org.lwjgl.opengl.GL11;
 import util.Matrix4;
 
 import java.util.ArrayList;
@@ -52,7 +51,7 @@ import java.util.Set;
  * - Gauge, Grade Crossing, Position Type, Smoothing
  * Accessible via [Style] / [B] in the 2D Track Studio.
  */
-public class TrackSettingsScreen extends Screen {
+public class TrackSettingsScreen implements IScreen {
     private enum Category {
         TRACK,
         RAIL_BED,
@@ -65,7 +64,12 @@ public class TrackSettingsScreen extends Screen {
     private static final int LEFT_COL_W = 174;
     private static final int ROW_H = 20;
 
-    private final Screen parentScreen;
+    private final IScreen parentScreen;
+    private final IGuiAdapter gui;
+    private IScreenHost host;
+    private IFont font;
+    private int width;
+    private int height;
     private Category activeCategory = Category.TRACK;
 
     private final List<TrackDefinition> allTracks = new ArrayList<>();
@@ -89,19 +93,34 @@ public class TrackSettingsScreen extends Screen {
     private String cachedFillKey = null;
     private StandardModel cachedFillModel = null;
 
-    private Button tabTrackBtn;
-    private Button tabBedBtn;
-    private Button tabFillBtn;
-    private Button tabGaugeBtn;
-    private Button crossingBtn;
-    private Button posTypeBtn;
-    private Button smoothingBtn;
-    private EditBox searchBox;
+    private IButton tabTrackBtn;
+    private IButton tabBedBtn;
+    private IButton tabFillBtn;
+    private IButton tabGaugeBtn;
+    private IButton crossingBtn;
+    private IButton posTypeBtn;
+    private IButton smoothingBtn;
+    private IEditBox searchBox;
 
-    public TrackSettingsScreen(Screen parentScreen) {
-        super(Component.literal("IR Track Studio — Track Style & Ballast"));
+    public TrackSettingsScreen(IScreen parentScreen, IGuiAdapter gui) {
         this.parentScreen = parentScreen;
+        this.gui = gui;
         loadRegistries();
+    }
+
+    @Override
+    public String getTitle() {
+        return "IR Track Studio — Track Style & Ballast";
+    }
+
+    @Override
+    public int width() {
+        return this.width;
+    }
+
+    @Override
+    public int height() {
+        return this.height;
     }
 
     private void loadRegistries() {
@@ -172,16 +191,19 @@ public class TrackSettingsScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+    public void renderBackground(IGuiGraphics gg, int mouseX, int mouseY, float partialTick) {
         // Rendered directly over the live Track Studio editor in render() so super.render() doesn't re-dim the panel.
     }
 
     @Override
-    protected void init() {
-        super.init();
-        StudioGuiScale.applyForScreen(this);
-        if (parentScreen != null && (parentScreen.width != this.width || parentScreen.height != this.height)) {
-            parentScreen.resize(Minecraft.getInstance(), this.width, this.height);
+    public void init(IScreenHost host, int width, int height) {
+        this.host = host;
+        this.font = host.font();
+        StudioGuiScale.applyForScreen(host);
+        this.width = host.width();
+        this.height = host.height();
+        if (parentScreen != null && (parentScreen.width() != this.width || parentScreen.height() != this.height)) {
+            parentScreen.resize(this.width, this.height);
         }
         panelX = (this.width - PANEL_W) / 2;
         panelY = (this.height - PANEL_H) / 2;
@@ -190,83 +212,77 @@ public class TrackSettingsScreen extends Screen {
         int ly = panelY + 38;
         int bh = 19;
 
-        tabTrackBtn = Button.builder(Component.literal("Track Type"), b -> setCategory(Category.TRACK))
-                .bounds(lx, ly, LEFT_COL_W, bh).build();
-        addRenderableWidget(tabTrackBtn);
+        tabTrackBtn = gui.createButton("Track Type", lx, ly, LEFT_COL_W, bh, b -> setCategory(Category.TRACK));
+        host.addRenderableWidget(tabTrackBtn);
         ly += 21;
 
-        tabBedBtn = Button.builder(Component.literal("Rail Bed"), b -> setCategory(Category.RAIL_BED))
-                .bounds(lx, ly, LEFT_COL_W, bh).build();
-        addRenderableWidget(tabBedBtn);
+        tabBedBtn = gui.createButton("Rail Bed", lx, ly, LEFT_COL_W, bh, b -> setCategory(Category.RAIL_BED));
+        host.addRenderableWidget(tabBedBtn);
         ly += 21;
 
-        tabFillBtn = Button.builder(Component.literal("Bed Fill"), b -> setCategory(Category.BED_FILL))
-                .bounds(lx, ly, LEFT_COL_W, bh).build();
-        addRenderableWidget(tabFillBtn);
+        tabFillBtn = gui.createButton("Bed Fill", lx, ly, LEFT_COL_W, bh, b -> setCategory(Category.BED_FILL));
+        host.addRenderableWidget(tabFillBtn);
         ly += 21;
 
-        tabGaugeBtn = Button.builder(Component.literal("Gauge"), b -> setCategory(Category.GAUGE))
-                .bounds(lx, ly, LEFT_COL_W, bh).build();
-        addRenderableWidget(tabGaugeBtn);
+        tabGaugeBtn = gui.createButton("Gauge", lx, ly, LEFT_COL_W, bh, b -> setCategory(Category.GAUGE));
+        host.addRenderableWidget(tabGaugeBtn);
 
         ly = panelY + 142;
 
-        crossingBtn = Button.builder(Component.literal(""), b -> {
+        crossingBtn = gui.createButton("", lx, ly, LEFT_COL_W, 18, b -> {
             TrackGraphSession s = TrackGraphSession.get();
             RailSettings cur = s.getBaseSettings();
             s.setBaseSettings(cur.with(m -> m.isGradeCrossing = !cur.isGradeCrossing));
             syncLabels();
-        }).bounds(lx, ly, LEFT_COL_W, 18).build();
-        addRenderableWidget(crossingBtn);
+        });
+        host.addRenderableWidget(crossingBtn);
         ly += 20;
 
-        posTypeBtn = Button.builder(Component.literal(""), b -> {
+        posTypeBtn = gui.createButton("", lx, ly, LEFT_COL_W, 18, b -> {
             TrackGraphSession s = TrackGraphSession.get();
             RailSettings cur = s.getBaseSettings();
             TrackPositionType[] vals = TrackPositionType.values();
             TrackPositionType next = vals[(cur.posType.ordinal() + 1) % vals.length];
             s.setBaseSettings(cur.with(m -> m.posType = next));
             syncLabels();
-        }).bounds(lx, ly, LEFT_COL_W, 18).build();
-        addRenderableWidget(posTypeBtn);
+        });
+        host.addRenderableWidget(posTypeBtn);
         ly += 20;
 
-        smoothingBtn = Button.builder(Component.literal(""), b -> {
+        smoothingBtn = gui.createButton("", lx, ly, LEFT_COL_W, 18, b -> {
             TrackGraphSession s = TrackGraphSession.get();
             RailSettings cur = s.getBaseSettings();
             TrackSmoothing[] vals = TrackSmoothing.values();
             TrackSmoothing next = vals[(cur.smoothing.ordinal() + 1) % vals.length];
             s.setBaseSettings(cur.with(m -> m.smoothing = next));
             syncLabels();
-        }).bounds(lx, ly, LEFT_COL_W, 18).build();
-        addRenderableWidget(smoothingBtn);
+        });
+        host.addRenderableWidget(smoothingBtn);
         ly += 20;
 
-        addRenderableWidget(Button.builder(Component.literal("Copy Offhand"), b -> copyFromOffhand())
-                .bounds(lx, ly, LEFT_COL_W, 18).build());
+        host.addRenderableWidget(gui.createButton("Copy Offhand", lx, ly, LEFT_COL_W, 18, b -> copyFromOffhand()));
 
         int by = panelY + PANEL_H - 27;
-        addRenderableWidget(Button.builder(Component.literal("Reset"), b -> {
+        host.addRenderableWidget(gui.createButton("Reset", lx, by, 72, 19, b -> {
             TrackGraphSession.get().setBaseSettings(GraphCompiler.defaultSettings());
             syncLabels();
             showToast("Reset to default IR settings");
-        }).bounds(lx, by, 72, 19).build());
+        }));
 
-        addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
-                .bounds(lx + 76, by, LEFT_COL_W - 76, 19).build());
+        host.addRenderableWidget(gui.createButton("Done", lx + 76, by, LEFT_COL_W - 76, 19, b -> onClose()));
 
         // Right column: search box + scrollable list viewport
         listX = panelX + LEFT_COL_W + 22;
         listW = PANEL_W - LEFT_COL_W - 32;
-        searchBox = new EditBox(this.font, listX, panelY + 28, listW, 18, Component.literal("Search"));
-        searchBox.setHint(Component.literal("Search..."));
+        searchBox = gui.createEditBox(this.font, listX, panelY + 28, listW, 18, "Search");
+        searchBox.setHint("Search...");
         searchBox.setMaxLength(48);
         searchBox.setValue(searchQuery);
         searchBox.setResponder(text -> {
             searchQuery = text != null ? text : "";
             scrollOffset = 0;
         });
-        addRenderableWidget(searchBox);
+        host.addRenderableWidget(searchBox);
 
         listY = panelY + 50;
         listH = 128;
@@ -326,27 +342,27 @@ public class TrackSettingsScreen extends Screen {
     private void syncLabels() {
         RailSettings s = TrackGraphSession.get().getBaseSettings();
         if (tabTrackBtn != null) {
-            tabTrackBtn.setMessage(Component.literal((activeCategory == Category.TRACK ? "▸ " : "") + "Track: " + shortName(resolveTrackName(s.track), 16)));
+            tabTrackBtn.setMessage((activeCategory == Category.TRACK ? "▸ " : "") + "Track: " + shortName(resolveTrackName(s.track), 16));
         }
         if (tabBedBtn != null) {
             String name = (s.railBed == null || s.railBed.isEmpty()) ? "None" : s.railBed.getDisplayName();
-            tabBedBtn.setMessage(Component.literal((activeCategory == Category.RAIL_BED ? "▸ " : "") + "Bed: " + shortName(name, 16)));
+            tabBedBtn.setMessage((activeCategory == Category.RAIL_BED ? "▸ " : "") + "Bed: " + shortName(name, 16));
         }
         if (tabFillBtn != null) {
             String name = (s.railBedFill == null || s.railBedFill.isEmpty()) ? "None" : s.railBedFill.getDisplayName();
-            tabFillBtn.setMessage(Component.literal((activeCategory == Category.BED_FILL ? "▸ " : "") + "Fill: " + shortName(name, 16)));
+            tabFillBtn.setMessage((activeCategory == Category.BED_FILL ? "▸ " : "") + "Fill: " + shortName(name, 16));
         }
         if (tabGaugeBtn != null) {
-            tabGaugeBtn.setMessage(Component.literal((activeCategory == Category.GAUGE ? "▸ " : "") + "Gauge: " + shortName(s.gauge.toString(), 15)));
+            tabGaugeBtn.setMessage((activeCategory == Category.GAUGE ? "▸ " : "") + "Gauge: " + shortName(s.gauge.toString(), 15));
         }
         if (crossingBtn != null) {
-            crossingBtn.setMessage(Component.literal("Grade Crossing: " + (s.isGradeCrossing ? "ON" : "OFF")));
+            crossingBtn.setMessage("Grade Crossing: " + (s.isGradeCrossing ? "ON" : "OFF"));
         }
         if (posTypeBtn != null) {
-            posTypeBtn.setMessage(Component.literal("Pos: " + s.posType.name()));
+            posTypeBtn.setMessage("Pos: " + s.posType.name());
         }
         if (smoothingBtn != null) {
-            smoothingBtn.setMessage(Component.literal("Smooth: " + s.smoothing.name()));
+            smoothingBtn.setMessage("Smooth: " + s.smoothing.name());
         }
     }
 
@@ -406,11 +422,11 @@ public class TrackSettingsScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+    public void render(IGuiGraphics gg, int mouseX, int mouseY, float partialTick) {
         if (parentScreen != null) {
             parentScreen.render(gg, -1000, -1000, partialTick);
             gg.flush();
-            RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+            gg.clearDepthBuffer();
         }
         gg.fill(0, 0, this.width, this.height, 0x99080B10);
 
@@ -520,7 +536,7 @@ public class TrackSettingsScreen extends Screen {
         renderTrackPreview(gg, cur);
 
         // Current bed icons next to the tab buttons inside the left panel? Keep clean & unobstructed!
-        super.render(gg, mouseX, mouseY, partialTick);
+        host.renderWidgets(gg, mouseX, mouseY, partialTick);
 
         // Overlay mini 16x16 icons inside the left Rail Bed / Bed Fill tab buttons
         if (tabBedBtn != null && cur.railBed != null && !cur.railBed.isEmpty()) {
@@ -531,7 +547,7 @@ public class TrackSettingsScreen extends Screen {
         }
     }
 
-    private void renderTrackPreview(GuiGraphics gg, RailSettings cur) {
+    private void renderTrackPreview(IGuiGraphics gg, RailSettings cur) {
         StudioGuiChrome.drawMcSlot(gg, prevX, prevY, prevW, prevH);
 
         long nowMs = System.currentTimeMillis();
@@ -556,10 +572,10 @@ public class TrackSettingsScreen extends Screen {
 
             gg.flush();
             gg.enableScissor(prevX + 1, prevY + 1, prevX + prevW - 1, prevY + prevH - 1);
-            RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+            gg.clearDepthBuffer();
 
-            gg.pose().pushPose();
-            RenderState state = new RenderState(gg.pose())
+            gg.pushPose();
+            RenderState state = new RenderState((com.mojang.blaze3d.vertex.PoseStack) gg.nativePoseStack())
                     .depth_test(true)
                     .stage(RenderContext.Stage.GUI);
 
@@ -594,7 +610,7 @@ public class TrackSettingsScreen extends Screen {
                 cachedFillModel.render(state);
             }
 
-            gg.pose().popPose();
+            gg.popPose();
             gg.disableScissor();
         } catch (Throwable ignored) {
             try {
@@ -641,7 +657,7 @@ public class TrackSettingsScreen extends Screen {
                 return true;
             }
         }
-        return super.mouseClicked(mx, my, button);
+        return host.superMouseClicked(mx, my, button);
     }
 
     @Override
@@ -653,7 +669,7 @@ public class TrackSettingsScreen extends Screen {
             dragLastY = my;
             return true;
         }
-        return super.mouseDragged(mx, my, button, dx, dy);
+        return host.superMouseDragged(mx, my, button, dx, dy);
     }
 
     @Override
@@ -662,7 +678,7 @@ public class TrackSettingsScreen extends Screen {
             draggingPreview = false;
             return true;
         }
-        return super.mouseReleased(mx, my, button);
+        return host.superMouseReleased(mx, my, button);
     }
 
     private void applySelection(Object obj) {
@@ -705,24 +721,24 @@ public class TrackSettingsScreen extends Screen {
             }
             return true;
         }
-        return super.mouseScrolled(mx, my, scrollX, scrollY);
+        return host.superMouseScrolled(mx, my, scrollX, scrollY);
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+        if (keyCode == GuiKey.KEY_ESCAPE) {
             onClose();
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return host.superKeyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
     public void onClose() {
-        Minecraft.getInstance().setScreen(parentScreen);
+        gui.setScreen(parentScreen);
     }
 
-    private static void drawBorder(GuiGraphics gg, int x, int y, int w, int h, int col) {
+    private static void drawBorder(IGuiGraphics gg, int x, int y, int w, int h, int col) {
         gg.fill(x, y, x + w, y + 1, col);
         gg.fill(x, y + h - 1, x + w, y + h, col);
         gg.fill(x, y, x + 1, y + h, col);

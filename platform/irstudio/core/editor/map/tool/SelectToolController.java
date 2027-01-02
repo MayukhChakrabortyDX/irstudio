@@ -11,7 +11,6 @@ import irstudio.core.editor.MeasureGuideStore;
 import irstudio.core.graph.TrackEdge;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
-import net.minecraft.client.gui.screens.Screen;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -202,7 +201,7 @@ public final class SelectToolController {
         TrackNode near = session.findNearestNode(rawWorld, pickRadius);
         if (near != null) {
             MeasureGuideStore.get().clearSelection();
-            if (Screen.hasShiftDown()) {
+            if (screen.gui().hasShiftDown()) {
                 session.toggleNodeSelection(near.id);
                 return true;
             }
@@ -243,7 +242,7 @@ public final class SelectToolController {
         TrackEdge nearEdge = session.findNearestEdge(rawWorld, pickRadius);
         if (nearEdge != null) {
             MeasureGuideStore.get().clearSelection();
-            if (Screen.hasShiftDown()) {
+            if (screen.gui().hasShiftDown()) {
                 if (session.isNodeSelected(nearEdge.nodeAId) && session.isNodeSelected(nearEdge.nodeBId)) {
                     session.toggleNodeSelection(nearEdge.nodeAId);
                     session.toggleNodeSelection(nearEdge.nodeBId);
@@ -281,7 +280,7 @@ public final class SelectToolController {
             groupDragFromEmptyBox = false;
             return true;
         }
-        if (session.hasMultiSelection() && nodeSelectionRenderer.hasSelBoxBounds && !Screen.hasShiftDown()
+        if (session.hasMultiSelection() && nodeSelectionRenderer.hasSelBoxBounds && !screen.gui().hasShiftDown()
                 && mx >= nodeSelectionRenderer.selBoxX0 && mx <= nodeSelectionRenderer.selBoxX1
                 && my >= nodeSelectionRenderer.selBoxY0 && my <= nodeSelectionRenderer.selBoxY1) {
             isGroupDragging = true;
@@ -317,14 +316,14 @@ public final class SelectToolController {
         boxStartY = my;
         boxCurrX = mx;
         boxCurrY = my;
-        boxAdditive = Screen.hasShiftDown();
+        boxAdditive = screen.gui().hasShiftDown();
         return true;
     }
 
     public boolean handleLeftDrag(TrackGraphSession session, double mx, double my) {
         if (draggingScaleCorner != -1) {
             IVec3d currWorld = math.vec3d(camera.screenToWorldX(mx, my), scaleCenterWorld.y(), camera.screenToWorldZ(mx, my));
-            IVec3d anchor = Screen.hasAltDown() ? scaleCenterWorld : scaleCornerAnchorWorld;
+            IVec3d anchor = screen.gui().hasAltDown() ? scaleCenterWorld : scaleCornerAnchorWorld;
             double ox = scaleStartMouseWorld.x() - anchor.x();
             double oz = scaleStartMouseWorld.z() - anchor.z();
             double origDist = Math.hypot(ox, oz);
@@ -339,7 +338,7 @@ public final class SelectToolController {
             double currDist = Math.hypot(cx, cz);
             double dot = ox * cx + oz * cz;
             double factor = (dot <= 0.0) ? 0.2 : (currDist / origDist);
-            if (Screen.hasShiftDown()) {
+            if (screen.gui().hasShiftDown()) {
                 factor = Math.round(factor * 10.0) / 10.0;
             }
             if (!scaleUndoPushed) {
@@ -369,7 +368,7 @@ public final class SelectToolController {
                 double rawWX = camera.screenToWorldX(mx, my);
                 double rawWZ = camera.screenToWorldZ(mx, my);
                 double gridStep = screen.gridStep();
-                double step = (Screen.hasAltDown() || gridStep <= 0.0) ? 0.25 : gridStep;
+                double step = (screen.gui().hasAltDown() || gridStep <= 0.0) ? 0.25 : gridStep;
                 double deltaX = Math.round((rawWX - groupDragOriginWorld.x()) / step) * step;
                 double deltaZ = Math.round((rawWZ - groupDragOriginWorld.z()) / step) * step;
                 groupDragLastDelta = math.vec3d(deltaX, 0.0, deltaZ);
@@ -510,7 +509,7 @@ public final class SelectToolController {
         TrackNode near = session.findNearestNode(math.vec3d(rawWX, y, rawWZ), pickRadius);
         if (near != null) {
             session.setSelectedNodeId(near.id);
-            if (Screen.hasShiftDown()) {
+            if (screen.gui().hasShiftDown()) {
                 session.deleteSelectedNode();
             }
         } else {

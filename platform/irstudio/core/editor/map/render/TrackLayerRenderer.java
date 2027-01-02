@@ -4,14 +4,14 @@ import irstudio.core.editor.map.MapCamera;
 import irstudio.core.editor.map.math.MapGeometryCache;
 import irstudio.core.editor.map.math.TrackCurveMath;
 
+import irstudio.core.adapters.gui.IFont;
+import irstudio.core.adapters.gui.IGuiGraphics;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.adapters.math.IVec3i;
 import irstudio.core.graph.TrackEdge;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,7 +34,7 @@ public final class TrackLayerRenderer {
     }
 
     public void drawEdgesAndDimensions(
-            GuiGraphics gg, Font font, TrackGraphSession session, TrackEdge hoveredEdge,
+            IGuiGraphics gg, IFont font, TrackGraphSession session, TrackEdge hoveredEdge,
             double cullMinX, double cullMaxX, double cullMinZ, double cullMaxZ,
             double gauge, double gaugeScale, int screenWidth, int mapTop, int mapBottom,
             boolean showDimensions
@@ -144,7 +144,7 @@ public final class TrackLayerRenderer {
         }
     }
 
-    public void drawConflictMarkers(GuiGraphics gg, Font font, TrackGraphSession session,
+    public void drawConflictMarkers(IGuiGraphics gg, IFont font, TrackGraphSession session,
                              double cullMinX, double cullMaxX, double cullMinZ, double cullMaxZ) {
         for (IVec3i conflict : session.getConflictOrigins()) {
             if (conflict.x() + 0.5 < cullMinX || conflict.x() + 0.5 > cullMaxX
@@ -196,7 +196,7 @@ public final class TrackLayerRenderer {
     }
 
     public void drawRealisticTrack(
-            GuiGraphics gg, List<IVec3d> pts, int railColor,
+            IGuiGraphics gg, List<IVec3d> pts, int railColor,
             double gauge, double gaugeScale, int screenWidth, int mapTop, int mapBottom, boolean ghost
     ) {
         int n = pts.size();
@@ -254,7 +254,7 @@ public final class TrackLayerRenderer {
         draw2d.drawPoly(gg, pts, ghost ? 0x44FFE066 : 0x44FFFFFF, 1);
     }
 
-    private void drawSleepers(GuiGraphics gg, List<IVec3d> pts, double tieHalf, double gaugeScale,
+    private void drawSleepers(IGuiGraphics gg, List<IVec3d> pts, double tieHalf, double gaugeScale,
                               int screenWidth, int mapTop, int mapBottom) {
         int n = pts.size();
         double tieStep = Math.max(0.65, 0.55 * gaugeScale);
@@ -294,7 +294,7 @@ public final class TrackLayerRenderer {
         }
     }
 
-    public void drawTrackSpacingGuide(GuiGraphics gg, Font font, TrackGraphSession session, IVec3d activePos, int excludeNodeId, double gauge) {
+    public void drawTrackSpacingGuide(IGuiGraphics gg, IFont font, TrackGraphSession session, IVec3d activePos, int excludeNodeId, double gauge) {
         IVec3d bestProj = null;
         double bestDist = 20.0;
         for (TrackEdge edge : session.getEdges()) {
@@ -339,7 +339,7 @@ public final class TrackLayerRenderer {
         draw2d.drawDimensionPill(gg, font, mid, String.format("Δ %.1fm", bestDist), col);
     }
 
-    public void drawArcRadiusGuide(GuiGraphics gg, Font font, TrackGraphSession.ArcSolution arc, IVec3d startPos, IVec3d endPos) {
+    public void drawArcRadiusGuide(IGuiGraphics gg, IFont font, TrackGraphSession.ArcSolution arc, IVec3d startPos, IVec3d endPos) {
         IVec3d center = arc.center();
         if (center == null) {
             return;

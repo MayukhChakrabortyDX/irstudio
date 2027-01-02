@@ -488,7 +488,7 @@ public class MapRegionCache {
         if (tickCounter % 600 == 0) {
             flushDirtyToDisk();
         }
-        if (mc.screen instanceof TrackMapScreen || mc.player == null) {
+        if (StudioGuiScale.isTrackMapOpen() || mc.player == null) {
             return;
         }
         int pcx = mc.player.chunkPosition().x;

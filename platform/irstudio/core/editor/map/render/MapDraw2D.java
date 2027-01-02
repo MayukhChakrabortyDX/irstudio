@@ -2,13 +2,10 @@ package irstudio.core.editor.map.render;
 
 import irstudio.core.editor.map.MapCamera;
 
+import irstudio.core.adapters.gui.IFont;
+import irstudio.core.adapters.gui.IGuiGraphics;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
-import org.joml.Matrix4f;
 
 import java.util.List;
 
@@ -21,28 +18,25 @@ public final class MapDraw2D {
         this.math = math;
     }
 
-    public void drawLine(GuiGraphics gg, double x0, double y0, double x1, double y1, int color, int thickness) {
+    public void drawLine(IGuiGraphics gg, double x0, double y0, double x1, double y1, int color, int thickness) {
         int a = (color >>> 24) & 0xFF;
         if (a == 0) {
             return;
         }
-        int r = (color >>> 16) & 0xFF;
-        int g = (color >>> 8) & 0xFF;
-        int b = color & 0xFF;
         double dx = x1 - x0;
         double dy = y1 - y0;
         double len = Math.hypot(dx, dy);
         float half = Math.max(0.5f, thickness * 0.5f);
 
-        Matrix4f mat = gg.pose().last().pose();
-        VertexConsumer vc = gg.bufferSource().getBuffer(RenderType.gui());
         if (len < 1e-3) {
             float fx = (float) x0;
             float fy = (float) y0;
-            vc.addVertex(mat, fx - half, fy - half, 0f).setColor(r, g, b, a);
-            vc.addVertex(mat, fx - half, fy + half, 0f).setColor(r, g, b, a);
-            vc.addVertex(mat, fx + half, fy + half, 0f).setColor(r, g, b, a);
-            vc.addVertex(mat, fx + half, fy - half, 0f).setColor(r, g, b, a);
+            gg.fillQuad(
+                    fx - half, fy - half,
+                    fx - half, fy + half,
+                    fx + half, fy + half,
+                    fx + half, fy - half,
+                    color);
             return;
         }
         float nx = (float) (-dy / len) * half;
@@ -51,13 +45,15 @@ public final class MapDraw2D {
         float fy0 = (float) y0;
         float fx1 = (float) x1;
         float fy1 = (float) y1;
-        vc.addVertex(mat, fx0 + nx, fy0 + ny, 0f).setColor(r, g, b, a);
-        vc.addVertex(mat, fx1 + nx, fy1 + ny, 0f).setColor(r, g, b, a);
-        vc.addVertex(mat, fx1 - nx, fy1 - ny, 0f).setColor(r, g, b, a);
-        vc.addVertex(mat, fx0 - nx, fy0 - ny, 0f).setColor(r, g, b, a);
+        gg.fillQuad(
+                fx0 + nx, fy0 + ny,
+                fx1 + nx, fy1 + ny,
+                fx1 - nx, fy1 - ny,
+                fx0 - nx, fy0 - ny,
+                color);
     }
 
-    public void drawDashedLine(GuiGraphics gg, double x0, double y0, double x1, double y1, int color, int thickness, double dashPx, double gapPx) {
+    public void drawDashedLine(IGuiGraphics gg, double x0, double y0, double x1, double y1, int color, int thickness, double dashPx, double gapPx) {
         double dx = x1 - x0;
         double dy = y1 - y0;
         double len = Math.hypot(dx, dy);
@@ -73,7 +69,7 @@ public final class MapDraw2D {
         }
     }
 
-    public void drawPoly(GuiGraphics gg, List<IVec3d> pts, int color, int thickness) {
+    public void drawPoly(IGuiGraphics gg, List<IVec3d> pts, int color, int thickness) {
         for (int i = 0; i < pts.size() - 1; i++) {
             IVec3d a = pts.get(i);
             IVec3d b = pts.get(i + 1);
@@ -86,7 +82,7 @@ public final class MapDraw2D {
         }
     }
 
-    public void drawTangentArrow(GuiGraphics gg, IVec3d pos, float yaw, int color) {
+    public void drawTangentArrow(IGuiGraphics gg, IVec3d pos, float yaw, int color) {
         IVec3d dir = math.fromYaw(1.0, yaw);
         double sx = camera.worldToScreenX(pos.x(), pos.z());
         double sy = camera.worldToScreenY(pos.x(), pos.z());
@@ -108,7 +104,7 @@ public final class MapDraw2D {
         drawLine(gg, ex, ey, ex - dx * 5.0 - px * 3.5, ey - dy * 5.0 - py * 3.5, color, 1);
     }
 
-    public void drawDimensionPill(GuiGraphics gg, Font font, IVec3d worldPos, String text, int textColor) {
+    public void drawDimensionPill(IGuiGraphics gg, IFont font, IVec3d worldPos, String text, int textColor) {
         int sx = (int) Math.round(camera.worldToScreenX(worldPos.x(), worldPos.z()));
         int sy = (int) Math.round(camera.worldToScreenY(worldPos.x(), worldPos.z()));
         int tw = font.width(text);
@@ -119,7 +115,7 @@ public final class MapDraw2D {
         gg.drawString(font, text, sx - tw / 2, sy - 4, textColor, false);
     }
 
-    public void drawGuideLockBadge(GuiGraphics gg, IVec3d pos) {
+    public void drawGuideLockBadge(IGuiGraphics gg, IVec3d pos) {
         int sx = (int) Math.round(camera.worldToScreenX(pos.x(), pos.z()));
         int sy = (int) Math.round(camera.worldToScreenY(pos.x(), pos.z()));
         int r = 5;

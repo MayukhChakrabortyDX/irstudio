@@ -3,13 +3,13 @@ package irstudio.core.editor.map.render;
 import irstudio.core.editor.map.MapCamera;
 import irstudio.core.editor.map.math.TrackSnapEngine;
 
+import irstudio.core.adapters.gui.IFont;
+import irstudio.core.adapters.gui.IGuiAdapter;
+import irstudio.core.adapters.gui.IGuiGraphics;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 
 public final class NodeSelectionRenderer {
     private static final int COLOR_NODE_NORMAL = 0xFF33E655;
@@ -19,6 +19,7 @@ public final class NodeSelectionRenderer {
     private static final int COLOR_HANDLE = 0xFFFFAA22;
 
     private final IMathAdapter math;
+    private final IGuiAdapter gui;
     private final MapCamera camera;
     private final MapDraw2D draw2d;
     private final SnapOverlayRenderer snapOverlayRenderer;
@@ -28,8 +29,9 @@ public final class NodeSelectionRenderer {
     public double selRawMinSX, selRawMaxSX, selRawMinSY, selRawMaxSY;
     public int hoveredScaleCorner = -1;
 
-    public NodeSelectionRenderer(IMathAdapter math, MapCamera camera, MapDraw2D draw2d, SnapOverlayRenderer snapOverlayRenderer) {
+    public NodeSelectionRenderer(IMathAdapter math, IGuiAdapter gui, MapCamera camera, MapDraw2D draw2d, SnapOverlayRenderer snapOverlayRenderer) {
         this.math = math;
+        this.gui = gui;
         this.camera = camera;
         this.draw2d = draw2d;
         this.snapOverlayRenderer = snapOverlayRenderer;
@@ -48,7 +50,7 @@ public final class NodeSelectionRenderer {
         return -1;
     }
 
-    public void drawBezierHandles(GuiGraphics gg, TrackGraphSession session) {
+    public void drawBezierHandles(IGuiGraphics gg, TrackGraphSession session) {
         for (TrackGraphSession.HandleHit h : session.getVisibleHandles()) {
             TrackNode anchor = session.getNode(h.isStart() ? h.edge().nodeAId : h.edge().nodeBId);
             if (anchor == null) {
@@ -68,7 +70,7 @@ public final class NodeSelectionRenderer {
         }
     }
 
-    public void drawHandleSightRay(GuiGraphics gg, Font font, TrackSnapEngine.HandleGuideSnap activeHandleSnap,
+    public void drawHandleSightRay(IGuiGraphics gg, IFont font, TrackSnapEngine.HandleGuideSnap activeHandleSnap,
                             IVec3d activeHandleOrigin, double activeHandleLen) {
         if (activeHandleSnap == null || activeHandleOrigin == null) {
             return;
@@ -106,7 +108,7 @@ public final class NodeSelectionRenderer {
     }
 
     public void drawNodesAndSelection(
-            GuiGraphics gg, Font font, TrackGraphSession session,
+            IGuiGraphics gg, IFont font, TrackGraphSession session,
             double cullMinX, double cullMaxX, double cullMinZ, double cullMaxZ,
             boolean showDimensions, boolean isMulti, boolean isSelectMode, boolean overDock,
             int mouseX, int mouseY,
@@ -268,14 +270,14 @@ public final class NodeSelectionRenderer {
                 String bbLabel = String.format("%d nodes · %.0f×%.0fm", cnt, selMaxX - selMinX, selMaxZ - selMinZ);
                 if (draggingScaleCorner != -1) {
                     bbLabel += String.format("  ×%.2f", scaleLastFactor);
-                    IVec3d activeAnchor = Screen.hasAltDown() ? scaleCenterWorld : scaleCornerAnchorWorld;
+                    IVec3d activeAnchor = gui.hasAltDown() ? scaleCenterWorld : scaleCornerAnchorWorld;
                     if (activeAnchor != null) {
                         int ax = (int) Math.round(camera.worldToScreenX(activeAnchor.x(), activeAnchor.z()));
                         int ay = (int) Math.round(camera.worldToScreenY(activeAnchor.x(), activeAnchor.z()));
                         gg.fill(ax - 5, ay, ax + 6, ay + 1, 0xFFFFE61A);
                         gg.fill(ax, ay - 5, ax + 1, ay + 6, 0xFFFFE61A);
                     }
-                    String scalePill = String.format("×%.2f%s", scaleLastFactor, Screen.hasShiftDown() ? " [0.1×]" : "");
+                    String scalePill = String.format("×%.2f%s", scaleLastFactor, gui.hasShiftDown() ? " [0.1×]" : "");
                     int spw = font.width(scalePill);
                     gg.fill(mouseX + 10, mouseY - 14, mouseX + 14 + spw, mouseY - 3, 0xDD10141A);
                     gg.drawString(font, scalePill, mouseX + 12, mouseY - 12, 0xFFFFE61A, false);
@@ -296,7 +298,7 @@ public final class NodeSelectionRenderer {
         }
     }
 
-    private void drawSwitchChevron(GuiGraphics gg, TrackNode node, IVec3d dir, double tx, double ty) {
+    private void drawSwitchChevron(IGuiGraphics gg, TrackNode node, IVec3d dir, double tx, double ty) {
         IVec3d back = math.fromYaw(-0.6, node.yaw);
         IVec3d side = math.fromYaw(0.4, TrackNode.normalizeYaw(node.yaw + 90f));
         double ax = camera.worldToScreenX(node.pos.x() + dir.x() + back.x() + side.x(), node.pos.z() + dir.z() + back.z() + side.z());

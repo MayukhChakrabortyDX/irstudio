@@ -5,22 +5,20 @@ import irstudio.core.editor.map.TrackMapScreen;
 import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import irstudio.core.adapters.gui.IFont;
+import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.gui.IButton;
+import irstudio.core.adapters.gui.IEditBox;
+import irstudio.core.adapters.gui.GuiKey;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public final class MultiNodeInspectorUi {
     private final TrackMapScreen screen;
-    private final List<Button> widgets = new ArrayList<>();
-    private Button pasteBtn;
-    private EditBox multiYInput;
+    private final List<IButton> widgets = new ArrayList<>();
+    private IButton pasteBtn;
+    private IEditBox multiYInput;
 
     private double lastMultiY = Double.NaN;
     private int lastMultiCount = -1;
@@ -41,7 +39,7 @@ public final class MultiNodeInspectorUi {
         lastMultiCount = -1;
     }
 
-    public void init(int screenWidth, int topBarH, int rulerSize, Font font) {
+    public void init(int screenWidth, int topBarH, int rulerSize, IFont font) {
         widgets.clear();
         w = 224;
         h = 167;
@@ -60,22 +58,18 @@ public final class MultiNodeInspectorUi {
         int miy5 = y0 + 143;
 
         // Row 1: direct elevation Y field (levels all selected nodes, or +N / ~-N shifts) + ±1 + Surface (flush 208px)
-        multiYInput = new EditBox(font, mix + 34, miy1, 48, ih, Component.literal("Multi Y"));
+        multiYInput = screen.gui().createEditBox(font, mix + 34, miy1, 48, ih, "Multi Y");
         multiYInput.setMaxLength(10);
         multiYInput.setValue("64.0");
         multiYInput.setTextColor(0xFFFFFFFF);
         screen.addUiWidget(multiYInput);
-        addWidget(Button.builder(Component.literal("✓"), b -> applyYInput())
-                .bounds(mix + 84, miy1, 18, ih).build());
-        addWidget(Button.builder(Component.literal("-1"), b -> TrackGraphSession.get().nudgeSelectedNodeY(-1.0))
-                .bounds(mix + 104, miy1, 22, ih).build());
-        addWidget(Button.builder(Component.literal("+1"), b -> TrackGraphSession.get().nudgeSelectedNodeY(1.0))
-                .bounds(mix + 128, miy1, 22, ih).build());
-        addWidget(Button.builder(Component.literal("Surface"), b -> screen.snapSelectedToGround())
-                .bounds(mix + 152, miy1, 56, ih).build());
+        addWidget(screen.gui().createButton("✓", mix + 84, miy1, 18, ih, b -> applyYInput()));
+        addWidget(screen.gui().createButton("-1", mix + 104, miy1, 22, ih, b -> TrackGraphSession.get().nudgeSelectedNodeY(-1.0)));
+        addWidget(screen.gui().createButton("+1", mix + 128, miy1, 22, ih, b -> TrackGraphSession.get().nudgeSelectedNodeY(1.0)));
+        addWidget(screen.gui().createButton("Surface", mix + 152, miy1, 56, ih, b -> screen.snapSelectedToGround()));
 
         // Row 2: lock Y / snap all to surface (flush 208px)
-        addWidget(Button.builder(Component.literal("Lock Y Here"), b -> {
+        addWidget(screen.gui().createButton("Lock Y Here", mix, miy2, 102, ih, b -> {
             TrackGraphSession s = TrackGraphSession.get();
             double sumY = 0.0;
             int cnt = 0;
@@ -88,47 +82,38 @@ public final class MultiNodeInspectorUi {
             }
             if (cnt > 0) {
                 double avgY = sumY / cnt;
-                boolean shift = Screen.hasShiftDown();
+                boolean shift = screen.gui().hasShiftDown();
                 if (!shift) {
                     s.setSelectedNodeY(avgY);
                 }
                 screen.lockFixedYAt(avgY, shift);
             }
-        }).bounds(mix, miy2, 102, ih).build());
-        addWidget(Button.builder(Component.literal("All → Surf"), b -> screen.snapAllToSurface())
-                .bounds(mix + 106, miy2, 102, ih).build());
+        }));
+        addWidget(screen.gui().createButton("All → Surf", mix + 106, miy2, 102, ih, b -> screen.snapAllToSurface()));
 
         // Row 3: straighten / snap grid (flush 208px)
-        addWidget(Button.builder(Component.literal("Straighten"), b -> screen.straightenSelectedWithToast())
-                .bounds(mix, miy3, 102, ih).build());
-        addWidget(Button.builder(Component.literal("Snap Grid"), b -> {
+        addWidget(screen.gui().createButton("Straighten", mix, miy3, 102, ih, b -> screen.straightenSelectedWithToast()));
+        addWidget(screen.gui().createButton("Snap Grid", mix + 106, miy3, 102, ih, b -> {
             double step = screen.gridStep() > 0.0 ? screen.gridStep() : 1.0;
             if (TrackGraphSession.get().snapSelectedToGrid(step)) {
                 screen.showToast(String.format("Snapped selection to %.1fm grid", step));
             }
-        }).bounds(mix + 106, miy3, 102, ih).build());
+        }));
 
         // Row 4: copy / dup / rotate (flush 208px)
-        addWidget(Button.builder(Component.literal("Copy"), b -> screen.copySelectionWithToast())
-                .bounds(mix, miy4, 42, ih).build());
-        addWidget(Button.builder(Component.literal("Dup"), b -> screen.duplicateSelectionWithToast())
-                .bounds(mix + 44, miy4, 38, ih).build());
-        addWidget(Button.builder(Component.literal("-15°"), b -> TrackGraphSession.get().rotateSelectedNode(-15f))
-                .bounds(mix + 84, miy4, 40, ih).build());
-        addWidget(Button.builder(Component.literal("+15°"), b -> TrackGraphSession.get().rotateSelectedNode(15f))
-                .bounds(mix + 126, miy4, 40, ih).build());
-        addWidget(Button.builder(Component.literal("90°"), b -> TrackGraphSession.get().rotateSelectedNode(90f))
-                .bounds(mix + 168, miy4, 40, ih).build());
+        addWidget(screen.gui().createButton("Copy", mix, miy4, 42, ih, b -> screen.copySelectionWithToast()));
+        addWidget(screen.gui().createButton("Dup", mix + 44, miy4, 38, ih, b -> screen.duplicateSelectionWithToast()));
+        addWidget(screen.gui().createButton("-15°", mix + 84, miy4, 40, ih, b -> TrackGraphSession.get().rotateSelectedNode(-15f)));
+        addWidget(screen.gui().createButton("+15°", mix + 126, miy4, 40, ih, b -> TrackGraphSession.get().rotateSelectedNode(15f)));
+        addWidget(screen.gui().createButton("90°", mix + 168, miy4, 40, ih, b -> TrackGraphSession.get().rotateSelectedNode(90f)));
 
         // Row 5: paste / delete (flush 208px)
-        pasteBtn = Button.builder(Component.literal("Paste"), b -> screen.pasteClipboardAt(false))
-                .bounds(mix, miy5, 102, ih).build();
+        pasteBtn = screen.gui().createButton("Paste", mix, miy5, 102, ih, b -> screen.pasteClipboardAt(false));
         addWidget(pasteBtn);
-        addWidget(Button.builder(Component.literal("Delete"), b -> TrackGraphSession.get().deleteSelectedNode())
-                .bounds(mix + 106, miy5, 102, ih).build());
+        addWidget(screen.gui().createButton("Delete", mix + 106, miy5, 102, ih, b -> TrackGraphSession.get().deleteSelectedNode()));
     }
 
-    private void addWidget(Button btn) {
+    private void addWidget(IButton btn) {
         widgets.add(btn);
         screen.addUiWidget(btn);
     }
@@ -139,11 +124,11 @@ public final class MultiNodeInspectorUi {
 
     public Boolean handleFocusedKey(int keyCode) {
         if (multiYInput != null && multiYInput.isFocused()) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            if (keyCode == GuiKey.KEY_ENTER || keyCode == GuiKey.KEY_KP_ENTER) {
                 applyYInput();
                 return Boolean.TRUE;
             }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (keyCode == GuiKey.KEY_ESCAPE) {
                 multiYInput.setFocused(false);
                 lastMultiCount = -1;
                 return Boolean.TRUE;
@@ -193,16 +178,16 @@ public final class MultiNodeInspectorUi {
     }
 
     public void sync(TrackGraphSession session, boolean multi) {
-        for (Button btn : widgets) {
-            btn.visible = multi;
-            btn.active = multi;
+        for (IButton btn : widgets) {
+            btn.setVisible(multi);
+            btn.setActive(multi);
         }
         if (pasteBtn != null) {
-            pasteBtn.active = multi && session.hasClipboard();
+            pasteBtn.setActive(multi && session.hasClipboard());
         }
         if (multiYInput != null) {
-            multiYInput.visible = multi;
-            multiYInput.active = multi;
+            multiYInput.setVisible(multi);
+            multiYInput.setActive(multi);
             multiYInput.setEditable(multi);
             if (multi) {
                 int cnt = 0;
@@ -228,7 +213,7 @@ public final class MultiNodeInspectorUi {
         }
     }
 
-    public void renderCard(GuiGraphics gg, Font font, TrackGraphSession session) {
+    public void renderCard(IGuiGraphics gg, IFont font, TrackGraphSession session) {
         StudioGuiChrome.drawMcPanel(gg, x0, y0, w, h);
 
         double insMinX = Double.POSITIVE_INFINITY, insMaxX = Double.NEGATIVE_INFINITY;

@@ -5,13 +5,11 @@ import irstudio.core.editor.map.TrackMapScreen;
 import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackPresets;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import irstudio.core.adapters.gui.IFont;
+import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.gui.IButton;
+import irstudio.core.adapters.gui.IEditBox;
+import irstudio.core.adapters.gui.GuiKey;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,8 +18,8 @@ public final class PresetsPopoverUi {
     private final TrackMapScreen screen;
     private boolean open = false;
     private int presetRadius = 16;
-    private final List<Button> presetWidgets = new ArrayList<>();
-    private EditBox radiusInput;
+    private final List<IButton> presetWidgets = new ArrayList<>();
+    private IEditBox radiusInput;
     private int popX0, popY0, popW, popH;
     private int popRLabelX, popRLabelY, popMUnitX, popDivY, popSec1Y, popSec2Y;
 
@@ -37,7 +35,7 @@ public final class PresetsPopoverUi {
         return open && StudioGuiChrome.isInsideRect(mx, my, popX0, popY0, popW, popH);
     }
 
-    public void init(int screenWidth, int screenHeight, int bottomBarH, int btnH, Font font) {
+    public void init(int screenWidth, int screenHeight, int bottomBarH, int btnH, IFont font) {
         presetWidgets.clear();
         popW = 296;
         popH = 114;
@@ -59,13 +57,13 @@ public final class PresetsPopoverUi {
         popRLabelX = rMinusX - 4 - rLblW;
         popRLabelY = rCtrlY + 4;
 
-        addWidget(Button.builder(Component.literal("-"), b -> {
-            int step = Screen.hasShiftDown() ? 20 : (presetRadius > 64 ? 16 : 4);
+        addWidget(screen.gui().createButton("-", rMinusX, rCtrlY, 16, rCtrlH, b -> {
+            int step = screen.gui().hasShiftDown() ? 20 : (presetRadius > 64 ? 16 : 4);
             presetRadius = Math.max(8, presetRadius - step);
             if (radiusInput != null) radiusInput.setValue(String.valueOf(presetRadius));
-        }).bounds(rMinusX, rCtrlY, 16, rCtrlH).build());
+        }));
 
-        radiusInput = new EditBox(font, rBoxX, rCtrlY, 36, rCtrlH, Component.literal("Radius"));
+        radiusInput = screen.gui().createEditBox(font, rBoxX, rCtrlY, 36, rCtrlH, "Radius");
         radiusInput.setMaxLength(4);
         radiusInput.setValue(String.valueOf(presetRadius));
         radiusInput.setTextColor(0xFFEAF2FA);
@@ -83,16 +81,16 @@ public final class PresetsPopoverUi {
         });
         screen.addUiWidget(radiusInput);
 
-        addWidget(Button.builder(Component.literal("+"), b -> {
-            int step = Screen.hasShiftDown() ? 20 : (presetRadius >= 64 ? 16 : 4);
+        addWidget(screen.gui().createButton("+", rPlusX, rCtrlY, 16, rCtrlH, b -> {
+            int step = screen.gui().hasShiftDown() ? 20 : (presetRadius >= 64 ? 16 : 4);
             presetRadius = Math.min(300, presetRadius + step);
             if (radiusInput != null) radiusInput.setValue(String.valueOf(presetRadius));
-        }).bounds(rPlusX, rCtrlY, 16, rCtrlH).build());
+        }));
 
         // Row 1: Curves & Arcs (4 flush buttons across 280px)
         int py1 = popY0 + 25;
         int px = popIx;
-        addWidget(Button.builder(Component.literal("Circle"), b -> {
+        addWidget(screen.gui().createButton("Circle", px, py1, 68, btnH, b -> {
             double cx = screen.snap(screen.camera().centerX());
             double cz = screen.snap(screen.camera().centerZ());
             if (TrackPresets.stampCircle(TrackGraphSession.get(), cx, screen.resolvePresetY(cx, cz), cz, presetRadius)) {
@@ -102,10 +100,10 @@ public final class PresetsPopoverUi {
             }
             screen.setSelectTool();
             setOpen(false);
-        }).bounds(px, py1, 68, btnH).build());
+        }));
         px += 70;
 
-        addWidget(Button.builder(Component.literal("Ellipse"), b -> {
+        addWidget(screen.gui().createButton("Ellipse", px, py1, 69, btnH, b -> {
             double cx = screen.snap(screen.camera().centerX());
             double cz = screen.snap(screen.camera().centerZ());
             if (TrackPresets.stampEllipse(TrackGraphSession.get(), cx, screen.resolvePresetY(cx, cz), cz, presetRadius * 1.4, presetRadius * 0.85)) {
@@ -115,10 +113,10 @@ public final class PresetsPopoverUi {
             }
             screen.setSelectTool();
             setOpen(false);
-        }).bounds(px, py1, 69, btnH).build());
+        }));
         px += 71;
 
-        addWidget(Button.builder(Component.literal("90° Arc"), b -> {
+        addWidget(screen.gui().createButton("90° Arc", px, py1, 69, btnH, b -> {
             double cx = screen.snap(screen.camera().centerX());
             double cz = screen.snap(screen.camera().centerZ());
             if (TrackPresets.stampArc(TrackGraphSession.get(), cx, screen.resolvePresetY(cx, cz), cz, presetRadius, 90.0)) {
@@ -128,10 +126,10 @@ public final class PresetsPopoverUi {
             }
             screen.setSelectTool();
             setOpen(false);
-        }).bounds(px, py1, 69, btnH).build());
+        }));
         px += 71;
 
-        addWidget(Button.builder(Component.literal("45° Arc"), b -> {
+        addWidget(screen.gui().createButton("45° Arc", px, py1, 68, btnH, b -> {
             double cx = screen.snap(screen.camera().centerX());
             double cz = screen.snap(screen.camera().centerZ());
             if (TrackPresets.stampArc(TrackGraphSession.get(), cx, screen.resolvePresetY(cx, cz), cz, presetRadius, 45.0)) {
@@ -141,7 +139,7 @@ public final class PresetsPopoverUi {
             }
             screen.setSelectTool();
             setOpen(false);
-        }).bounds(px, py1, 68, btnH).build());
+        }));
 
         // Section 2 Header: JUNCTIONS & YARDS
         popDivY = popY0 + 48;
@@ -149,7 +147,7 @@ public final class PresetsPopoverUi {
 
         // Row 2: Crossovers (2 flush buttons across 280px)
         int py2 = popY0 + 66;
-        addWidget(Button.builder(Component.literal("Single X-Over"), b -> {
+        addWidget(screen.gui().createButton("Single X-Over", popIx, py2, 138, btnH, b -> {
             double cx = screen.snap(screen.camera().centerX());
             double cz = screen.snap(screen.camera().centerZ());
             if (TrackPresets.stampSingleCrossover(TrackGraphSession.get(), cx, screen.resolvePresetY(cx, cz), cz, 6.0, 28.0)) {
@@ -159,9 +157,9 @@ public final class PresetsPopoverUi {
             }
             screen.setSelectTool();
             setOpen(false);
-        }).bounds(popIx, py2, 138, btnH).build());
+        }));
 
-        addWidget(Button.builder(Component.literal("Double X-Over"), b -> {
+        addWidget(screen.gui().createButton("Double X-Over", popIx + 142, py2, 138, btnH, b -> {
             double cx = screen.snap(screen.camera().centerX());
             double cz = screen.snap(screen.camera().centerZ());
             if (TrackPresets.stampDoubleCrossover(TrackGraphSession.get(), cx, screen.resolvePresetY(cx, cz), cz, 6.0, 32.0)) {
@@ -171,11 +169,11 @@ public final class PresetsPopoverUi {
             }
             screen.setSelectTool();
             setOpen(false);
-        }).bounds(popIx + 142, py2, 138, btnH).build());
+        }));
 
         // Row 3: Crossings & Yards (2 flush buttons across 280px)
         int py3 = popY0 + 88;
-        addWidget(Button.builder(Component.literal("2-Track Cross"), b -> {
+        addWidget(screen.gui().createButton("2-Track Cross", popIx, py3, 138, btnH, b -> {
             double cx = screen.snap(screen.camera().centerX());
             double cz = screen.snap(screen.camera().centerZ());
             if (TrackPresets.stampTwoTrackCrossing(TrackGraphSession.get(), cx, screen.resolvePresetY(cx, cz), cz, 5.0, 24.0)) {
@@ -185,9 +183,9 @@ public final class PresetsPopoverUi {
             }
             screen.setSelectTool();
             setOpen(false);
-        }).bounds(popIx, py3, 138, btnH).build());
+        }));
 
-        addWidget(Button.builder(Component.literal("4-Track Ladder"), b -> {
+        addWidget(screen.gui().createButton("4-Track Ladder", popIx + 142, py3, 138, btnH, b -> {
             double cx = screen.snap(screen.camera().centerX());
             double cz = screen.snap(screen.camera().centerZ());
             if (TrackPresets.stampYardLadder(TrackGraphSession.get(), cx, screen.resolvePresetY(cx, cz), cz, 4, 5.0, 36.0)) {
@@ -197,25 +195,25 @@ public final class PresetsPopoverUi {
             }
             screen.setSelectTool();
             setOpen(false);
-        }).bounds(popIx + 142, py3, 138, btnH).build());
+        }));
 
         setOpen(this.open);
     }
 
-    private void addWidget(Button btn) {
+    private void addWidget(IButton btn) {
         presetWidgets.add(btn);
         screen.addUiWidget(btn);
     }
 
     public void setOpen(boolean open) {
         this.open = open;
-        for (Button btn : presetWidgets) {
-            btn.visible = open;
-            btn.active = open;
+        for (IButton btn : presetWidgets) {
+            btn.setVisible(open);
+            btn.setActive(open);
         }
         if (radiusInput != null) {
-            radiusInput.visible = open;
-            radiusInput.active = open;
+            radiusInput.setVisible(open);
+            radiusInput.setActive(open);
             radiusInput.setEditable(open);
             if (!open) {
                 radiusInput.setFocused(false);
@@ -234,11 +232,11 @@ public final class PresetsPopoverUi {
 
     public Boolean handleFocusedKey(int keyCode) {
         if (radiusInput != null && radiusInput.isFocused()) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            if (keyCode == GuiKey.KEY_ENTER || keyCode == GuiKey.KEY_KP_ENTER) {
                 applyRadiusInput();
                 return Boolean.TRUE;
             }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (keyCode == GuiKey.KEY_ESCAPE) {
                 radiusInput.setValue(String.valueOf(presetRadius));
                 radiusInput.setFocused(false);
                 return Boolean.TRUE;
@@ -265,7 +263,7 @@ public final class PresetsPopoverUi {
         }
     }
 
-    public void renderCard(GuiGraphics gg, Font font) {
+    public void renderCard(IGuiGraphics gg, IFont font) {
         if (!open) {
             return;
         }

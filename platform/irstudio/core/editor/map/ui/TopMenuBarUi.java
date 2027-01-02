@@ -7,11 +7,9 @@ import irstudio.core.editor.MeasureGuideStore;
 import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.editor.TrackSettingsScreen;
 import irstudio.core.graph.TrackGraphSession;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.network.chat.Component;
+import irstudio.core.adapters.gui.IFont;
+import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.gui.IButton;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -23,14 +21,14 @@ public final class TopMenuBarUi {
     private final TrackMapScreen screen;
     private TrackMapScreen.TopMenu openTopMenu = TrackMapScreen.TopMenu.NONE;
 
-    private Button editMenuBtn;
-    private Button viewMenuBtn;
-    private Button snapMenuBtn;
-    private Button trackMenuBtn;
-    private final List<Button> editMenuWidgets = new ArrayList<>();
-    private final List<Button> viewMenuWidgets = new ArrayList<>();
-    private final List<Button> snapMenuWidgets = new ArrayList<>();
-    private final List<Button> trackMenuWidgets = new ArrayList<>();
+    private IButton editMenuBtn;
+    private IButton viewMenuBtn;
+    private IButton snapMenuBtn;
+    private IButton trackMenuBtn;
+    private final List<IButton> editMenuWidgets = new ArrayList<>();
+    private final List<IButton> viewMenuWidgets = new ArrayList<>();
+    private final List<IButton> snapMenuWidgets = new ArrayList<>();
+    private final List<IButton> trackMenuWidgets = new ArrayList<>();
     private final List<Integer> topBarDividers = new ArrayList<>();
 
     private int menuPopX0, menuPopY0, menuPopW, menuPopH;
@@ -39,20 +37,20 @@ public final class TopMenuBarUi {
     private int brandX0, brandW;
     private String brandText = "IR Studio 1";
 
-    private Button undoBtn;
-    private Button redoBtn;
-    private Button delSelGuideBtn;
-    private Button clearScaleGuidesBtn;
-    private Button clearAngleGuidesBtn;
-    private Button clearAllGuidesBtn;
-    private Button viewRotButton;
-    private Button mapModeBtn;
-    private Button dimsButton;
-    private Button uiScaleButton;
-    private Button gridButton;
-    private Button flatYButton;
-    private Button gradeButton;
-    private Button styleBtn;
+    private IButton undoBtn;
+    private IButton redoBtn;
+    private IButton delSelGuideBtn;
+    private IButton clearScaleGuidesBtn;
+    private IButton clearAngleGuidesBtn;
+    private IButton clearAllGuidesBtn;
+    private IButton viewRotButton;
+    private IButton mapModeBtn;
+    private IButton dimsButton;
+    private IButton uiScaleButton;
+    private IButton gridButton;
+    private IButton flatYButton;
+    private IButton gradeButton;
+    private IButton styleBtn;
 
     public TopMenuBarUi(TrackMapScreen screen) {
         this.screen = screen;
@@ -72,22 +70,22 @@ public final class TopMenuBarUi {
     }
 
     public void setMapModeLabel(String text) {
-        if (mapModeBtn != null) mapModeBtn.setMessage(Component.literal(text));
+        if (mapModeBtn != null) mapModeBtn.setMessage(text);
     }
 
     public void setGridLabel(String text) {
-        if (gridButton != null) gridButton.setMessage(Component.literal(text));
+        if (gridButton != null) gridButton.setMessage(text);
     }
 
     public void setElevationLabel(String text) {
-        if (flatYButton != null) flatYButton.setMessage(Component.literal(text));
+        if (flatYButton != null) flatYButton.setMessage(text);
     }
 
     public void setUiScaleLabel(String text) {
-        if (uiScaleButton != null) uiScaleButton.setMessage(Component.literal(text));
+        if (uiScaleButton != null) uiScaleButton.setMessage(text);
     }
 
-    public void initTopBar(int screenWidth, Font font) {
+    public void initTopBar(int screenWidth, IFont font) {
         editMenuWidgets.clear();
         viewMenuWidgets.clear();
         snapMenuWidgets.clear();
@@ -131,30 +129,25 @@ public final class TopMenuBarUi {
             lx = 6;
         }
 
-        editMenuBtn = Button.builder(Component.literal("Edit ▾"), b -> toggleMenu(TrackMapScreen.TopMenu.EDIT, screenWidth, TrackMapScreen.TOP_BAR_H))
-                .bounds(lx, ty, wEdit, h).build();
+        editMenuBtn = screen.gui().createButton("Edit ▾", lx, ty, wEdit, h, b -> toggleMenu(TrackMapScreen.TopMenu.EDIT, screenWidth, TrackMapScreen.TOP_BAR_H));
         screen.addUiWidget(editMenuBtn);
         lx += wEdit + 2;
 
-        viewMenuBtn = Button.builder(Component.literal("View ▾"), b -> toggleMenu(TrackMapScreen.TopMenu.VIEW, screenWidth, TrackMapScreen.TOP_BAR_H))
-                .bounds(lx, ty, wView, h).build();
+        viewMenuBtn = screen.gui().createButton("View ▾", lx, ty, wView, h, b -> toggleMenu(TrackMapScreen.TopMenu.VIEW, screenWidth, TrackMapScreen.TOP_BAR_H));
         screen.addUiWidget(viewMenuBtn);
         lx += wView + 2;
 
-        snapMenuBtn = Button.builder(Component.literal("Snap ▾"), b -> toggleMenu(TrackMapScreen.TopMenu.SNAP, screenWidth, TrackMapScreen.TOP_BAR_H))
-                .bounds(lx, ty, wSnap, h).build();
+        snapMenuBtn = screen.gui().createButton("Snap ▾", lx, ty, wSnap, h, b -> toggleMenu(TrackMapScreen.TopMenu.SNAP, screenWidth, TrackMapScreen.TOP_BAR_H));
         screen.addUiWidget(snapMenuBtn);
         lx += wSnap + 2;
 
-        trackMenuBtn = Button.builder(Component.literal("Track ▾"), b -> toggleMenu(TrackMapScreen.TopMenu.TRACK, screenWidth, TrackMapScreen.TOP_BAR_H))
-                .bounds(lx, ty, wTrack, h).build();
+        trackMenuBtn = screen.gui().createButton("Track ▾", lx, ty, wTrack, h, b -> toggleMenu(TrackMapScreen.TopMenu.TRACK, screenWidth, TrackMapScreen.TOP_BAR_H));
         screen.addUiWidget(trackMenuBtn);
         lx += wTrack;
 
         topStatusLeftBound = lx + 8;
         topStatusRightBound = buildX - 9;
-        screen.addUiWidget(Button.builder(Component.literal("Build"), b -> screen.commitAndClose())
-                .bounds(buildX, ty, wBuild, h).build());
+        screen.addUiWidget(screen.gui().createButton("Build", buildX, ty, wBuild, h, b -> screen.commitAndClose()));
     }
 
     public void initDropdowns(int screenWidth, int topBarH) {
@@ -165,104 +158,98 @@ public final class TopMenuBarUi {
         int trackW = 156;
 
         // Edit dropdown
-        undoBtn = Button.builder(Component.literal("Undo (Ctrl+Z)"), b -> TrackGraphSession.get().undo())
-                .bounds(0, 0, editW, menuItemH).build();
+        undoBtn = screen.gui().createButton("Undo (Ctrl+Z)", 0, 0, editW, menuItemH, b -> TrackGraphSession.get().undo());
         addMenuWidget(editMenuWidgets, undoBtn);
-        redoBtn = Button.builder(Component.literal("Redo (Ctrl+Y)"), b -> TrackGraphSession.get().redo())
-                .bounds(0, 0, editW, menuItemH).build();
+        redoBtn = screen.gui().createButton("Redo (Ctrl+Y)", 0, 0, editW, menuItemH, b -> TrackGraphSession.get().redo());
         addMenuWidget(editMenuWidgets, redoBtn);
-        addMenuWidget(editMenuWidgets, Button.builder(Component.literal("Clear Graph"), b -> {
+        addMenuWidget(editMenuWidgets, screen.gui().createButton("Clear Graph", 0, 0, editW, menuItemH, b -> {
             TrackGraphSession.get().clear();
             setOpenMenu(TrackMapScreen.TopMenu.NONE, screenWidth, topBarH);
-        }).bounds(0, 0, editW, menuItemH).build());
-        delSelGuideBtn = Button.builder(Component.literal("Delete Selected Guide"), b -> {
+        }));
+        delSelGuideBtn = screen.gui().createButton("Delete Selected Guide", 0, 0, editW, menuItemH, b -> {
             if (MeasureGuideStore.get().deleteSelected()) {
                 screen.showToast("Removed selected guide");
             }
             setOpenMenu(TrackMapScreen.TopMenu.NONE, screenWidth, topBarH);
-        }).bounds(0, 0, editW, menuItemH).build();
+        });
         addMenuWidget(editMenuWidgets, delSelGuideBtn);
-        clearScaleGuidesBtn = Button.builder(Component.literal("Clear Scale Guides"), b -> {
+        clearScaleGuidesBtn = screen.gui().createButton("Clear Scale Guides", 0, 0, editW, menuItemH, b -> {
             int count = MeasureGuideStore.get().clearRulers();
             screen.clearPendingRulerStart();
             screen.showToast(count > 0 ? "Cleared " + count + " scale guide(s)" : "No scale guides to clear");
             setOpenMenu(TrackMapScreen.TopMenu.NONE, screenWidth, topBarH);
-        }).bounds(0, 0, editW, menuItemH).build();
+        });
         addMenuWidget(editMenuWidgets, clearScaleGuidesBtn);
-        clearAngleGuidesBtn = Button.builder(Component.literal("Clear Angle Guides"), b -> {
+        clearAngleGuidesBtn = screen.gui().createButton("Clear Angle Guides", 0, 0, editW, menuItemH, b -> {
             int count = MeasureGuideStore.get().clearProtractors();
             screen.clearPendingProtractors();
             screen.showToast(count > 0 ? "Cleared " + count + " angle guide(s)" : "No angle guides to clear");
             setOpenMenu(TrackMapScreen.TopMenu.NONE, screenWidth, topBarH);
-        }).bounds(0, 0, editW, menuItemH).build();
+        });
         addMenuWidget(editMenuWidgets, clearAngleGuidesBtn);
-        clearAllGuidesBtn = Button.builder(Component.literal("Clear All Guides"), b -> {
+        clearAllGuidesBtn = screen.gui().createButton("Clear All Guides", 0, 0, editW, menuItemH, b -> {
             MeasureGuideStore.get().clearAll();
             screen.resetPendingGuidePlacement();
             screen.showToast("Cleared all placed scales & protractors");
             setOpenMenu(TrackMapScreen.TopMenu.NONE, screenWidth, topBarH);
-        }).bounds(0, 0, editW, menuItemH).build();
+        });
         addMenuWidget(editMenuWidgets, clearAllGuidesBtn);
 
         // View dropdown
-        addMenuWidget(viewMenuWidgets, Button.builder(Component.literal("Center on Player"), b -> {
+        addMenuWidget(viewMenuWidgets, screen.gui().createButton("Center on Player", 0, 0, viewW, menuItemH, b -> {
             screen.centerOnPlayer();
             setOpenMenu(TrackMapScreen.TopMenu.NONE, screenWidth, topBarH);
-        }).bounds(0, 0, viewW, menuItemH).build());
-        addMenuWidget(viewMenuWidgets, Button.builder(Component.literal("Fit to Graph"), b -> {
+        }));
+        addMenuWidget(viewMenuWidgets, screen.gui().createButton("Fit to Graph", 0, 0, viewW, menuItemH, b -> {
             screen.fitViewToGraph();
             setOpenMenu(TrackMapScreen.TopMenu.NONE, screenWidth, topBarH);
-        }).bounds(0, 0, viewW, menuItemH).build());
+        }));
 
-        viewRotButton = Button.builder(Component.literal("Orient: " + screen.camera().orientationLabel()), b -> {
-            screen.camera().rotateQuarterTurn(Minecraft.getInstance().gameDirectory);
-            b.setMessage(Component.literal("Orient: " + screen.camera().orientationLabel()));
+        viewRotButton = screen.gui().createButton("Orient: " + screen.camera().orientationLabel(), 0, 0, viewW, menuItemH, b -> {
+            screen.camera().rotateQuarterTurn(screen.gui().getGameDirectory());
+            b.setMessage("Orient: " + screen.camera().orientationLabel());
             screen.showToast("Map orientation: " + screen.camera().orientationLabel() + " (saved)");
-        }).bounds(0, 0, viewW, menuItemH).build();
+        });
         addMenuWidget(viewMenuWidgets, viewRotButton);
 
-        mapModeBtn = Button.builder(Component.literal("Map: " + MapRegionCache.get().getViewMode().label), b -> screen.cycleMapViewMode())
-                .bounds(0, 0, viewW, menuItemH).build();
+        mapModeBtn = screen.gui().createButton("Map: " + MapRegionCache.get().getViewMode().label, 0, 0, viewW, menuItemH, b -> screen.cycleMapViewMode());
         addMenuWidget(viewMenuWidgets, mapModeBtn);
-        dimsButton = Button.builder(Component.literal(screen.dimsLabel()), b -> {
+        dimsButton = screen.gui().createButton(screen.dimsLabel(), 0, 0, viewW, menuItemH, b -> {
             screen.toggleDimensions();
-            b.setMessage(Component.literal(screen.dimsLabel()));
-        }).bounds(0, 0, viewW, menuItemH).build();
+            b.setMessage(screen.dimsLabel());
+        });
         addMenuWidget(viewMenuWidgets, dimsButton);
-        uiScaleButton = Button.builder(Component.literal(screen.uiScaleMenuLabel()), b -> screen.cycleStudioGuiScale())
-                .bounds(0, 0, viewW, menuItemH).build();
+        uiScaleButton = screen.gui().createButton(screen.uiScaleMenuLabel(), 0, 0, viewW, menuItemH, b -> screen.cycleStudioGuiScale());
         addMenuWidget(viewMenuWidgets, uiScaleButton);
 
         // Snap dropdown
-        gridButton = Button.builder(Component.literal(screen.gridLabel()), b -> screen.cycleGridStep())
-                .bounds(0, 0, snapW, menuItemH).build();
+        gridButton = screen.gui().createButton(screen.gridLabel(), 0, 0, snapW, menuItemH, b -> screen.cycleGridStep());
         addMenuWidget(snapMenuWidgets, gridButton);
-        flatYButton = Button.builder(Component.literal(screen.elevationModeLabel()), b -> screen.cycleElevationMode())
-                .bounds(0, 0, snapW, menuItemH).build();
+        flatYButton = screen.gui().createButton(screen.elevationModeLabel(), 0, 0, snapW, menuItemH, b -> screen.cycleElevationMode());
         addMenuWidget(snapMenuWidgets, flatYButton);
 
         // Track dropdown
-        gradeButton = Button.builder(Component.literal(screen.gradeLabel()), b -> {
+        gradeButton = screen.gui().createButton(screen.gradeLabel(), 0, 0, trackW, menuItemH, b -> {
             TrackGraphSession.GradeMode next = TrackGraphSession.get().cycleGradeMode();
-            b.setMessage(Component.literal(screen.gradeLabel()));
+            b.setMessage(screen.gradeLabel());
             String hint = switch (next) {
                 case OFF -> "Terrain Grading: OFF";
                 case SLOPE_1_1 -> "Terrain Grading: 1:1 (45° Slopes & Valleys)";
                 case SLOPE_1_2 -> "Terrain Grading: 1:2 (Gentle Slopes & Valleys)";
             };
             screen.showToast(hint);
-        }).bounds(0, 0, trackW, menuItemH).build();
+        });
         addMenuWidget(trackMenuWidgets, gradeButton);
-        styleBtn = Button.builder(Component.literal("Track Style... (B)"), b -> {
+        styleBtn = screen.gui().createButton("Track Style... (B)", 0, 0, trackW, menuItemH, b -> {
             setOpenMenu(TrackMapScreen.TopMenu.NONE, screenWidth, topBarH);
-            Minecraft.getInstance().setScreen(new TrackSettingsScreen(screen));
-        }).bounds(0, 0, trackW, menuItemH).build();
+            screen.gui().setScreen(new TrackSettingsScreen(screen, screen.gui()));
+        });
         addMenuWidget(trackMenuWidgets, styleBtn);
 
         setOpenMenu(openTopMenu, screenWidth, topBarH);
     }
 
-    private void addMenuWidget(List<Button> list, Button btn) {
+    private void addMenuWidget(List<IButton> list, IButton btn) {
         list.add(btn);
         screen.addUiWidget(btn);
     }
@@ -284,37 +271,37 @@ public final class TopMenuBarUi {
         boolean isSnap = (target == TrackMapScreen.TopMenu.SNAP);
         boolean isTrack = (target == TrackMapScreen.TopMenu.TRACK);
 
-        for (Button b : editMenuWidgets) {
-            b.visible = isEdit;
-            b.active = isEdit;
+        for (IButton b : editMenuWidgets) {
+            b.setVisible(isEdit);
+            b.setActive(isEdit);
         }
         syncDropdownState(session);
-        for (Button b : viewMenuWidgets) {
-            b.visible = isView;
-            b.active = isView;
+        for (IButton b : viewMenuWidgets) {
+            b.setVisible(isView);
+            b.setActive(isView);
         }
-        for (Button b : snapMenuWidgets) {
-            b.visible = isSnap;
-            b.active = isSnap;
+        for (IButton b : snapMenuWidgets) {
+            b.setVisible(isSnap);
+            b.setActive(isSnap);
         }
-        for (Button b : trackMenuWidgets) {
-            b.visible = isTrack;
-            b.active = isTrack;
+        for (IButton b : trackMenuWidgets) {
+            b.setVisible(isTrack);
+            b.setActive(isTrack);
         }
 
-        if (editMenuBtn != null) editMenuBtn.setMessage(Component.literal(isEdit ? "Edit ▴" : "Edit ▾"));
-        if (viewMenuBtn != null) viewMenuBtn.setMessage(Component.literal(isView ? "View ▴" : "View ▾"));
-        if (snapMenuBtn != null) snapMenuBtn.setMessage(Component.literal(isSnap ? "Snap ▴" : "Snap ▾"));
-        if (trackMenuBtn != null) trackMenuBtn.setMessage(Component.literal(isTrack ? "Track ▴" : "Track ▾"));
+        if (editMenuBtn != null) editMenuBtn.setMessage(isEdit ? "Edit ▴" : "Edit ▾");
+        if (viewMenuBtn != null) viewMenuBtn.setMessage(isView ? "View ▴" : "View ▾");
+        if (snapMenuBtn != null) snapMenuBtn.setMessage(isSnap ? "Snap ▴" : "Snap ▾");
+        if (trackMenuBtn != null) trackMenuBtn.setMessage(isTrack ? "Track ▴" : "Track ▾");
 
-        List<Button> activeList = switch (target) {
+        List<IButton> activeList = switch (target) {
             case EDIT -> editMenuWidgets;
             case VIEW -> viewMenuWidgets;
             case SNAP -> snapMenuWidgets;
             case TRACK -> trackMenuWidgets;
             case NONE -> Collections.emptyList();
         };
-        Button trigger = switch (target) {
+        IButton trigger = switch (target) {
             case EDIT -> editMenuBtn;
             case VIEW -> viewMenuBtn;
             case SNAP -> snapMenuBtn;
@@ -353,15 +340,15 @@ public final class TopMenuBarUi {
     public void syncDropdownState(TrackGraphSession session) {
         MeasureGuideStore guideStore = MeasureGuideStore.get();
         boolean isEditMenuOpen = (openTopMenu == TrackMapScreen.TopMenu.EDIT);
-        if (undoBtn != null) undoBtn.active = isEditMenuOpen && session.canUndo();
-        if (redoBtn != null) redoBtn.active = isEditMenuOpen && session.canRedo();
-        if (delSelGuideBtn != null) delSelGuideBtn.active = isEditMenuOpen && guideStore.hasSelection();
-        if (clearScaleGuidesBtn != null) clearScaleGuidesBtn.active = isEditMenuOpen && guideStore.hasRulers();
-        if (clearAngleGuidesBtn != null) clearAngleGuidesBtn.active = isEditMenuOpen && guideStore.hasProtractors();
-        if (clearAllGuidesBtn != null) clearAllGuidesBtn.active = isEditMenuOpen && !guideStore.isEmpty();
+        if (undoBtn != null) undoBtn.setActive(isEditMenuOpen && session.canUndo());
+        if (redoBtn != null) redoBtn.setActive(isEditMenuOpen && session.canRedo());
+        if (delSelGuideBtn != null) delSelGuideBtn.setActive(isEditMenuOpen && guideStore.hasSelection());
+        if (clearScaleGuidesBtn != null) clearScaleGuidesBtn.setActive(isEditMenuOpen && guideStore.hasRulers());
+        if (clearAngleGuidesBtn != null) clearAngleGuidesBtn.setActive(isEditMenuOpen && guideStore.hasProtractors());
+        if (clearAllGuidesBtn != null) clearAllGuidesBtn.setActive(isEditMenuOpen && !guideStore.isEmpty());
     }
 
-    public void renderTopBar(GuiGraphics gg, Font font, int screenWidth, int topBarH,
+    public void renderTopBar(IGuiGraphics gg, IFont font, int screenWidth, int topBarH,
                       String rotLabel, String gridLabel, String elevSummary) {
         gg.fill(0, 0, screenWidth, topBarH, COLOR_BAR);
         gg.fill(0, 0, screenWidth, 1, 0xFF4A4A4A);
@@ -394,7 +381,7 @@ public final class TopMenuBarUi {
         }
     }
 
-    public void renderDropdownPanel(GuiGraphics gg, Font font) {
+    public void renderDropdownPanel(IGuiGraphics gg, IFont font) {
         if (openTopMenu != TrackMapScreen.TopMenu.NONE) {
             StudioGuiChrome.drawMcPanel(gg, menuPopX0, menuPopY0, menuPopW, menuPopH);
             if (openTopMenu == TrackMapScreen.TopMenu.EDIT && editMenuDivY > 0) {

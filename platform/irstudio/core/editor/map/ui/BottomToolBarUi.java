@@ -5,10 +5,9 @@ import irstudio.core.editor.map.TrackMapScreen;
 
 import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackGraphSession;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.network.chat.Component;
+import irstudio.core.adapters.gui.IFont;
+import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.gui.IButton;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,28 +16,28 @@ public final class BottomToolBarUi {
     private static final int COLOR_BAR = 0xE8242424;
 
     private final TrackMapScreen screen;
-    private Button selectBtn;
-    private Button penBtn;
-    private Button switchBtn;
-    private Button rulerBtn;
-    private Button protractorBtn;
-    private Button presetsBtn;
+    private IButton selectBtn;
+    private IButton penBtn;
+    private IButton switchBtn;
+    private IButton rulerBtn;
+    private IButton protractorBtn;
+    private IButton presetsBtn;
 
     private int bottomToolsX0;
     private final List<Integer> bottomBarDividers = new ArrayList<>();
 
-    private final List<Button> penModeWidgets = new ArrayList<>();
-    private Button penLineBtn;
-    private Button penArcBtn;
-    private Button penCurveBtn;
-    private Button penSCurveBtn;
-    private Button penSingleBtn;
+    private final List<IButton> penModeWidgets = new ArrayList<>();
+    private IButton penLineBtn;
+    private IButton penArcBtn;
+    private IButton penCurveBtn;
+    private IButton penSCurveBtn;
+    private IButton penSingleBtn;
     private int penBarX0, penBarY0, penBarW, penBarH;
     private int penBarDivX = -1;
 
-    private final List<Button> angleModeWidgets = new ArrayList<>();
-    private Button angleCenterBtn;
-    private Button angleEdgeBtn;
+    private final List<IButton> angleModeWidgets = new ArrayList<>();
+    private IButton angleCenterBtn;
+    private IButton angleEdgeBtn;
     private int angleBarX0, angleBarY0, angleBarW, angleBarH;
 
     public BottomToolBarUi(TrackMapScreen screen) {
@@ -55,11 +54,11 @@ public final class BottomToolBarUi {
 
     public void setPresetsButtonOpen(boolean open) {
         if (presetsBtn != null) {
-            presetsBtn.setMessage(Component.literal(open ? "Presets ▴" : "Presets ▾"));
+            presetsBtn.setMessage(open ? "Presets ▴" : "Presets ▾");
         }
     }
 
-    public void init(int screenWidth, int screenHeight, int bottomBarH, Font font, boolean presetsOpen) {
+    public void init(int screenWidth, int screenHeight, int bottomBarH, IFont font, boolean presetsOpen) {
         bottomBarDividers.clear();
         penModeWidgets.clear();
         angleModeWidgets.clear();
@@ -91,41 +90,34 @@ public final class BottomToolBarUi {
         bottomToolsX0 = toolsX;
 
         int btx = toolsX;
-        selectBtn = Button.builder(Component.literal("[V] Select"), b -> screen.setToolMode(TrackMapScreen.ToolMode.SELECT))
-                .bounds(btx, by, wSelect, h).build();
+        selectBtn = screen.gui().createButton("[V] Select", btx, by, wSelect, h, b -> screen.setToolMode(TrackMapScreen.ToolMode.SELECT));
         screen.addUiWidget(selectBtn);
         btx += wSelect + botGap;
 
-        penBtn = Button.builder(Component.literal("P Pen"), b -> screen.setToolMode(TrackMapScreen.ToolMode.PEN))
-                .bounds(btx, by, wPen, h).build();
+        penBtn = screen.gui().createButton("P Pen", btx, by, wPen, h, b -> screen.setToolMode(TrackMapScreen.ToolMode.PEN));
         screen.addUiWidget(penBtn);
         btx += wPen + botGap;
 
-        switchBtn = Button.builder(Component.literal("S Switch"), b -> screen.setToolMode(TrackMapScreen.ToolMode.SWITCH))
-                .bounds(btx, by, wSwitch, h).build();
+        switchBtn = screen.gui().createButton("S Switch", btx, by, wSwitch, h, b -> screen.setToolMode(TrackMapScreen.ToolMode.SWITCH));
         screen.addUiWidget(switchBtn);
         btx += wSwitch;
         bottomBarDividers.add(btx + botDivOff);
         btx += botDiv;
 
-        rulerBtn = Button.builder(Component.literal("T Scale"), b -> screen.setToolMode(TrackMapScreen.ToolMode.RULER))
-                .bounds(btx, by, wRuler, h).build();
+        rulerBtn = screen.gui().createButton("T Scale", btx, by, wRuler, h, b -> screen.setToolMode(TrackMapScreen.ToolMode.RULER));
         screen.addUiWidget(rulerBtn);
         btx += wRuler + botGap;
 
-        protractorBtn = Button.builder(Component.literal("O Angle"), b -> screen.setToolMode(TrackMapScreen.ToolMode.PROTRACTOR))
-                .bounds(btx, by, wProt, h).build();
+        protractorBtn = screen.gui().createButton("O Angle", btx, by, wProt, h, b -> screen.setToolMode(TrackMapScreen.ToolMode.PROTRACTOR));
         screen.addUiWidget(protractorBtn);
 
         int bax = actionsX;
-        screen.addUiWidget(Button.builder(Component.literal("+Parallel"), b -> TrackGraphSession.get().duplicateSelectedParallel(5.0))
-                .bounds(bax, by, wParallel, h).build());
+        screen.addUiWidget(screen.gui().createButton("+Parallel", bax, by, wParallel, h, b -> TrackGraphSession.get().duplicateSelectedParallel(5.0)));
         bax += wParallel;
         bottomBarDividers.add(bax + botDivOff);
         bax += botDiv;
 
-        presetsBtn = Button.builder(Component.literal(presetsOpen ? "Presets ▴" : "Presets ▾"), b -> screen.togglePresets())
-                .bounds(bax, by, wPresets, h).build();
+        presetsBtn = screen.gui().createButton(presetsOpen ? "Presets ▴" : "Presets ▾", bax, by, wPresets, h, b -> screen.togglePresets());
         screen.addUiWidget(presetsBtn);
 
         // Floating Pen track-type sub-bar
@@ -142,34 +134,29 @@ public final class BottomToolBarUi {
         int pbx = penBarX0 + 4;
         int pby = penBarY0 + 3;
 
-        penLineBtn = Button.builder(Component.literal("1 Line"), b -> screen.setPenMode(TrackMapScreen.PenMode.STRAIGHT))
-                .bounds(pbx, pby, wP1, ph).build();
+        penLineBtn = screen.gui().createButton("1 Line", pbx, pby, wP1, ph, b -> screen.setPenMode(TrackMapScreen.PenMode.STRAIGHT));
         screen.addUiWidget(penLineBtn);
         penModeWidgets.add(penLineBtn);
         pbx += wP1 + 2;
 
-        penArcBtn = Button.builder(Component.literal("2 Arc"), b -> screen.setPenMode(TrackMapScreen.PenMode.ARC))
-                .bounds(pbx, pby, wP2, ph).build();
+        penArcBtn = screen.gui().createButton("2 Arc", pbx, pby, wP2, ph, b -> screen.setPenMode(TrackMapScreen.PenMode.ARC));
         screen.addUiWidget(penArcBtn);
         penModeWidgets.add(penArcBtn);
         pbx += wP2 + 2;
 
-        penCurveBtn = Button.builder(Component.literal("3 Curve"), b -> screen.setPenMode(TrackMapScreen.PenMode.CURVE))
-                .bounds(pbx, pby, wP3, ph).build();
+        penCurveBtn = screen.gui().createButton("3 Curve", pbx, pby, wP3, ph, b -> screen.setPenMode(TrackMapScreen.PenMode.CURVE));
         screen.addUiWidget(penCurveBtn);
         penModeWidgets.add(penCurveBtn);
         pbx += wP3 + 2;
 
-        penSCurveBtn = Button.builder(Component.literal("4 S-Curve"), b -> screen.setPenMode(TrackMapScreen.PenMode.S_CURVE))
-                .bounds(pbx, pby, wP4, ph).build();
+        penSCurveBtn = screen.gui().createButton("4 S-Curve", pbx, pby, wP4, ph, b -> screen.setPenMode(TrackMapScreen.PenMode.S_CURVE));
         screen.addUiWidget(penSCurveBtn);
         penModeWidgets.add(penSCurveBtn);
         pbx += wP4;
         penBarDivX = pbx + 3;
         pbx += 8;
 
-        penSingleBtn = Button.builder(Component.literal("[5 Single]"), b -> screen.togglePenSingleStructure())
-                .bounds(pbx, pby, wPSingle, ph).build();
+        penSingleBtn = screen.gui().createButton("[5 Single]", pbx, pby, wPSingle, ph, b -> screen.togglePenSingleStructure());
         screen.addUiWidget(penSingleBtn);
         penModeWidgets.add(penSingleBtn);
 
@@ -183,72 +170,70 @@ public final class BottomToolBarUi {
         int abx = angleBarX0 + 4;
         int aby = angleBarY0 + 3;
 
-        angleCenterBtn = Button.builder(Component.literal("1 Center"), b -> screen.setAngleMode(TrackMapScreen.AngleMode.CENTER))
-                .bounds(abx, aby, wA1, ph).build();
+        angleCenterBtn = screen.gui().createButton("1 Center", abx, aby, wA1, ph, b -> screen.setAngleMode(TrackMapScreen.AngleMode.CENTER));
         screen.addUiWidget(angleCenterBtn);
         angleModeWidgets.add(angleCenterBtn);
         abx += wA1 + 2;
 
-        angleEdgeBtn = Button.builder(Component.literal("2 Edge Arc"), b -> screen.setAngleMode(TrackMapScreen.AngleMode.EDGE_ARC))
-                .bounds(abx, aby, wA2, ph).build();
+        angleEdgeBtn = screen.gui().createButton("2 Edge Arc", abx, aby, wA2, ph, b -> screen.setAngleMode(TrackMapScreen.AngleMode.EDGE_ARC));
         screen.addUiWidget(angleEdgeBtn);
         angleModeWidgets.add(angleEdgeBtn);
     }
 
     public void updateToolLabels(TrackMapScreen.ToolMode toolMode) {
         if (selectBtn != null) {
-            selectBtn.setMessage(Component.literal(toolMode == TrackMapScreen.ToolMode.SELECT ? "[V] Select" : "V Select"));
+            selectBtn.setMessage(toolMode == TrackMapScreen.ToolMode.SELECT ? "[V] Select" : "V Select");
         }
         if (penBtn != null) {
-            penBtn.setMessage(Component.literal(toolMode == TrackMapScreen.ToolMode.PEN ? "[P] Pen" : "P Pen"));
+            penBtn.setMessage(toolMode == TrackMapScreen.ToolMode.PEN ? "[P] Pen" : "P Pen");
         }
         if (switchBtn != null) {
-            switchBtn.setMessage(Component.literal(toolMode == TrackMapScreen.ToolMode.SWITCH ? "[S] Switch" : "S Switch"));
+            switchBtn.setMessage(toolMode == TrackMapScreen.ToolMode.SWITCH ? "[S] Switch" : "S Switch");
         }
         if (rulerBtn != null) {
-            rulerBtn.setMessage(Component.literal(toolMode == TrackMapScreen.ToolMode.RULER ? "[T] Scale" : "T Scale"));
+            rulerBtn.setMessage(toolMode == TrackMapScreen.ToolMode.RULER ? "[T] Scale" : "T Scale");
         }
         if (protractorBtn != null) {
-            protractorBtn.setMessage(Component.literal(toolMode == TrackMapScreen.ToolMode.PROTRACTOR ? "[O] Angle" : "O Angle"));
+            protractorBtn.setMessage(toolMode == TrackMapScreen.ToolMode.PROTRACTOR ? "[O] Angle" : "O Angle");
         }
     }
 
     public void syncPenModeWidgets(boolean visible, TrackMapScreen.PenMode penMode, boolean penSingleStructure) {
-        for (Button btn : penModeWidgets) {
-            btn.visible = visible;
-            btn.active = visible;
+        for (IButton btn : penModeWidgets) {
+            btn.setVisible(visible);
+            btn.setActive(visible);
         }
         if (penLineBtn != null) {
-            penLineBtn.setMessage(Component.literal(penMode == TrackMapScreen.PenMode.STRAIGHT ? "[1 Line]" : "1 Line"));
+            penLineBtn.setMessage(penMode == TrackMapScreen.PenMode.STRAIGHT ? "[1 Line]" : "1 Line");
         }
         if (penArcBtn != null) {
-            penArcBtn.setMessage(Component.literal(penMode == TrackMapScreen.PenMode.ARC ? "[2 Arc]" : "2 Arc"));
+            penArcBtn.setMessage(penMode == TrackMapScreen.PenMode.ARC ? "[2 Arc]" : "2 Arc");
         }
         if (penCurveBtn != null) {
-            penCurveBtn.setMessage(Component.literal(penMode == TrackMapScreen.PenMode.CURVE ? "[3 Curve]" : "3 Curve"));
+            penCurveBtn.setMessage(penMode == TrackMapScreen.PenMode.CURVE ? "[3 Curve]" : "3 Curve");
         }
         if (penSCurveBtn != null) {
-            penSCurveBtn.setMessage(Component.literal(penMode == TrackMapScreen.PenMode.S_CURVE ? "[4 S-Curve]" : "4 S-Curve"));
+            penSCurveBtn.setMessage(penMode == TrackMapScreen.PenMode.S_CURVE ? "[4 S-Curve]" : "4 S-Curve");
         }
         if (penSingleBtn != null) {
-            penSingleBtn.setMessage(Component.literal(penSingleStructure ? "[5 Single]" : "5 Chain"));
+            penSingleBtn.setMessage(penSingleStructure ? "[5 Single]" : "5 Chain");
         }
     }
 
     public void syncAngleModeWidgets(boolean visible, TrackMapScreen.AngleMode angleMode) {
-        for (Button btn : angleModeWidgets) {
-            btn.visible = visible;
-            btn.active = visible;
+        for (IButton btn : angleModeWidgets) {
+            btn.setVisible(visible);
+            btn.setActive(visible);
         }
         if (angleCenterBtn != null) {
-            angleCenterBtn.setMessage(Component.literal(angleMode == TrackMapScreen.AngleMode.CENTER ? "[1 Center]" : "1 Center"));
+            angleCenterBtn.setMessage(angleMode == TrackMapScreen.AngleMode.CENTER ? "[1 Center]" : "1 Center");
         }
         if (angleEdgeBtn != null) {
-            angleEdgeBtn.setMessage(Component.literal(angleMode == TrackMapScreen.AngleMode.EDGE_ARC ? "[2 Edge Arc]" : "2 Edge Arc"));
+            angleEdgeBtn.setMessage(angleMode == TrackMapScreen.AngleMode.EDGE_ARC ? "[2 Edge Arc]" : "2 Edge Arc");
         }
     }
 
-    public void renderBottomBar(GuiGraphics gg, Font font, int screenWidth, int screenHeight, int bottomBarH,
+    public void renderBottomBar(IGuiGraphics gg, IFont font, int screenWidth, int screenHeight, int bottomBarH,
                          boolean showDimensions, double gauge, TerrainGridRenderer terrainGridRenderer,
                          boolean penBarVisible, boolean angleBarVisible) {
         int botTop = screenHeight - bottomBarH;

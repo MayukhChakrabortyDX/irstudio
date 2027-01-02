@@ -11,7 +11,6 @@ import irstudio.core.editor.MeasureGuideStore;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -86,7 +85,7 @@ public final class PenToolController {
     }
 
     public IVec3d computeStraightTarget(TrackNode sel, double rawWX, double rawWZ, double baseY, TrackGraphSession session) {
-        boolean lockAxis = !Screen.hasAltDown()
+        boolean lockAxis = !screen.gui().hasAltDown()
                 && (sel.kind == TrackNode.NodeKind.SWITCH_ROOT || sel.yawManuallySet || session.countEdgesForNode(sel.id) > 0);
         if (lockAxis) {
             IVec3d fwd = math.fromYaw(1.0, sel.yaw);

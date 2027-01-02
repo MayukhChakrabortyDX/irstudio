@@ -30,6 +30,12 @@ import irstudio.core.editor.map.math.TrackSnapEngine;
 
 import cam72cam.mod.MinecraftClient;
 import cam72cam.mod.text.PlayerMessage;
+import irstudio.core.adapters.gui.IFont;
+import irstudio.core.adapters.gui.IGuiAdapter;
+import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.gui.IGuiWidget;
+import irstudio.core.adapters.gui.IScreen;
+import irstudio.core.adapters.gui.IScreenHost;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.editor.MapRegionCache;
@@ -42,12 +48,6 @@ import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
 import irstudio.core.net.CommitGraphPacket;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Renderable;
-import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.gui.narration.NarratableEntry;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 
 import java.util.List;
 import java.util.Objects;
@@ -58,7 +58,7 @@ import java.util.Objects;
  * - [P] Pen (draw & connect): place/extend tracks, click any node to connect two isolated tracks
  * - [S] Switch / Split: click straight edges for switches, click curves to split smoothly
  */
-public class TrackMapScreen extends Screen {
+public class TrackMapScreen implements IScreen {
     public enum ToolMode {
         SELECT,
         PEN,
@@ -93,7 +93,7 @@ public class TrackMapScreen extends Screen {
         EDGE_ARC
     }
 
-    private final MapCamera camera = new MapCamera(Minecraft.getInstance().gameDirectory);
+    private final MapCamera camera;
     public static final int TOP_BAR_H = 26;
     private static final int BOTTOM_BAR_H = 26;
     private static final int RULER_SIZE = 12;
@@ -138,6 +138,11 @@ public class TrackMapScreen extends Screen {
     private long toastExpireMs = 0L;
 
     private final IMathAdapter math;
+    private final IGuiAdapter gui;
+    private IScreenHost host;
+    private IFont font;
+    public int width;
+    public int height;
     private final TrackGraphSession session;
     private final MeasureGuideStore guides;
     private final MapDraw2D draw2d;
@@ -166,22 +171,23 @@ public class TrackMapScreen extends Screen {
     public final SwitchAndGuideToolController guideTool;
     private final ToolHoverRenderer toolHoverRenderer;
 
-    public TrackMapScreen(IMathAdapter math) {
-        this(math, TrackGraphSession.get(), MeasureGuideStore.get());
+    public TrackMapScreen(IMathAdapter math, IGuiAdapter gui) {
+        this(math, gui, TrackGraphSession.get(), MeasureGuideStore.get());
     }
 
-    public TrackMapScreen(IMathAdapter math, TrackGraphSession session, MeasureGuideStore guides) {
-        super(Component.literal("IR Track Studio — 2D Map"));
+    public TrackMapScreen(IMathAdapter math, IGuiAdapter gui, TrackGraphSession session, MeasureGuideStore guides) {
         this.math = Objects.requireNonNull(math, "math");
+        this.gui = Objects.requireNonNull(gui, "gui");
+        this.camera = new MapCamera(this.gui.getGameDirectory());
         this.session = Objects.requireNonNull(session, "session");
         this.guides = Objects.requireNonNull(guides, "guides");
         this.draw2d = new MapDraw2D(this.camera, this.math);
         this.curveMath = new TrackCurveMath(this.math);
         this.geomCache = new MapGeometryCache(this.math, this.curveMath);
-        this.trackSnap = new TrackSnapEngine(this.math, this.camera);
-        this.guideSnap = new GuideSnapEngine(this.math, this.camera, this.trackSnap);
+        this.trackSnap = new TrackSnapEngine(this.math, this.gui, this.camera);
+        this.guideSnap = new GuideSnapEngine(this.math, this.gui, this.camera, this.trackSnap);
         this.profileRenderer = new ElevationProfileRenderer(this.math, this.camera, this.geomCache, this.profileModel);
-        this.profileController = new ElevationProfileController(this.profileModel, this::showToast, this::sampleSurfaceTrackY);
+        this.profileController = new ElevationProfileController(this.profileModel, this.gui, this::showToast, this::sampleSurfaceTrackY);
         this.terrainGridRenderer = new TerrainGridRenderer(this.math, this.camera, this.draw2d);
         this.trackLayerRenderer = new TrackLayerRenderer(this.math, this.camera, this.draw2d, this.geomCache);
         this.measureGuideRenderer = new MeasureGuideRenderer(this.math, this.camera, this.draw2d);
@@ -191,7 +197,7 @@ public class TrackMapScreen extends Screen {
         this.multiInspUi = new MultiNodeInspectorUi(this);
         this.guideInspUi = new GuideInspectorUi(this);
         this.keyRotateController = new KeyHandleRotateController(this, this.math, this.camera, this.draw2d, this.trackSnap);
-        this.nodeSelectionRenderer = new NodeSelectionRenderer(this.math, this.camera, this.draw2d, this.snapOverlayRenderer);
+        this.nodeSelectionRenderer = new NodeSelectionRenderer(this.math, this.gui, this.camera, this.draw2d, this.snapOverlayRenderer);
         this.keyboardController = new MapKeyboardController(this);
         this.topMenuBarUi = new TopMenuBarUi(this);
         this.bottomToolBarUi = new BottomToolBarUi(this);
@@ -300,8 +306,34 @@ public class TrackMapScreen extends Screen {
         }
     }
 
-    public <T extends GuiEventListener & Renderable & NarratableEntry> T addUiWidget(T widget) {
-        return addRenderableWidget(widget);
+    @Override
+    public String getTitle() {
+        return "IR Track Studio — 2D Map";
+    }
+
+    @Override
+    public int width() {
+        return this.width;
+    }
+
+    @Override
+    public int height() {
+        return this.height;
+    }
+
+    @Override
+    public void resize(int width, int height) {
+        if (this.host != null) {
+            this.host.resize(width, height);
+        }
+    }
+
+    public IGuiAdapter gui() {
+        return gui;
+    }
+
+    public <T extends IGuiWidget> T addUiWidget(T widget) {
+        return host.addRenderableWidget(widget);
     }
 
     public MapCamera camera() {
@@ -342,7 +374,6 @@ public class TrackMapScreen extends Screen {
 
     @Override
     public void removed() {
-        super.removed();
         this.spaceHeld = false;
         this.isPanning = false;
         this.panButton = -1;
@@ -503,7 +534,7 @@ public class TrackMapScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+    public void renderBackground(IGuiGraphics gg, int mouseX, int mouseY, float partialTick) {
         // Disable MC 1.21.1's Gaussian blur and dark wash so the map stays razor-sharp.
     }
 
@@ -520,10 +551,13 @@ public class TrackMapScreen extends Screen {
     }
 
     @Override
-    protected void init() {
-        super.init();
+    public void init(IScreenHost host, int width, int height) {
+        this.host = host;
+        this.font = host.font();
+        StudioGuiScale.applyForScreen(host);
+        this.width = host.width();
+        this.height = host.height();
         camera.setViewport(this.width, this.height, TOP_BAR_H, BOTTOM_BAR_H);
-        StudioGuiScale.applyForScreen(this);
 
         topMenuBarUi.initTopBar(this.width, this.font);
         bottomToolBarUi.init(this.width, this.height, BOTTOM_BAR_H, this.font, presetsUi.isOpen());
@@ -607,19 +641,18 @@ public class TrackMapScreen extends Screen {
         if (StudioGuiScale.getMode() == 0) {
             return "GUI Scale: Auto";
         }
-        return "GUI Scale: " + StudioGuiScale.resolveEffectiveScale(Minecraft.getInstance()) + "x";
+        return "GUI Scale: " + StudioGuiScale.resolveEffectiveScale() + "x";
     }
 
     public void cycleStudioGuiScale() {
-        Minecraft mc = Minecraft.getInstance();
-        double oldScale = mc.getWindow().getGuiScale();
-        StudioGuiScale.cycleMode(mc);
-        int newScale = StudioGuiScale.applyToWindow(mc);
+        double oldScale = gui.getGuiScale();
+        StudioGuiScale.cycleMode();
+        int newScale = StudioGuiScale.applyToWindow();
         if (oldScale > 0.0 && newScale > 0) {
             camera.scaleZoom(oldScale / newScale);
         }
-        this.resize(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
-        showToast(StudioGuiScale.toastLabel(mc));
+        this.resize(gui.getGuiScaledWidth(), gui.getGuiScaledHeight());
+        showToast(StudioGuiScale.toastLabel());
     }
 
     public void cycleElevationMode() {
@@ -751,7 +784,7 @@ public class TrackMapScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+    public void render(IGuiGraphics gg, int mouseX, int mouseY, float partialTick) {
         this.lastMouseX = mouseX;
         this.lastMouseY = mouseY;
         gg.fill(0, 0, this.width, this.height, COLOR_BG);
@@ -958,7 +991,7 @@ public class TrackMapScreen extends Screen {
 
         topMenuBarUi.renderDropdownPanel(gg, this.font);
 
-        super.render(gg, mouseX, mouseY, partialTick);
+        host.renderWidgets(gg, mouseX, mouseY, partialTick);
     }
 
     @Override
@@ -984,7 +1017,7 @@ public class TrackMapScreen extends Screen {
                 || overPop
                 || overTopMenu
                 || overInsp) {
-            return super.mouseClicked(mx, my, button);
+            return host.superMouseClicked(mx, my, button);
         }
         if (topMenuBarUi.openMenu() != TopMenu.NONE) {
             setOpenTopMenu(TopMenu.NONE);
@@ -1025,7 +1058,7 @@ public class TrackMapScreen extends Screen {
             };
         }
 
-        return super.mouseClicked(mx, my, button);
+        return host.superMouseClicked(mx, my, button);
     }
 
     @Override
@@ -1060,7 +1093,7 @@ public class TrackMapScreen extends Screen {
             );
             return true;
         }
-        return super.mouseDragged(mx, my, button, dx, dy);
+        return host.superMouseDragged(mx, my, button, dx, dy);
     }
 
     @Override
@@ -1100,7 +1133,7 @@ public class TrackMapScreen extends Screen {
             }
             return true;
         }
-        return super.mouseReleased(mx, my, button);
+        return host.superMouseReleased(mx, my, button);
     }
 
     @Override
@@ -1120,26 +1153,26 @@ public class TrackMapScreen extends Screen {
         if (keyboardController.keyReleased(keyCode)) {
             return true;
         }
-        return super.keyReleased(keyCode, scanCode, modifiers);
+        return host.superKeyReleased(keyCode, scanCode, modifiers);
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         Boolean handled = singleInspUi.handleFocusedKey(keyCode);
         if (handled != null) {
-            return handled ? true : super.keyPressed(keyCode, scanCode, modifiers);
+            return handled ? true : host.superKeyPressed(keyCode, scanCode, modifiers);
         }
         handled = multiInspUi.handleFocusedKey(keyCode);
         if (handled != null) {
-            return handled ? true : super.keyPressed(keyCode, scanCode, modifiers);
+            return handled ? true : host.superKeyPressed(keyCode, scanCode, modifiers);
         }
         handled = presetsUi.handleFocusedKey(keyCode);
         if (handled != null) {
-            return handled ? true : super.keyPressed(keyCode, scanCode, modifiers);
+            return handled ? true : host.superKeyPressed(keyCode, scanCode, modifiers);
         }
         handled = guideInspUi.handleFocusedKey(keyCode);
         if (handled != null) {
-            return handled ? true : super.keyPressed(keyCode, scanCode, modifiers);
+            return handled ? true : host.superKeyPressed(keyCode, scanCode, modifiers);
         }
         TrackGraphSession session = TrackGraphSession.get();
         if (keyRotateController.handleKeyPressed(keyCode, session, this.width, this.height, TOP_BAR_H, BOTTOM_BAR_H)) {
@@ -1148,7 +1181,7 @@ public class TrackMapScreen extends Screen {
         if (keyboardController.keyPressed(keyCode, session)) {
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return host.superKeyPressed(keyCode, scanCode, modifiers);
     }
 
     public void straightenSelectedWithToast() {
@@ -1170,7 +1203,7 @@ public class TrackMapScreen extends Screen {
         }
         ElevationWarningScreen.Info warn = ElevationWarningAnalyzer.analyze(session, geomCache);
         if (warn != null) {
-            Minecraft.getInstance().setScreen(new ElevationWarningScreen(this, warn));
+            gui.setScreen(new ElevationWarningScreen(this, warn));
             return;
         }
         executeCommitAndClose();
@@ -1182,15 +1215,17 @@ public class TrackMapScreen extends Screen {
             keyRotateController.confirm(this.width, this.height, TOP_BAR_H, BOTTOM_BAR_H);
         }
         keyRotateController.resetCursorOnClose();
-        StudioGuiScale.restoreVanillaScale(Minecraft.getInstance());
-        super.onClose();
+        StudioGuiScale.restoreVanillaScale();
+        if (host != null) {
+            host.close();
+        }
     }
 
     public void executeCommitAndClose() {
         TrackGraphSession session = TrackGraphSession.get();
         if (session.getEdgeCount() == 0 || session.isCommitInFlight()) {
-            StudioGuiScale.restoreVanillaScale(Minecraft.getInstance());
-            Minecraft.getInstance().setScreen(null);
+            StudioGuiScale.restoreVanillaScale();
+            gui.setScreen(null);
             return;
         }
         List<CompiledPiece> pieces = session.getCompiledPieces();
@@ -1198,8 +1233,8 @@ public class TrackMapScreen extends Screen {
             session.setLastBlockedOrigin(null);
             session.setCommitInFlight(true);
             CommitGraphPacket.sendAll(pieces, session.getGradeMode());
-            StudioGuiScale.restoreVanillaScale(Minecraft.getInstance());
-            Minecraft.getInstance().setScreen(null);
+            StudioGuiScale.restoreVanillaScale();
+            gui.setScreen(null);
         }
     }
 
@@ -1208,7 +1243,7 @@ public class TrackMapScreen extends Screen {
         singleInspUi.invalidateY();
         multiInspUi.invalidateY();
         showToast(String.format("Leveled all nodes to Y %.1f — review & Build", targetY));
-        Minecraft.getInstance().setScreen(this);
+        gui.setScreen(this);
     }
 
     public double resolvePlacementY(double wx, double wz, TrackGraphSession session) {

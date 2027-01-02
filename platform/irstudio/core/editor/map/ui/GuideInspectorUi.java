@@ -5,26 +5,25 @@ import irstudio.core.editor.map.TrackMapScreen;
 import irstudio.core.editor.MeasureGuideStore;
 import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackNode;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import irstudio.core.adapters.gui.IFont;
+import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.gui.IButton;
+import irstudio.core.adapters.gui.IEditBox;
+import irstudio.core.adapters.gui.GuiKey;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public final class GuideInspectorUi {
     private final TrackMapScreen screen;
-    private final List<Button> widgets = new ArrayList<>();
-    private EditBox val1Input;
-    private EditBox val2Input;
-    private Button nudge1A, nudge1B, nudge1C, nudge1D;
-    private Button nudge2A, nudge2B, nudge2C;
-    private Button lock1Btn;
-    private Button lock2Btn;
-    private Button deleteBtn;
+    private final List<IButton> widgets = new ArrayList<>();
+    private IEditBox val1Input;
+    private IEditBox val2Input;
+    private IButton nudge1A, nudge1B, nudge1C, nudge1D;
+    private IButton nudge2A, nudge2B, nudge2C;
+    private IButton lock1Btn;
+    private IButton lock2Btn;
+    private IButton deleteBtn;
     private int x0, y0, w, h;
     private int div1Y, sec1Y, div2Y, sec2Y;
     private int lastGuideKey = 0;
@@ -47,7 +46,7 @@ public final class GuideInspectorUi {
         return isVisible(presetsOpen) && StudioGuiChrome.isInsideRect(mx, my, x0, y0, w, h);
     }
 
-    public void init(int screenWidth, int screenHeight, int bottomBarH, Font font) {
+    public void init(int screenWidth, int screenHeight, int bottomBarH, IFont font) {
         widgets.clear();
         w = 224;
         h = 148;
@@ -65,69 +64,58 @@ public final class GuideInspectorUi {
         int giy4 = y0 + 124;
 
         // Row 1: Len (Scale) or Sweep (Angle) + ✓ + 4 nudges (flush 208px)
-        val1Input = new EditBox(font, gix + 34, giy1, 48, ih, Component.literal("Guide1"));
+        val1Input = screen.gui().createEditBox(font, gix + 34, giy1, 48, ih, "Guide1");
         val1Input.setMaxLength(10);
         val1Input.setValue("0.0");
         val1Input.setTextColor(0xFFFFFFFF);
         screen.addUiWidget(val1Input);
-        addWidget(Button.builder(Component.literal("✓"), b -> applyVal1Input())
-                .bounds(gix + 84, giy1, 18, ih).build());
-        nudge1A = Button.builder(Component.literal("-5"), b -> adjustVal1(MeasureGuideStore.get().getSelectedRuler() != null ? -5.0 : -15.0))
-                .bounds(gix + 104, giy1, 25, ih).build();
+        addWidget(screen.gui().createButton("✓", gix + 84, giy1, 18, ih, b -> applyVal1Input()));
+        nudge1A = screen.gui().createButton("-5", gix + 104, giy1, 25, ih, b -> adjustVal1(MeasureGuideStore.get().getSelectedRuler() != null ? -5.0 : -15.0));
         addWidget(nudge1A);
-        nudge1B = Button.builder(Component.literal("-1"), b -> adjustVal1(MeasureGuideStore.get().getSelectedRuler() != null ? -1.0 : -5.0))
-                .bounds(gix + 131, giy1, 24, ih).build();
+        nudge1B = screen.gui().createButton("-1", gix + 131, giy1, 24, ih, b -> adjustVal1(MeasureGuideStore.get().getSelectedRuler() != null ? -1.0 : -5.0));
         addWidget(nudge1B);
-        nudge1C = Button.builder(Component.literal("+1"), b -> adjustVal1(MeasureGuideStore.get().getSelectedRuler() != null ? 1.0 : 5.0))
-                .bounds(gix + 157, giy1, 24, ih).build();
+        nudge1C = screen.gui().createButton("+1", gix + 157, giy1, 24, ih, b -> adjustVal1(MeasureGuideStore.get().getSelectedRuler() != null ? 1.0 : 5.0));
         addWidget(nudge1C);
-        nudge1D = Button.builder(Component.literal("+5"), b -> adjustVal1(MeasureGuideStore.get().getSelectedRuler() != null ? 5.0 : 15.0))
-                .bounds(gix + 183, giy1, 25, ih).build();
+        nudge1D = screen.gui().createButton("+5", gix + 183, giy1, 25, ih, b -> adjustVal1(MeasureGuideStore.get().getSelectedRuler() != null ? 5.0 : 15.0));
         addWidget(nudge1D);
 
         // Row 2: Angle (Scale) or Arm R (Angle) + ✓ + 3 buttons (flush 208px)
-        val2Input = new EditBox(font, gix + 34, giy2, 48, ih, Component.literal("Guide2"));
+        val2Input = screen.gui().createEditBox(font, gix + 34, giy2, 48, ih, "Guide2");
         val2Input.setMaxLength(10);
         val2Input.setValue("0.0");
         val2Input.setTextColor(0xFFFFFFFF);
         screen.addUiWidget(val2Input);
-        addWidget(Button.builder(Component.literal("✓"), b -> applyVal2Input())
-                .bounds(gix + 84, giy2, 18, ih).build());
-        nudge2A = Button.builder(Component.literal("-15°"), b -> adjustVal2(MeasureGuideStore.get().getSelectedRuler() != null ? -15.0 : -1.0))
-                .bounds(gix + 104, giy2, 33, ih).build();
+        addWidget(screen.gui().createButton("✓", gix + 84, giy2, 18, ih, b -> applyVal2Input()));
+        nudge2A = screen.gui().createButton("-15°", gix + 104, giy2, 33, ih, b -> adjustVal2(MeasureGuideStore.get().getSelectedRuler() != null ? -15.0 : -1.0));
         addWidget(nudge2A);
-        nudge2B = Button.builder(Component.literal("+15°"), b -> adjustVal2(MeasureGuideStore.get().getSelectedRuler() != null ? 15.0 : 1.0))
-                .bounds(gix + 139, giy2, 33, ih).build();
+        nudge2B = screen.gui().createButton("+15°", gix + 139, giy2, 33, ih, b -> adjustVal2(MeasureGuideStore.get().getSelectedRuler() != null ? 15.0 : 1.0));
         addWidget(nudge2B);
-        nudge2C = Button.builder(Component.literal("Snap"), b -> {
+        nudge2C = screen.gui().createButton("Snap", gix + 174, giy2, 34, ih, b -> {
             if (MeasureGuideStore.get().getSelectedRuler() != null) {
                 snapBearing15();
             } else {
                 adjustVal2(5.0);
             }
-        }).bounds(gix + 174, giy2, 34, ih).build();
+        });
         addWidget(nudge2C);
 
         // Row 3: Lock A/B (Scale) or Lock Base/Ray (Angle) (flush 208px)
-        lock1Btn = Button.builder(Component.literal("Lock A"), b -> toggleLock1())
-                .bounds(gix, giy3, 102, ih).build();
+        lock1Btn = screen.gui().createButton("Lock A", gix, giy3, 102, ih, b -> toggleLock1());
         addWidget(lock1Btn);
-        lock2Btn = Button.builder(Component.literal("Lock B"), b -> toggleLock2())
-                .bounds(gix + 106, giy3, 102, ih).build();
+        lock2Btn = screen.gui().createButton("Lock B", gix + 106, giy3, 102, ih, b -> toggleLock2());
         addWidget(lock2Btn);
 
         // Row 4: Snap Grid / Delete (flush 208px)
-        addWidget(Button.builder(Component.literal("Snap Grid"), b -> snapToGrid())
-                .bounds(gix, giy4, 102, ih).build());
-        deleteBtn = Button.builder(Component.literal("Delete"), b -> {
+        addWidget(screen.gui().createButton("Snap Grid", gix, giy4, 102, ih, b -> snapToGrid()));
+        deleteBtn = screen.gui().createButton("Delete", gix + 106, giy4, 102, ih, b -> {
             if (MeasureGuideStore.get().deleteSelected()) {
                 screen.showToast("Removed selected guide");
             }
-        }).bounds(gix + 106, giy4, 102, ih).build();
+        });
         addWidget(deleteBtn);
     }
 
-    private void addWidget(Button btn) {
+    private void addWidget(IButton btn) {
         widgets.add(btn);
         screen.addUiWidget(btn);
     }
@@ -139,11 +127,11 @@ public final class GuideInspectorUi {
 
     public Boolean handleFocusedKey(int keyCode) {
         if (val1Input != null && val1Input.isFocused()) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            if (keyCode == GuiKey.KEY_ENTER || keyCode == GuiKey.KEY_KP_ENTER) {
                 applyVal1Input();
                 return Boolean.TRUE;
             }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (keyCode == GuiKey.KEY_ESCAPE) {
                 val1Input.setFocused(false);
                 lastGuideKey = 0;
                 return Boolean.TRUE;
@@ -151,11 +139,11 @@ public final class GuideInspectorUi {
             return Boolean.FALSE;
         }
         if (val2Input != null && val2Input.isFocused()) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            if (keyCode == GuiKey.KEY_ENTER || keyCode == GuiKey.KEY_KP_ENTER) {
                 applyVal2Input();
                 return Boolean.TRUE;
             }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (keyCode == GuiKey.KEY_ESCAPE) {
                 val2Input.setFocused(false);
                 lastGuideKey = 0;
                 return Boolean.TRUE;
@@ -340,9 +328,9 @@ public final class GuideInspectorUi {
     }
 
     public void sync(boolean showGuide) {
-        for (Button btn : widgets) {
-            btn.visible = showGuide;
-            btn.active = showGuide;
+        for (IButton btn : widgets) {
+            btn.setVisible(showGuide);
+            btn.setActive(showGuide);
         }
         if (showGuide) {
             MeasureGuideStore store = MeasureGuideStore.get();
@@ -355,41 +343,41 @@ public final class GuideInspectorUi {
                 key = selR.id;
                 v1 = selR.lengthXZ();
                 v2 = selR.yawDeg();
-                if (nudge1A != null) nudge1A.setMessage(Component.literal("-5"));
-                if (nudge1B != null) nudge1B.setMessage(Component.literal("-1"));
-                if (nudge1C != null) nudge1C.setMessage(Component.literal("+1"));
-                if (nudge1D != null) nudge1D.setMessage(Component.literal("+5"));
-                if (nudge2A != null) nudge2A.setMessage(Component.literal("-15°"));
-                if (nudge2B != null) nudge2B.setMessage(Component.literal("+15°"));
-                if (nudge2C != null) nudge2C.setMessage(Component.literal("Snap"));
-                if (lock1Btn != null) lock1Btn.setMessage(Component.literal(selR.lockA ? "[A: LOCK]" : "Lock A"));
-                if (lock2Btn != null) lock2Btn.setMessage(Component.literal(selR.lockB ? "[B: LOCK]" : "Lock B"));
+                if (nudge1A != null) nudge1A.setMessage("-5");
+                if (nudge1B != null) nudge1B.setMessage("-1");
+                if (nudge1C != null) nudge1C.setMessage("+1");
+                if (nudge1D != null) nudge1D.setMessage("+5");
+                if (nudge2A != null) nudge2A.setMessage("-15°");
+                if (nudge2B != null) nudge2B.setMessage("+15°");
+                if (nudge2C != null) nudge2C.setMessage("Snap");
+                if (lock1Btn != null) lock1Btn.setMessage(selR.lockA ? "[A: LOCK]" : "Lock A");
+                if (lock2Btn != null) lock2Btn.setMessage(selR.lockB ? "[B: LOCK]" : "Lock B");
             } else if (selP != null) {
                 key = -selP.id;
                 v1 = selP.signedSweepDeg();
                 v2 = selP.radius;
-                if (nudge1A != null) nudge1A.setMessage(Component.literal("-15"));
-                if (nudge1B != null) nudge1B.setMessage(Component.literal("-5"));
-                if (nudge1C != null) nudge1C.setMessage(Component.literal("+5"));
-                if (nudge1D != null) nudge1D.setMessage(Component.literal("+15"));
-                if (nudge2A != null) nudge2A.setMessage(Component.literal("-1"));
-                if (nudge2B != null) nudge2B.setMessage(Component.literal("+1"));
-                if (nudge2C != null) nudge2C.setMessage(Component.literal("+5"));
+                if (nudge1A != null) nudge1A.setMessage("-15");
+                if (nudge1B != null) nudge1B.setMessage("-5");
+                if (nudge1C != null) nudge1C.setMessage("+5");
+                if (nudge1D != null) nudge1D.setMessage("+15");
+                if (nudge2A != null) nudge2A.setMessage("-1");
+                if (nudge2B != null) nudge2B.setMessage("+1");
+                if (nudge2C != null) nudge2C.setMessage("+5");
                 if (lock1Btn != null) {
-                    lock1Btn.setMessage(Component.literal(selP.edgeArc
+                    lock1Btn.setMessage(selP.edgeArc
                             ? (selP.lockBase ? "[Edge: LOCK]" : "Lock Edge")
-                            : (selP.lockBase ? "[Base: LOCK]" : "Lock Base")));
+                            : (selP.lockBase ? "[Base: LOCK]" : "Lock Base"));
                 }
                 if (lock2Btn != null) {
-                    lock2Btn.setMessage(Component.literal(selP.edgeArc
+                    lock2Btn.setMessage(selP.edgeArc
                             ? (selP.lockRay ? "[End: LOCK]" : "Lock End")
-                            : (selP.lockRay ? "[Ray: LOCK]" : "Lock Ray")));
+                            : (selP.lockRay ? "[Ray: LOCK]" : "Lock Ray"));
                 }
             }
             boolean guideChanged = (key != lastGuideKey);
             if (val1Input != null) {
-                val1Input.visible = true;
-                val1Input.active = true;
+                val1Input.setVisible(true);
+                val1Input.setActive(true);
                 val1Input.setEditable(true);
                 if (!val1Input.isFocused() && (guideChanged || Double.isNaN(lastVal1) || Math.abs(v1 - lastVal1) > 0.05)) {
                     lastVal1 = v1;
@@ -397,8 +385,8 @@ public final class GuideInspectorUi {
                 }
             }
             if (val2Input != null) {
-                val2Input.visible = true;
-                val2Input.active = true;
+                val2Input.setVisible(true);
+                val2Input.setActive(true);
                 val2Input.setEditable(true);
                 if (!val2Input.isFocused() && (guideChanged || Double.isNaN(lastVal2) || Math.abs(v2 - lastVal2) > 0.05)) {
                     lastVal2 = v2;
@@ -411,21 +399,21 @@ public final class GuideInspectorUi {
             lastVal1 = Double.NaN;
             lastVal2 = Double.NaN;
             if (val1Input != null) {
-                val1Input.visible = false;
-                val1Input.active = false;
+                val1Input.setVisible(false);
+                val1Input.setActive(false);
                 val1Input.setEditable(false);
                 val1Input.setFocused(false);
             }
             if (val2Input != null) {
-                val2Input.visible = false;
-                val2Input.active = false;
+                val2Input.setVisible(false);
+                val2Input.setActive(false);
                 val2Input.setEditable(false);
                 val2Input.setFocused(false);
             }
         }
     }
 
-    public void renderCard(GuiGraphics gg, Font font) {
+    public void renderCard(IGuiGraphics gg, IFont font) {
         StudioGuiChrome.drawMcPanel(gg, x0, y0, w, h);
         MeasureGuideStore.MeasureRuler selR = MeasureGuideStore.get().getSelectedRuler();
         MeasureGuideStore.MeasureProtractor selP = MeasureGuideStore.get().getSelectedProtractor();

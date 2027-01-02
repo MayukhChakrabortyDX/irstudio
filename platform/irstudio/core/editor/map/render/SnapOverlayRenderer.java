@@ -3,11 +3,11 @@ package irstudio.core.editor.map.render;
 import irstudio.core.editor.map.MapCamera;
 import irstudio.core.editor.map.math.TrackSnapEngine;
 
+import irstudio.core.adapters.gui.IFont;
+import irstudio.core.adapters.gui.IGuiGraphics;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.graph.TrackNode;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
 
 public final class SnapOverlayRenderer {
     private static final int COLOR_WELD = 0xFF44FF88;
@@ -25,7 +25,7 @@ public final class SnapOverlayRenderer {
         this.trackSnap = trackSnap;
     }
 
-    public void drawSnapGuides(GuiGraphics gg, Font font, double viewMinX, double viewMaxX, double viewMinZ, double viewMaxZ) {
+    public void drawSnapGuides(IGuiGraphics gg, IFont font, double viewMinX, double viewMaxX, double viewMinZ, double viewMaxZ) {
         if (trackSnap.alignGuideX != null || trackSnap.alignGuideZ != null) {
             int guideCol = 0xCCFF5577;
             if (trackSnap.alignGuideX != null) {
@@ -82,7 +82,7 @@ public final class SnapOverlayRenderer {
         }
     }
 
-    public void drawNodeProtractorGuide(GuiGraphics gg, Font font, TrackNode selGuide, boolean showDimensions) {
+    public void drawNodeProtractorGuide(IGuiGraphics gg, IFont font, TrackNode selGuide, boolean showDimensions) {
         double cx = camera.worldToScreenX(selGuide.pos.x(), selGuide.pos.z());
         double cy = camera.worldToScreenY(selGuide.pos.x(), selGuide.pos.z());
 

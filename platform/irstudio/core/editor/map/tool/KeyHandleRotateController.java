@@ -5,17 +5,14 @@ import irstudio.core.editor.map.render.MapDraw2D;
 import irstudio.core.editor.map.TrackMapScreen;
 import irstudio.core.editor.map.math.TrackSnapEngine;
 
-import com.mojang.blaze3d.platform.Window;
+import irstudio.core.adapters.gui.GuiKey;
+import irstudio.core.adapters.gui.IFont;
+import irstudio.core.adapters.gui.IGuiGraphics;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.graph.GraphCompiler;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.Map;
 
@@ -66,16 +63,12 @@ public final class KeyHandleRotateController {
     }
 
     private void warpCursorToGui(double guiX, double guiY, int screenWidth, int screenHeight, int topBarH, int bottomBarH) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null || !mc.isWindowActive()) {
+        if (!screen.gui().isWindowActive()) {
             return;
         }
-        Window win = mc.getWindow();
         double clampedX = Math.max(6.0, Math.min(screenWidth - 6.0, guiX));
         double clampedY = Math.max(topBarH + 6.0, Math.min(screenHeight - bottomBarH - 6.0, guiY));
-        double winX = clampedX * ((double) win.getScreenWidth() / Math.max(1, win.getGuiScaledWidth()));
-        double winY = clampedY * ((double) win.getScreenHeight() / Math.max(1, win.getGuiScaledHeight()));
-        GLFW.glfwSetCursorPos(win.getWindow(), winX, winY);
+        screen.gui().warpCursorToGui(clampedX, clampedY);
         screen.setLastMousePos(clampedX, clampedY);
     }
 
@@ -83,11 +76,7 @@ public final class KeyHandleRotateController {
         if (this.cursorHidden == hidden) {
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.getWindow() != null) {
-            GLFW.glfwSetInputMode(mc.getWindow().getWindow(), GLFW.GLFW_CURSOR,
-                    hidden ? GLFW.GLFW_CURSOR_HIDDEN : GLFW.GLFW_CURSOR_NORMAL);
-        }
+        screen.gui().setCursorHidden(hidden);
         this.cursorHidden = hidden;
     }
 
@@ -166,7 +155,7 @@ public final class KeyHandleRotateController {
             return;
         }
         TrackNode rotNode = session.getNode(nodeId);
-        if (rotNode == null || session.getSelectedCount() != 1 || !Minecraft.getInstance().isWindowActive()) {
+        if (rotNode == null || session.getSelectedCount() != 1 || !screen.gui().isWindowActive()) {
             confirm(screenWidth, screenHeight, topBarH, bottomBarH);
             return;
         }
@@ -176,7 +165,7 @@ public final class KeyHandleRotateController {
         lastMouseY = mouseY;
 
         if (!isPanning) {
-            boolean freeForm = Screen.hasAltDown();
+            boolean freeForm = screen.gui().hasAltDown();
             virtDX += mdx;
             virtDY += mdy;
             double vdist = Math.hypot(virtDX, virtDY);
@@ -267,7 +256,7 @@ public final class KeyHandleRotateController {
                 session.pushUndoSnapshot();
                 undoPushed = true;
             }
-            double step = Screen.hasShiftDown() ? 5.0 : 1.0;
+            double step = screen.gui().hasShiftDown() ? 5.0 : 1.0;
             double nextLen = Math.max(1.0, curLen + (scrollY > 0 ? step : -step));
             session.setNodeHandleLengthRaw(nodeId, nextLen);
             screen.showToast(String.format("Handle length → %.1fm", session.getSelectedHandleLength()));
@@ -279,7 +268,7 @@ public final class KeyHandleRotateController {
         if (!active) {
             return false;
         }
-        if (keyCode == GLFW.GLFW_KEY_E || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+        if (keyCode == GuiKey.KEY_E || keyCode == GuiKey.KEY_ENTER || keyCode == GuiKey.KEY_KP_ENTER) {
             TrackNode n = session.getNode(nodeId);
             confirm(screenWidth, screenHeight, topBarH, bottomBarH);
             if (n != null) {
@@ -287,14 +276,14 @@ public final class KeyHandleRotateController {
             }
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+        if (keyCode == GuiKey.KEY_ESCAPE) {
             cancel(session, screenWidth, screenHeight, topBarH, bottomBarH);
             return true;
         }
         return true;
     }
 
-    public void renderDial(GuiGraphics gg, Font font, TrackGraphSession session, TrackSnapEngine.HandleGuideSnap activeHandleSnap) {
+    public void renderDial(IGuiGraphics gg, IFont font, TrackGraphSession session, TrackSnapEngine.HandleGuideSnap activeHandleSnap) {
         if (!active) {
             return;
         }
@@ -304,7 +293,7 @@ public final class KeyHandleRotateController {
         }
         double nsx = camera.worldToScreenX(rotNode.pos.x(), rotNode.pos.z());
         double nsy = camera.worldToScreenY(rotNode.pos.x(), rotNode.pos.z());
-        boolean freeForm = Screen.hasAltDown();
+        boolean freeForm = screen.gui().hasAltDown();
 
         int ringCol = freeForm ? 0x33FFDD66 : 0x66FFDD66;
         int ringSegs = 36;

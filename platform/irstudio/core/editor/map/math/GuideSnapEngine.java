@@ -2,12 +2,12 @@ package irstudio.core.editor.map.math;
 
 import irstudio.core.editor.map.MapCamera;
 
+import irstudio.core.adapters.gui.IGuiAdapter;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.editor.MeasureGuideStore;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
-import net.minecraft.client.gui.screens.Screen;
 
 public final class GuideSnapEngine {
     public record ProtractorArmSnap(double radius, float yaw) {
@@ -17,17 +17,19 @@ public final class GuideSnapEngine {
     }
 
     private final IMathAdapter math;
+    private final IGuiAdapter gui;
     private final MapCamera camera;
     private final TrackSnapEngine trackSnap;
 
-    public GuideSnapEngine(IMathAdapter math, MapCamera camera, TrackSnapEngine trackSnap) {
+    public GuideSnapEngine(IMathAdapter math, IGuiAdapter gui, MapCamera camera, TrackSnapEngine trackSnap) {
         this.math = math;
+        this.gui = gui;
         this.camera = camera;
         this.trackSnap = trackSnap;
     }
 
     public EdgeArcCenterPreview computeEdgeArcCenter(TrackGraphSession session, IVec3d edgeStart, Float trackYaw, double rawWX, double rawWZ, boolean preview, double gridStep) {
-        if (trackYaw != null && !Screen.hasAltDown()) {
+        if (trackYaw != null && !gui.hasAltDown()) {
             float normalYaw = TrackNode.normalizeYaw(trackYaw + 90f);
             IVec3d nDir = math.fromYaw(1.0, normalYaw);
             double proj = (rawWX - edgeStart.x()) * nDir.x() + (rawWZ - edgeStart.z()) * nDir.z();
@@ -57,7 +59,7 @@ public final class GuideSnapEngine {
     ) {
         double pickR = Math.max(0.8, 9.0 / camera.pixelsPerBlock());
         IVec3d rawWorld = math.vec3d(rawWX, y, rawWZ);
-        if (!Screen.hasAltDown()) {
+        if (!gui.hasAltDown()) {
             TrackNode nearNode = session.findNearestNode(rawWorld, pickR);
             if (nearNode != null) {
                 if (recordGuides) {
@@ -120,7 +122,7 @@ public final class GuideSnapEngine {
     ) {
         double pickR = Math.max(0.8, 9.0 / camera.pixelsPerBlock());
         IVec3d rawWorld = math.vec3d(rawWX, y, rawWZ);
-        if (!Screen.hasAltDown()) {
+        if (!gui.hasAltDown()) {
             TrackNode nearNode = session.findNearestNode(rawWorld, pickR);
             if (nearNode != null) {
                 if (recordGuides) {
@@ -158,7 +160,7 @@ public final class GuideSnapEngine {
             if (dSnap != null) {
                 IVec3d u = math.fromYaw(1.0, dSnap.axisYaw());
                 double along = (dSnap.point().x() - dSnap.refCenter().x()) * u.x() + (dSnap.point().z() - dSnap.refCenter().z()) * u.z();
-                if (gridStep > 0.0 && !Screen.hasShiftDown()) {
+                if (gridStep > 0.0 && !gui.hasShiftDown()) {
                     double snappedAlong = Math.round(along / gridStep) * gridStep;
                     if (Math.abs(snappedAlong) >= 0.5) {
                         along = snappedAlong;
@@ -183,7 +185,7 @@ public final class GuideSnapEngine {
     ) {
         double pickR = Math.max(0.8, 9.0 / camera.pixelsPerBlock());
         IVec3d rawWorld = math.vec3d(rawWX, center.y(), rawWZ);
-        if (!Screen.hasAltDown()) {
+        if (!gui.hasAltDown()) {
             TrackNode nearNode = session.findNearestNode(rawWorld, pickR);
             if (nearNode != null && nearNode.pos.distanceTo(center) > 0.5) {
                 IVec3d d = nearNode.pos.subtract(center);
@@ -218,7 +220,7 @@ public final class GuideSnapEngine {
         float finalYaw = rawYaw;
         String snapLbl = null;
 
-        if (Screen.hasShiftDown()) {
+        if (gui.hasShiftDown()) {
             if (baseYaw != null) {
                 double rel = ((rawYaw - baseYaw + 540.0) % 360.0) - 180.0;
                 double snappedRel = Math.round(rel / 15.0) * 15.0;
@@ -227,7 +229,7 @@ public final class GuideSnapEngine {
                 finalYaw = TrackNode.normalizeYaw((float) (Math.round(rawYaw / 15.0) * 15.0));
             }
             snapLbl = "[15°]";
-        } else if (!Screen.hasAltDown() && dist > 0.25) {
+        } else if (!gui.hasAltDown() && dist > 0.25) {
             boolean matched = false;
             if (baseYaw != null) {
                 double rel = ((rawYaw - baseYaw + 540.0) % 360.0) - 180.0;
@@ -256,7 +258,7 @@ public final class GuideSnapEngine {
             }
         }
 
-        if (!Screen.hasAltDown()) {
+        if (!gui.hasAltDown()) {
             MeasureGuideStore.TangentRadiusSnap tan = MeasureGuideStore.get().findNearestTangentRadius(center, rad, pickR * 0.85, excludeGuide);
             if (tan != null) {
                 rad = tan.radius();

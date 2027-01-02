@@ -9,7 +9,6 @@ import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.editor.MeasureGuideStore;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
-import net.minecraft.client.gui.screens.Screen;
 
 /**
  * Handles Switch/Split clicks, Ruler & Protractor placement, and dragging placed measurement guides.
@@ -226,7 +225,7 @@ public final class SwitchAndGuideToolController {
                         // Both endpoints/arms locked — center cannot move
                     } else if (p.lockBase && !p.lockRay) {
                         IVec3d pinned = p.baseTip();
-                        if (!Screen.hasAltDown()) {
+                        if (!screen.gui().hasAltDown()) {
                             IVec3d nDir = math.fromYaw(1.0, TrackNode.normalizeYaw(p.baseYaw + 180f));
                             double proj = (rawWX - pinned.x()) * nDir.x() + (rawWZ - pinned.z()) * nDir.z();
                             double newR = Math.max(3.0, proj);
@@ -243,7 +242,7 @@ public final class SwitchAndGuideToolController {
                         }
                     } else if (p.lockRay && !p.lockBase) {
                         IVec3d pinned = p.rayTip();
-                        if (!Screen.hasAltDown()) {
+                        if (!screen.gui().hasAltDown()) {
                             IVec3d nDir = math.fromYaw(1.0, TrackNode.normalizeYaw(p.rayYaw + 180f));
                             double proj = (rawWX - pinned.x()) * nDir.x() + (rawWZ - pinned.z()) * nDir.z();
                             double newR = Math.max(3.0, proj);

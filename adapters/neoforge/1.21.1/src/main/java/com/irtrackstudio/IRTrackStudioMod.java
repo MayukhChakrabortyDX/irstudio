@@ -10,6 +10,7 @@ import cam72cam.mod.input.Keyboard.KeyCode;
 import cam72cam.mod.net.Packet;
 import cam72cam.mod.net.PacketDirection;
 import cam72cam.mod.text.PlayerMessage;
+import com.irtrackstudio.adapters.gui.NeoForgeGuiAdapter;
 import com.irtrackstudio.adapters.math.NeoForgeMathAdapter;
 import irstudio.core.editor.MapRegionCache;
 import irstudio.core.editor.MeasureGuideStore;
@@ -49,6 +50,7 @@ public class IRTrackStudioMod extends ModCore.Mod {
             case CONSTRUCT:
                 TrackGraphSession.init(NeoForgeMathAdapter.INSTANCE);
                 MeasureGuideStore.init(NeoForgeMathAdapter.INSTANCE);
+                StudioGuiScale.init(NeoForgeGuiAdapter.INSTANCE);
                 registerEdgeKey("irtrackstudio.key.open_map", KeyCode.M, IRTrackStudioMod::onOpenMapPressed);
                 registerEdgeKey("irtrackstudio.key.confirm", KeyCode.RETURN, IRTrackStudioMod::onConfirmPressed);
                 registerEdgeKey("irtrackstudio.key.cancel", KeyCode.BACK, IRTrackStudioMod::onCancelPressed);
@@ -119,8 +121,8 @@ public class IRTrackStudioMod extends ModCore.Mod {
     private static void onOpenMapPressed() {
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.screen == null && mc.level != null) {
-            StudioGuiScale.prepareBeforeOpen(mc);
-            mc.setScreen(new TrackMapScreen(NeoForgeMathAdapter.INSTANCE));
+            StudioGuiScale.prepareBeforeOpen();
+            NeoForgeGuiAdapter.INSTANCE.setScreen(new TrackMapScreen(NeoForgeMathAdapter.INSTANCE, NeoForgeGuiAdapter.INSTANCE));
         }
     }
 }

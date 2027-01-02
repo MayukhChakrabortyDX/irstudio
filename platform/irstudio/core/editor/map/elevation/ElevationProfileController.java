@@ -1,9 +1,9 @@
 package irstudio.core.editor.map.elevation;
 
+import irstudio.core.adapters.gui.IGuiAdapter;
 import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
-import net.minecraft.client.gui.screens.Screen;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -16,11 +16,13 @@ public final class ElevationProfileController {
     }
 
     private final ElevationProfileModel m;
+    private final IGuiAdapter gui;
     private final Consumer<String> showToast;
     private final SurfaceYSampler surfaceYSampler;
 
-    public ElevationProfileController(ElevationProfileModel model, Consumer<String> showToast, SurfaceYSampler surfaceYSampler) {
+    public ElevationProfileController(ElevationProfileModel model, IGuiAdapter gui, Consumer<String> showToast, SurfaceYSampler surfaceYSampler) {
         this.m = model;
+        this.gui = gui;
         this.showToast = showToast;
         this.surfaceYSampler = surfaceYSampler;
     }
@@ -154,11 +156,11 @@ public final class ElevationProfileController {
         }
         double gy = surfaceYSampler.sample(node.pos.x(), node.pos.z());
         double targetY;
-        if (!Screen.hasAltDown() && Math.abs(rawY - gy) <= 0.6) {
+        if (!gui.hasAltDown() && Math.abs(rawY - gy) <= 0.6) {
             targetY = gy;
             m.profDragSnappedGround = true;
         } else {
-            double step = Screen.hasShiftDown() ? 0.5 : 1.0;
+            double step = gui.hasShiftDown() ? 0.5 : 1.0;
             targetY = Math.round(rawY / step) * step;
             m.profDragSnappedGround = false;
         }
@@ -202,7 +204,7 @@ public final class ElevationProfileController {
                 }
             }
             if (hit != null) {
-                double step = Screen.hasShiftDown() ? 0.5 : 1.0;
+                double step = gui.hasShiftDown() ? 0.5 : 1.0;
                 double delta = scrollY > 0 ? step : -step;
                 double targetY = hit.trackY() + delta;
                 if (TrackGraphSession.get().setNodeY(hit.nodeId(), targetY)) {

@@ -6,13 +6,11 @@ import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackEdge;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import irstudio.core.adapters.gui.IFont;
+import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.gui.IButton;
+import irstudio.core.adapters.gui.IEditBox;
+import irstudio.core.adapters.gui.GuiKey;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,14 +19,14 @@ public final class SingleNodeInspectorUi {
     private static final int COLOR_NODE_SWITCH = 0xFFFF40D9;
 
     private final TrackMapScreen screen;
-    private final List<Button> widgets = new ArrayList<>();
-    private Button smoothBtn;
-    private Button fitArcBtn;
-    private Button hApplyBtn;
-    private Button promoteBtn;
-    private EditBox yawInput;
-    private EditBox yInput;
-    private EditBox handleInput;
+    private final List<IButton> widgets = new ArrayList<>();
+    private IButton smoothBtn;
+    private IButton fitArcBtn;
+    private IButton hApplyBtn;
+    private IButton promoteBtn;
+    private IEditBox yawInput;
+    private IEditBox yInput;
+    private IEditBox handleInput;
 
     private int lastNodeId = -1;
     private float lastYaw = Float.NaN;
@@ -55,7 +53,7 @@ public final class SingleNodeInspectorUi {
         lastNodeId = -1;
     }
 
-    public void init(int topBarH, int rulerSize, Font font) {
+    public void init(int topBarH, int rulerSize, IFont font) {
         widgets.clear();
         w = 224;
         h = 186;
@@ -75,87 +73,71 @@ public final class SingleNodeInspectorUi {
         int iy6 = y0 + 162;
 
         // Row 1: exact Yaw field + quick nudges (flush 208px)
-        yawInput = new EditBox(font, ix + 34, iy1, 48, ih, Component.literal("Yaw"));
+        yawInput = screen.gui().createEditBox(font, ix + 34, iy1, 48, ih, "Yaw");
         yawInput.setMaxLength(10);
         yawInput.setValue("0.0");
         yawInput.setTextColor(0xFFFFFFFF);
         screen.addUiWidget(yawInput);
-        addWidget(Button.builder(Component.literal("✓"), b -> applyYawInput())
-                .bounds(ix + 84, iy1, 18, ih).build());
-        addWidget(Button.builder(Component.literal("-5°"), b -> TrackGraphSession.get().rotateSelectedNode(-5f))
-                .bounds(ix + 104, iy1, 25, ih).build());
-        addWidget(Button.builder(Component.literal("-1°"), b -> TrackGraphSession.get().rotateSelectedNode(-1f))
-                .bounds(ix + 131, iy1, 24, ih).build());
-        addWidget(Button.builder(Component.literal("+1°"), b -> TrackGraphSession.get().rotateSelectedNode(1f))
-                .bounds(ix + 157, iy1, 24, ih).build());
-        addWidget(Button.builder(Component.literal("+5°"), b -> TrackGraphSession.get().rotateSelectedNode(5f))
-                .bounds(ix + 183, iy1, 25, ih).build());
+        addWidget(screen.gui().createButton("✓", ix + 84, iy1, 18, ih, b -> applyYawInput()));
+        addWidget(screen.gui().createButton("-5°", ix + 104, iy1, 25, ih, b -> TrackGraphSession.get().rotateSelectedNode(-5f)));
+        addWidget(screen.gui().createButton("-1°", ix + 131, iy1, 24, ih, b -> TrackGraphSession.get().rotateSelectedNode(-1f)));
+        addWidget(screen.gui().createButton("+1°", ix + 157, iy1, 24, ih, b -> TrackGraphSession.get().rotateSelectedNode(1f)));
+        addWidget(screen.gui().createButton("+5°", ix + 183, iy1, 25, ih, b -> TrackGraphSession.get().rotateSelectedNode(5f)));
 
         // Row 2: direct elevation Y field (abs like 72 / -10, or relative like +5 / ~-3) + ±1 + Surface (flush 208px)
-        yInput = new EditBox(font, ix + 34, iy2, 48, ih, Component.literal("Y"));
+        yInput = screen.gui().createEditBox(font, ix + 34, iy2, 48, ih, "Y");
         yInput.setMaxLength(10);
         yInput.setValue("64.0");
         yInput.setTextColor(0xFFFFFFFF);
         screen.addUiWidget(yInput);
-        addWidget(Button.builder(Component.literal("✓"), b -> applyYInput())
-                .bounds(ix + 84, iy2, 18, ih).build());
-        addWidget(Button.builder(Component.literal("-1"), b -> TrackGraphSession.get().nudgeSelectedNodeY(-1.0))
-                .bounds(ix + 104, iy2, 22, ih).build());
-        addWidget(Button.builder(Component.literal("+1"), b -> TrackGraphSession.get().nudgeSelectedNodeY(1.0))
-                .bounds(ix + 128, iy2, 22, ih).build());
-        addWidget(Button.builder(Component.literal("Surface"), b -> screen.snapSelectedToGround())
-                .bounds(ix + 152, iy2, 56, ih).build());
+        addWidget(screen.gui().createButton("✓", ix + 84, iy2, 18, ih, b -> applyYInput()));
+        addWidget(screen.gui().createButton("-1", ix + 104, iy2, 22, ih, b -> TrackGraphSession.get().nudgeSelectedNodeY(-1.0)));
+        addWidget(screen.gui().createButton("+1", ix + 128, iy2, 22, ih, b -> TrackGraphSession.get().nudgeSelectedNodeY(1.0)));
+        addWidget(screen.gui().createButton("Surface", ix + 152, iy2, 56, ih, b -> screen.snapSelectedToGround()));
 
         // Row 3: direct handle length H field + Smooth + Fit Arc (flush 208px)
-        handleInput = new EditBox(font, ix + 34, iy3, 48, ih, Component.literal("Handle"));
+        handleInput = screen.gui().createEditBox(font, ix + 34, iy3, 48, ih, "Handle");
         handleInput.setMaxLength(8);
         handleInput.setValue("");
         handleInput.setTextColor(0xFFFFFFFF);
         screen.addUiWidget(handleInput);
-        hApplyBtn = Button.builder(Component.literal("✓"), b -> applyHandleInput())
-                .bounds(ix + 84, iy3, 18, ih).build();
+        hApplyBtn = screen.gui().createButton("✓", ix + 84, iy3, 18, ih, b -> applyHandleInput());
         addWidget(hApplyBtn);
-        smoothBtn = Button.builder(Component.literal("Smooth"), b -> TrackGraphSession.get().smoothSelectedNode())
-                .bounds(ix + 104, iy3, 51, ih).build();
+        smoothBtn = screen.gui().createButton("Smooth", ix + 104, iy3, 51, ih, b -> TrackGraphSession.get().smoothSelectedNode());
         addWidget(smoothBtn);
-        fitArcBtn = Button.builder(Component.literal("Fit Arc"), b -> {
+        fitArcBtn = screen.gui().createButton("Fit Arc", ix + 157, iy3, 51, ih, b -> {
             if (TrackGraphSession.get().fitArcToSelectedEdge()) {
                 screen.showToast("Fitted constant-radius circular arc");
             }
-        }).bounds(ix + 157, iy3, 51, ih).build();
+        });
         addWidget(fitArcBtn);
 
         // Row 4: angle & grid snaps (flush 208px)
-        addWidget(Button.builder(Component.literal("Snap 15°"), b -> TrackGraphSession.get().snapSelectedNodeYaw(15f))
-                .bounds(ix, iy4, 68, ih).build());
-        addWidget(Button.builder(Component.literal("Snap 45°"), b -> TrackGraphSession.get().snapSelectedNodeYaw(45f))
-                .bounds(ix + 70, iy4, 68, ih).build());
-        addWidget(Button.builder(Component.literal("Snap Grid"), b -> {
+        addWidget(screen.gui().createButton("Snap 15°", ix, iy4, 68, ih, b -> TrackGraphSession.get().snapSelectedNodeYaw(15f)));
+        addWidget(screen.gui().createButton("Snap 45°", ix + 70, iy4, 68, ih, b -> TrackGraphSession.get().snapSelectedNodeYaw(45f)));
+        addWidget(screen.gui().createButton("Snap Grid", ix + 140, iy4, 68, ih, b -> {
             double step = screen.gridStep() > 0.0 ? screen.gridStep() : 1.0;
             if (TrackGraphSession.get().snapSelectedToGrid(step)) {
                 screen.showToast(String.format("Snapped node to %.1fm grid", step));
             }
-        }).bounds(ix + 140, iy4, 68, ih).build());
+        }));
 
         // Row 5: switch / lock Y (flush 208px)
-        promoteBtn = Button.builder(Component.literal("+Switch"), b -> TrackGraphSession.get().promoteSelectedNodeToSwitch())
-                .bounds(ix, iy5, 102, ih).build();
+        promoteBtn = screen.gui().createButton("+Switch", ix, iy5, 102, ih, b -> TrackGraphSession.get().promoteSelectedNodeToSwitch());
         addWidget(promoteBtn);
-        addWidget(Button.builder(Component.literal("Lock Y Here"), b -> {
+        addWidget(screen.gui().createButton("Lock Y Here", ix + 106, iy5, 102, ih, b -> {
             TrackNode sel = TrackGraphSession.get().getNode(TrackGraphSession.get().getSelectedNodeId());
             if (sel != null) {
-                screen.lockFixedYAt(sel.pos.y(), Screen.hasShiftDown());
+                screen.lockFixedYAt(sel.pos.y(), screen.gui().hasShiftDown());
             }
-        }).bounds(ix + 106, iy5, 102, ih).build());
+        }));
 
         // Row 6: snap all / delete (flush 208px)
-        addWidget(Button.builder(Component.literal("All → Surf"), b -> screen.snapAllToSurface())
-                .bounds(ix, iy6, 102, ih).build());
-        addWidget(Button.builder(Component.literal("Delete"), b -> TrackGraphSession.get().deleteSelectedNode())
-                .bounds(ix + 106, iy6, 102, ih).build());
+        addWidget(screen.gui().createButton("All → Surf", ix, iy6, 102, ih, b -> screen.snapAllToSurface()));
+        addWidget(screen.gui().createButton("Delete", ix + 106, iy6, 102, ih, b -> TrackGraphSession.get().deleteSelectedNode()));
     }
 
-    private void addWidget(Button btn) {
+    private void addWidget(IButton btn) {
         widgets.add(btn);
         screen.addUiWidget(btn);
     }
@@ -168,11 +150,11 @@ public final class SingleNodeInspectorUi {
 
     public Boolean handleFocusedKey(int keyCode) {
         if (yawInput != null && yawInput.isFocused()) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            if (keyCode == GuiKey.KEY_ENTER || keyCode == GuiKey.KEY_KP_ENTER) {
                 applyYawInput();
                 return Boolean.TRUE;
             }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (keyCode == GuiKey.KEY_ESCAPE) {
                 yawInput.setFocused(false);
                 lastNodeId = -1;
                 return Boolean.TRUE;
@@ -180,11 +162,11 @@ public final class SingleNodeInspectorUi {
             return Boolean.FALSE;
         }
         if (yInput != null && yInput.isFocused()) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            if (keyCode == GuiKey.KEY_ENTER || keyCode == GuiKey.KEY_KP_ENTER) {
                 applyYInput();
                 return Boolean.TRUE;
             }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (keyCode == GuiKey.KEY_ESCAPE) {
                 yInput.setFocused(false);
                 lastNodeId = -1;
                 return Boolean.TRUE;
@@ -192,11 +174,11 @@ public final class SingleNodeInspectorUi {
             return Boolean.FALSE;
         }
         if (handleInput != null && handleInput.isFocused()) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            if (keyCode == GuiKey.KEY_ENTER || keyCode == GuiKey.KEY_KP_ENTER) {
                 applyHandleInput();
                 return Boolean.TRUE;
             }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (keyCode == GuiKey.KEY_ESCAPE) {
                 handleInput.setFocused(false);
                 lastNodeId = -1;
                 return Boolean.TRUE;
@@ -292,9 +274,9 @@ public final class SingleNodeInspectorUi {
     }
 
     public void sync(TrackGraphSession session, TrackNode sel, boolean single) {
-        for (Button btn : widgets) {
-            btn.visible = single;
-            btn.active = single;
+        for (IButton btn : widgets) {
+            btn.setVisible(single);
+            btn.setActive(single);
         }
         if (single && sel != null) {
             int deg = session.countEdgesForNode(sel.id);
@@ -310,14 +292,14 @@ public final class SingleNodeInspectorUi {
                     }
                 }
             }
-            if (smoothBtn != null) smoothBtn.active = (deg == 2);
-            if (fitArcBtn != null) fitArcBtn.active = hasCustom;
-            if (hApplyBtn != null) hApplyBtn.active = hasCurve;
-            if (promoteBtn != null) promoteBtn.active = (sel.kind != TrackNode.NodeKind.SWITCH_ROOT && deg >= 2);
+            if (smoothBtn != null) smoothBtn.setActive((deg == 2));
+            if (fitArcBtn != null) fitArcBtn.setActive(hasCustom);
+            if (hApplyBtn != null) hApplyBtn.setActive(hasCurve);
+            if (promoteBtn != null) promoteBtn.setActive((sel.kind != TrackNode.NodeKind.SWITCH_ROOT && deg >= 2));
             boolean nodeChanged = (sel.id != lastNodeId);
             if (yawInput != null) {
-                yawInput.visible = true;
-                yawInput.active = true;
+                yawInput.setVisible(true);
+                yawInput.setActive(true);
                 yawInput.setEditable(true);
                 if (!yawInput.isFocused() && (nodeChanged || Float.isNaN(lastYaw) || Math.abs(sel.yaw - lastYaw) > 1e-3f)) {
                     lastYaw = sel.yaw;
@@ -325,8 +307,8 @@ public final class SingleNodeInspectorUi {
                 }
             }
             if (yInput != null) {
-                yInput.visible = true;
-                yInput.active = true;
+                yInput.setVisible(true);
+                yInput.setActive(true);
                 yInput.setEditable(true);
                 if (!yInput.isFocused() && (nodeChanged || Double.isNaN(lastY) || Math.abs(sel.pos.y() - lastY) > 1e-3)) {
                     lastY = sel.pos.y();
@@ -334,8 +316,8 @@ public final class SingleNodeInspectorUi {
                 }
             }
             if (handleInput != null) {
-                handleInput.visible = true;
-                handleInput.active = hasCurve;
+                handleInput.setVisible(true);
+                handleInput.setActive(hasCurve);
                 handleInput.setEditable(hasCurve);
                 if (!hasCurve) {
                     handleInput.setFocused(false);
@@ -358,27 +340,27 @@ public final class SingleNodeInspectorUi {
             lastY = Double.NaN;
             lastHandle = Double.NaN;
             if (yawInput != null) {
-                yawInput.visible = false;
-                yawInput.active = false;
+                yawInput.setVisible(false);
+                yawInput.setActive(false);
                 yawInput.setEditable(false);
                 yawInput.setFocused(false);
             }
             if (yInput != null) {
-                yInput.visible = false;
-                yInput.active = false;
+                yInput.setVisible(false);
+                yInput.setActive(false);
                 yInput.setEditable(false);
                 yInput.setFocused(false);
             }
             if (handleInput != null) {
-                handleInput.visible = false;
-                handleInput.active = false;
+                handleInput.setVisible(false);
+                handleInput.setActive(false);
                 handleInput.setEditable(false);
                 handleInput.setFocused(false);
             }
         }
     }
 
-    public void renderCard(GuiGraphics gg, Font font, TrackGraphSession session, TrackNode inspNode) {
+    public void renderCard(IGuiGraphics gg, IFont font, TrackGraphSession session, TrackNode inspNode) {
         StudioGuiChrome.drawMcPanel(gg, x0, y0, w, h);
         String kindStr = switch (inspNode.kind) {
             case SWITCH_ROOT -> "SWITCH";

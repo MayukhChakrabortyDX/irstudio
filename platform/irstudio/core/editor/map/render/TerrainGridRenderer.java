@@ -2,23 +2,15 @@ package irstudio.core.editor.map.render;
 
 import irstudio.core.editor.map.MapCamera;
 
+import irstudio.core.adapters.gui.IFont;
+import irstudio.core.adapters.gui.IGuiGraphics;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.editor.MapRegionCache;
 import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
-import org.joml.Matrix4f;
 
 public final class TerrainGridRenderer {
     private static final int COLOR_GRID_BLOCK = 0x22FFFFFF;
@@ -34,7 +26,7 @@ public final class TerrainGridRenderer {
         this.draw2d = draw2d;
     }
 
-    public void drawTerrainTiles(GuiGraphics gg, MapRegionCache regionCache, int refTrackY,
+    public void drawTerrainTiles(IGuiGraphics gg, MapRegionCache regionCache, int refTrackY,
                           double viewMinX, double viewMaxX, double viewMinZ, double viewMaxZ) {
         regionCache.setReferenceY(refTrackY);
         regionCache.pumpViewport(viewMinX, viewMaxX, viewMinZ, viewMaxZ, 8);
@@ -45,12 +37,6 @@ public final class TerrainGridRenderer {
         int maxRZ = Math.floorDiv((int) Math.ceil(viewMaxZ), MapRegionCache.REGION_SIZE);
 
         gg.flush();
-        Matrix4f mat = gg.pose().last().pose();
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
         for (int rz = minRZ; rz <= maxRZ; rz++) {
             for (int rx = minRX; rx <= maxRX; rx++) {
                 MapRegionCache.RegionTile tile = regionCache.getLoadedTile(rx, rz);
@@ -67,19 +53,12 @@ public final class TerrainGridRenderer {
                 float y10 = (float) camera.worldToScreenY(tile.minX + MapRegionCache.REGION_SIZE, tile.minZ);
 
                 tile.setSmoothFilter(camera.pixelsPerBlock() < 1.0);
-                RenderSystem.setShaderTexture(0, tile.textureId);
-                BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-                buf.addVertex(mat, x00, y00, 0f).setUv(0f, 0f);
-                buf.addVertex(mat, x01, y01, 0f).setUv(0f, 1f);
-                buf.addVertex(mat, x11, y11, 0f).setUv(1f, 1f);
-                buf.addVertex(mat, x10, y10, 0f).setUv(1f, 0f);
-                BufferUploader.drawWithShader(buf.buildOrThrow());
+                gg.blitTexturedQuad(tile.textureId, x00, y00, x01, y01, x11, y11, x10, y10);
             }
         }
-        RenderSystem.enableCull();
     }
 
-    public void drawAdaptiveGrid(GuiGraphics gg, int screenWidth, int mapTop, int mapBottom,
+    public void drawAdaptiveGrid(IGuiGraphics gg, int screenWidth, int mapTop, int mapBottom,
                           double viewMinX, double viewMaxX, double viewMinZ, double viewMaxZ) {
         int minWX = (int) Math.floor(viewMinX) - 1;
         int maxWX = (int) Math.ceil(viewMaxX) + 1;
@@ -136,7 +115,7 @@ public final class TerrainGridRenderer {
         }
     }
 
-    public void drawRulers(GuiGraphics gg, Font font, int screenWidth, int mapTop, int mapBottom, int rulerSize,
+    public void drawRulers(IGuiGraphics gg, IFont font, int screenWidth, int mapTop, int mapBottom, int rulerSize,
                     double viewMinX, double viewMaxX, double viewMinZ, double viewMaxZ,
                     double hoverWX, double hoverWZ, TrackGraphSession session) {
         boolean xIsHoriz = camera.isXHorizontal();
@@ -253,7 +232,7 @@ public final class TerrainGridRenderer {
         return String.valueOf(v);
     }
 
-    public void drawCompass(GuiGraphics gg, Font font, int screenWidth, int mapTop, int mapBottom,
+    public void drawCompass(IGuiGraphics gg, IFont font, int screenWidth, int mapTop, int mapBottom,
                      boolean showDimensions, int rulerSize) {
         int midX = screenWidth / 2;
         int midY = (mapTop + mapBottom) / 2;
@@ -265,14 +244,14 @@ public final class TerrainGridRenderer {
         drawCompassBadge(gg, font, MapCamera.DIRS[(camera.quarterTurns() + 3) & 3], leftOff, midY);
     }
 
-    private void drawCompassBadge(GuiGraphics gg, Font font, String dir, int cx, int cy) {
+    private void drawCompassBadge(IGuiGraphics gg, IFont font, String dir, int cx, int cy) {
         gg.fill(cx - 7, cy - 6, cx + 7, cy + 7, 0xCC10141A);
         int col = "N".equals(dir) ? 0xFFFF5555 : 0xFFE8F0FA;
         int tw = font.width(dir);
         gg.drawString(font, dir, cx - tw / 2, cy - 3, col, false);
     }
 
-    public void drawCutFillLegend(GuiGraphics gg, Font font, int screenWidth, int mapBottom, int refY,
+    public void drawCutFillLegend(IGuiGraphics gg, IFont font, int screenWidth, int mapBottom, int refY,
                            boolean guideCardVisible, int guideCardY0) {
         String txt = "Ref Y:" + (refY - 1) + "  CUT  LVL  FILL";
         int w = font.width(txt) + 34;
@@ -296,7 +275,7 @@ public final class TerrainGridRenderer {
         gg.drawString(font, "FILL", cx, y0 + 3, 0xFF88CCFF, false);
     }
 
-    public void drawScaleBar(GuiGraphics gg, Font font, int botTop, int bottomToolsX0, double gauge) {
+    public void drawScaleBar(IGuiGraphics gg, IFont font, int botTop, int bottomToolsX0, double gauge) {
         int maxW = bottomToolsX0 - 14;
         if (maxW < 60) {
             return;
@@ -337,7 +316,7 @@ public final class TerrainGridRenderer {
         gg.drawString(font, label, bx, by + 6, 0xFFD8D8D8, false);
     }
 
-    public void drawPlayerMarker(GuiGraphics gg, Font font) {
+    public void drawPlayerMarker(IGuiGraphics gg, IFont font) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
             return;

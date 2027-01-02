@@ -2,6 +2,7 @@ package irstudio.core.editor.map.math;
 
 import irstudio.core.editor.map.MapCamera;
 
+import irstudio.core.adapters.gui.IGuiAdapter;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.editor.MeasureGuideStore;
@@ -9,13 +10,13 @@ import irstudio.core.graph.GraphCompiler;
 import irstudio.core.graph.TrackEdge;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
-import net.minecraft.client.gui.screens.Screen;
 
 public final class TrackSnapEngine {
     public record HandleGuideSnap(float yaw, String badge, IVec3d guideSegA, IVec3d guideSegB) {
     }
 
     private final IMathAdapter math;
+    private final IGuiAdapter gui;
     private final MapCamera camera;
 
     public Double alignGuideX = null;
@@ -27,8 +28,9 @@ public final class TrackSnapEngine {
     public IVec3d guideAngleRayOrigin = null;
     public Float guideAngleRayYaw = null;
 
-    public TrackSnapEngine(IMathAdapter math, MapCamera camera) {
+    public TrackSnapEngine(IMathAdapter math, IGuiAdapter gui, MapCamera camera) {
         this.math = math;
+        this.gui = gui;
         this.camera = camera;
     }
 
@@ -73,7 +75,7 @@ public final class TrackSnapEngine {
         double sz = snap(rawWZ, gridStep);
 
         // Shift: 15° angle snap relative to anchor node (AnyRail style)
-        if (Screen.hasShiftDown() && angleAnchor != null) {
+        if (gui.hasShiftDown() && angleAnchor != null) {
             double dx = rawWX - angleAnchor.pos.x();
             double dz = rawWZ - angleAnchor.pos.z();
             double dist = Math.hypot(dx, dz);
@@ -96,7 +98,7 @@ public final class TrackSnapEngine {
         }
 
         // Figma-style orthogonal endpoint alignment snap (X / Z guides to existing nodes, guides, & active anchor)
-        if (!Screen.hasAltDown()) {
+        if (!gui.hasAltDown()) {
             MeasureGuideStore store = MeasureGuideStore.get();
             IVec3d guidePt = store.findNearestSnapPointExcluding(math.vec3d(rawWX, y, rawWZ), Math.max(0.6, 8.0 / camera.pixelsPerBlock()), excludeGuide);
             if (guidePt != null) {
@@ -168,7 +170,7 @@ public final class TrackSnapEngine {
         }
 
         // Magnetic parallel snap to integer center-to-center spacing (Transport Fever 2 style)
-        if (!Screen.hasAltDown() && camera.pixelsPerBlock() >= 2.0) {
+        if (!gui.hasAltDown() && camera.pixelsPerBlock() >= 2.0) {
             IVec3d bestSnap = null;
             double bestDiff = 0.45;
             for (TrackEdge edge : session.getEdges()) {
@@ -220,7 +222,7 @@ public final class TrackSnapEngine {
     }
 
     public HandleGuideSnap snapHandleBearing(double nodeX, double nodeZ, double rawWX, double rawWZ, boolean allowPointAim) {
-        if (Screen.hasAltDown()) {
+        if (gui.hasAltDown()) {
             return null;
         }
         TrackGraphSession session = TrackGraphSession.get();
@@ -374,7 +376,7 @@ public final class TrackSnapEngine {
         }
 
         // Priority 4: Shift = 15° increments, otherwise magnetic cardinals & 45° (within 3.0°)
-        if (Screen.hasShiftDown()) {
+        if (gui.hasShiftDown()) {
             float snapped = TrackNode.normalizeYaw((float) (Math.round(rawYaw / 15.0) * 15.0));
             return new HandleGuideSnap(snapped, String.format("%.0f°", snapped), null, null);
         }

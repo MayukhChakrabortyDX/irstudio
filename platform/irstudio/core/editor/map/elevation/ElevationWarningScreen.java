@@ -2,21 +2,21 @@ package irstudio.core.editor.map.elevation;
 
 import irstudio.core.editor.map.TrackMapScreen;
 
+import irstudio.core.adapters.gui.GuiKey;
+import irstudio.core.adapters.gui.IFont;
+import irstudio.core.adapters.gui.IGuiAdapter;
+import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.gui.IScreen;
+import irstudio.core.adapters.gui.IScreenHost;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.editor.MapRegionCache;
 import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.editor.StudioGuiScale;
 import irstudio.core.graph.TrackGraphSession;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 
-public class ElevationWarningScreen extends Screen {
+public class ElevationWarningScreen implements IScreen {
     public record Info(
             double minY,
             double maxY,
@@ -32,13 +32,33 @@ public class ElevationWarningScreen extends Screen {
     }
 
     private final TrackMapScreen parent;
+    private final IGuiAdapter gui;
     private final Info info;
+    private IScreenHost host;
+    private IFont font;
+    private int width;
+    private int height;
     private int cardX0, cardY0, cardW, cardH;
 
     public ElevationWarningScreen(TrackMapScreen parent, Info info) {
-        super(Component.literal("Confirm Build"));
         this.parent = parent;
+        this.gui = parent.gui();
         this.info = info;
+    }
+
+    @Override
+    public String getTitle() {
+        return "Confirm Build";
+    }
+
+    @Override
+    public int width() {
+        return this.width;
+    }
+
+    @Override
+    public int height() {
+        return this.height;
     }
 
     @Override
@@ -47,16 +67,19 @@ public class ElevationWarningScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+    public void renderBackground(IGuiGraphics gg, int mouseX, int mouseY, float partialTick) {
         // Rendered directly over the live Track Studio screen in render().
     }
 
     @Override
-    protected void init() {
-        super.init();
-        StudioGuiScale.applyForScreen(this);
-        if (parent.width != this.width || parent.height != this.height) {
-            parent.resize(Minecraft.getInstance(), this.width, this.height);
+    public void init(IScreenHost host, int width, int height) {
+        this.host = host;
+        this.font = host.font();
+        StudioGuiScale.applyForScreen(host);
+        this.width = host.width();
+        this.height = host.height();
+        if (parent.width() != this.width || parent.height() != this.height) {
+            parent.resize(this.width, this.height);
         }
         cardW = 356;
         cardH = 192;
@@ -72,23 +95,20 @@ public class ElevationWarningScreen extends Screen {
         int totalW = wBuild + gap + wLevel + gap + wCancel;
         int bx = cardX0 + (cardW - totalW) / 2;
 
-        addRenderableWidget(Button.builder(Component.literal("Confirm Build"), b -> parent.executeCommitAndClose())
-                .bounds(bx, btnY, wBuild, 19).build());
+        host.addRenderableWidget(gui.createButton("Confirm Build", bx, btnY, wBuild, 19, b -> parent.executeCommitAndClose()));
         bx += wBuild + gap;
-        addRenderableWidget(Button.builder(Component.literal(levelLabel), b -> parent.levelAllAndReturn(info.levelTargetY()))
-                .bounds(bx, btnY, wLevel, 19).build());
+        host.addRenderableWidget(gui.createButton(levelLabel, bx, btnY, wLevel, 19, b -> parent.levelAllAndReturn(info.levelTargetY())));
         bx += wLevel + gap;
-        addRenderableWidget(Button.builder(Component.literal("Cancel"), b -> Minecraft.getInstance().setScreen(parent))
-                .bounds(bx, btnY, wCancel, 19).build());
+        host.addRenderableWidget(gui.createButton("Cancel", bx, btnY, wCancel, 19, b -> gui.setScreen(parent)));
     }
 
     @Override
-    public void render(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+    public void render(IGuiGraphics gg, int mouseX, int mouseY, float partialTick) {
         // Draw live Track Studio underneath, then dim and raise modal layer above it
         parent.render(gg, -1000, -1000, partialTick);
         gg.flush();
-        gg.pose().pushPose();
-        gg.pose().translate(0, 0, 200.0f);
+        gg.pushPose();
+        gg.translate(0, 0, 200.0f);
         gg.fill(0, 0, this.width, this.height, 0x99080B10);
 
         StudioGuiChrome.drawMcPanel(gg, cardX0, cardY0, cardW, cardH);
@@ -118,11 +138,11 @@ public class ElevationWarningScreen extends Screen {
 
         StudioGuiChrome.drawMcDividerH(gg, cardX0 + 8, cardY0 + cardH - 34, cardX0 + cardW - 8);
 
-        super.render(gg, mouseX, mouseY, partialTick);
-        gg.pose().popPose();
+        host.renderWidgets(gg, mouseX, mouseY, partialTick);
+        gg.popPose();
     }
 
-    private void drawConfirmationProfile(GuiGraphics gg, int plotX0, int plotY0, int plotW, int plotH) {
+    private void drawConfirmationProfile(IGuiGraphics gg, int plotX0, int plotY0, int plotW, int plotH) {
         List<IVec3d> pts = info.profilePts();
         int n = pts != null ? pts.size() : 0;
         if (n < 2) {
@@ -253,11 +273,11 @@ public class ElevationWarningScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            Minecraft.getInstance().setScreen(parent);
+        if (keyCode == GuiKey.KEY_ESCAPE) {
+            gui.setScreen(parent);
             return true;
         }
         // Deliberately do NOT confirm on Enter so double-tapping Enter cannot bypass confirmation.
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return host.superKeyPressed(keyCode, scanCode, modifiers);
     }
 }

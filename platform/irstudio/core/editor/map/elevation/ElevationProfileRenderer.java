@@ -3,6 +3,8 @@ package irstudio.core.editor.map.elevation;
 import irstudio.core.editor.map.MapCamera;
 import irstudio.core.editor.map.math.MapGeometryCache;
 
+import irstudio.core.adapters.gui.IFont;
+import irstudio.core.adapters.gui.IGuiGraphics;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.editor.MapRegionCache;
@@ -10,8 +12,6 @@ import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackEdge;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,8 +32,8 @@ public final class ElevationProfileRenderer {
     }
 
     public void buildAndDraw(
-            GuiGraphics gg,
-            Font font,
+            IGuiGraphics gg,
+            IFont font,
             int screenWidth,
             int mapTop,
             int mapBottom,
