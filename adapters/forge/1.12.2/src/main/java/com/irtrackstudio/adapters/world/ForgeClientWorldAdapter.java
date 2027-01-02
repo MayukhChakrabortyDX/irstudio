@@ -20,6 +20,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -45,6 +46,9 @@ public final class ForgeClientWorldAdapter implements IClientWorldAdapter {
 
     private final Map<IBlockState, BlockColorSample> blockColorCache =
             new IdentityHashMap<IBlockState, BlockColorSample>();
+    private final Map<Block, Boolean> railBlockCache = new IdentityHashMap<Block, Boolean>();
+    private final int[] chunkWaterTintCache = new int[256];
+    private final Map<IBlockState, int[]> chunkBlockTintCache = new IdentityHashMap<IBlockState, int[]>();
     private final BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
 
     private ForgeClientWorldAdapter() {
@@ -135,156 +139,193 @@ public final class ForgeClientWorldAdapter implements IClientWorldAdapter {
         int maxBuildY = world.getHeight() - 1;
         boolean hasCeiling = world.provider.isNether() || !world.provider.hasSkyLight();
 
+        byte[] biomeIds = chunk.getBiomeArray();
+        boolean hasBiomeIds = biomeIds != null && biomeIds.length >= 256;
+        boolean uniformChunk = false;
+        if (hasBiomeIds) {
+            byte firstBiome = biomeIds[0];
+            if (firstBiome != -1) {
+                uniformChunk = true;
+                for (int i = 1; i < 256; i++) {
+                    if (biomeIds[i] != firstBiome) {
+                        uniformChunk = false;
+                        break;
+                    }
+                }
+            }
+        }
+        Arrays.fill(chunkWaterTintCache, Integer.MIN_VALUE);
+        chunkBlockTintCache.clear();
+
         int baseWX = cx << 4;
         int baseWZ = cz << 4;
 
-        for (int lz = 0; lz < 16; lz++) {
-            int wz = baseWZ + lz;
-            for (int lx = 0; lx < 16; lx++) {
-                int wx = baseWX + lx;
-                int idx = (lz << 4) | lx;
+        try {
+            for (int lz = 0; lz < 16; lz++) {
+                int wz = baseWZ + lz;
+                for (int lx = 0; lx < 16; lx++) {
+                    int wx = baseWX + lx;
+                    int idx = (lz << 4) | lx;
 
-                int topSolidY = minBuildY - 1;
-                IBlockState state = null;
-                boolean isRail = false;
+                    int topSolidY = minBuildY - 1;
+                    IBlockState state = null;
+                    boolean isRail = false;
 
-                if (!hasCeiling) {
-                    int startY = Math.min(maxBuildY, Math.max(minBuildY, chunk.getHeightValue(lx, lz) + 1));
-                    for (int y = startY; y >= minBuildY; y--) {
-                        mpos.setPos(wx, y, wz);
-                        IBlockState candidate = chunk.getBlockState(mpos);
-                        if (candidate.getBlock().isAir(candidate, world, mpos)) {
-                            continue;
+                    if (!hasCeiling) {
+                        int startY = Math.min(maxBuildY, Math.max(minBuildY, chunk.getHeightValue(lx, lz) + 1));
+                        for (int y = startY; y >= minBuildY; y--) {
+                            mpos.setPos(wx, y, wz);
+                            IBlockState candidate = chunk.getBlockState(mpos);
+                            if (candidate.getBlock().isAir(candidate, world, mpos)) {
+                                continue;
+                            }
+                            if (isRailBlock(candidate)) {
+                                topSolidY = y;
+                                state = candidate;
+                                isRail = true;
+                                break;
+                            }
+                            if (!candidate.getMaterial().isReplaceable() || candidate.getMaterial().isLiquid()) {
+                                topSolidY = y;
+                                state = candidate;
+                                break;
+                            }
                         }
-                        if (isRailBlock(candidate)) {
-                            topSolidY = y;
-                            state = candidate;
+                    } else {
+                        int startY = Math.min(maxBuildY - 1, fallbackY + 24);
+                        boolean seenAir = false;
+                        for (int y = startY; y >= minBuildY; y--) {
+                            mpos.setPos(wx, y, wz);
+                            IBlockState candidate = chunk.getBlockState(mpos);
+                            if (candidate.getBlock().isAir(candidate, world, mpos)) {
+                                seenAir = true;
+                                continue;
+                            }
+                            if (!seenAir) {
+                                continue;
+                            }
+                            if (isRailBlock(candidate)) {
+                                topSolidY = y;
+                                state = candidate;
+                                isRail = true;
+                                break;
+                            }
+                            if (!candidate.getMaterial().isReplaceable() || candidate.getMaterial().isLiquid()) {
+                                topSolidY = y;
+                                state = candidate;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (state == null) {
+                        short fb = (short) fallbackY;
+                        outArgb[idx] = emptyColor;
+                        outSurfaceY[idx] = fb;
+                        outGroundY[idx] = fb;
+                        outWaterDepth[idx] = 0;
+                        continue;
+                    }
+
+                    int topAirY = topSolidY + 1;
+                    if (!isRail && topAirY <= maxBuildY) {
+                        mpos.setPos(wx, topAirY, wz);
+                        if (isRailBlock(chunk.getBlockState(mpos))) {
                             isRail = true;
-                            break;
-                        }
-                        if (!candidate.getMaterial().isReplaceable() || candidate.getMaterial().isLiquid()) {
-                            topSolidY = y;
-                            state = candidate;
-                            break;
                         }
                     }
-                } else {
-                    int startY = Math.min(maxBuildY - 1, fallbackY + 24);
-                    boolean seenAir = false;
-                    for (int y = startY; y >= minBuildY; y--) {
-                        mpos.setPos(wx, y, wz);
-                        IBlockState candidate = chunk.getBlockState(mpos);
-                        if (candidate.getBlock().isAir(candidate, world, mpos)) {
-                            seenAir = true;
-                            continue;
-                        }
-                        if (!seenAir) {
-                            continue;
-                        }
-                        if (isRailBlock(candidate)) {
-                            topSolidY = y;
-                            state = candidate;
-                            isRail = true;
+
+                    short surfY = (short) Math.max(Short.MIN_VALUE + 1, Math.min(Short.MAX_VALUE, topAirY));
+                    if (isRail) {
+                        outArgb[idx] = railTint;
+                        outSurfaceY[idx] = surfY;
+                        outGroundY[idx] = surfY;
+                        outWaterDepth[idx] = 0;
+                        continue;
+                    }
+
+                    short gndY = surfY;
+                    if (!hasCeiling) {
+                        int terrainY = minBuildY - 1;
+                        for (int y = topSolidY; y >= minBuildY; y--) {
+                            mpos.setPos(wx, y, wz);
+                            IBlockState cand = chunk.getBlockState(mpos);
+                            if (isFoliageOrNonGround(cand, world, mpos)) {
+                                continue;
+                            }
+                            terrainY = y;
                             break;
                         }
-                        if (!candidate.getMaterial().isReplaceable() || candidate.getMaterial().isLiquid()) {
-                            topSolidY = y;
-                            state = candidate;
-                            break;
+                        int gAir = (terrainY >= minBuildY) ? Math.min(topAirY, terrainY + 1) : topAirY;
+                        gndY = (short) Math.max(Short.MIN_VALUE + 1, Math.min(Short.MAX_VALUE, gAir));
+                    }
+
+                    int uniformBiomeId = (hasBiomeIds && isUniform3x3Biome(biomeIds, uniformChunk, lx, lz))
+                            ? (biomeIds[idx] & 0xFF)
+                            : -1;
+
+                    mpos.setPos(wx, topSolidY, wz);
+                    Material mat = state.getMaterial();
+                    if (mat == Material.LAVA) {
+                        outArgb[idx] = lavaColor;
+                        outSurfaceY[idx] = surfY;
+                        outGroundY[idx] = gndY;
+                        outWaterDepth[idx] = 0;
+                        continue;
+                    }
+                    if (mat == Material.WATER) {
+                        int waterRgb;
+                        if (uniformBiomeId >= 0) {
+                            waterRgb = chunkWaterTintCache[uniformBiomeId];
+                            if (waterRgb == Integer.MIN_VALUE) {
+                                waterRgb = BiomeColorHelper.getWaterColorAtPos(world, mpos);
+                                chunkWaterTintCache[uniformBiomeId] = waterRgb;
+                            }
+                        } else {
+                            waterRgb = BiomeColorHelper.getWaterColorAtPos(world, mpos);
                         }
-                    }
-                }
+                        int wr = clampByte((int) Math.round(((waterRgb >>> 16) & 0xFF) * 1.08));
+                        int wg = clampByte((int) Math.round(((waterRgb >>> 8) & 0xFF) * 1.08));
+                        int wb = clampByte((int) Math.round((waterRgb & 0xFF) * 1.08));
 
-                if (state == null) {
-                    short fb = (short) fallbackY;
-                    outArgb[idx] = emptyColor;
-                    outSurfaceY[idx] = fb;
-                    outGroundY[idx] = fb;
-                    outWaterDepth[idx] = 0;
-                    continue;
-                }
-
-                int topAirY = topSolidY + 1;
-                if (!isRail && topAirY <= maxBuildY) {
-                    mpos.setPos(wx, topAirY, wz);
-                    if (isRailBlock(chunk.getBlockState(mpos))) {
-                        isRail = true;
-                    }
-                }
-
-                short surfY = (short) Math.max(Short.MIN_VALUE + 1, Math.min(Short.MAX_VALUE, topAirY));
-                if (isRail) {
-                    outArgb[idx] = railTint;
-                    outSurfaceY[idx] = surfY;
-                    outGroundY[idx] = surfY;
-                    outWaterDepth[idx] = 0;
-                    continue;
-                }
-
-                short gndY = surfY;
-                if (!hasCeiling) {
-                    int terrainY = minBuildY - 1;
-                    for (int y = topSolidY; y >= minBuildY; y--) {
-                        mpos.setPos(wx, y, wz);
-                        IBlockState cand = chunk.getBlockState(mpos);
-                        if (isFoliageOrNonGround(cand, world, mpos)) {
-                            continue;
+                        int bedY = topSolidY - 1;
+                        IBlockState bedState = null;
+                        int minScan = Math.max(minBuildY, topSolidY - 32);
+                        for (int y = topSolidY - 1; y >= minScan; y--) {
+                            mpos.setPos(wx, y, wz);
+                            IBlockState below = chunk.getBlockState(mpos);
+                            if (!below.getMaterial().isLiquid()) {
+                                bedY = y;
+                                bedState = below;
+                                break;
+                            }
+                            bedY = y - 1;
                         }
-                        terrainY = y;
-                        break;
+                        int bedRgb = (bedState != null)
+                                ? sampleBlockRgb(world, bedState, mpos, emptyColor, uniformBiomeId)
+                                : 0x5A6658;
+                        int depth = Math.max(1, Math.min(64, topSolidY - bedY));
+                        double alpha = Math.min(0.90, 0.34 + depth * 0.055);
+                        double depthShade = Math.max(0.46, 1.0 - depth * 0.018);
+
+                        int r = clampByte((int) Math.round((bedRgb >>> 16 & 0xFF) * (1.0 - alpha) + wr * alpha * depthShade));
+                        int g = clampByte((int) Math.round((bedRgb >>> 8 & 0xFF) * (1.0 - alpha) + wg * alpha * depthShade));
+                        int b = clampByte((int) Math.round((bedRgb & 0xFF) * (1.0 - alpha) + wb * alpha * depthShade));
+                        outArgb[idx] = 0xFF000000 | (r << 16) | (g << 8) | b;
+                        outSurfaceY[idx] = surfY;
+                        outGroundY[idx] = gndY;
+                        outWaterDepth[idx] = (byte) depth;
+                    } else {
+                        int rgb = sampleBlockRgb(world, state, mpos, emptyColor, uniformBiomeId);
+                        outArgb[idx] = 0xFF000000 | rgb;
+                        outSurfaceY[idx] = surfY;
+                        outGroundY[idx] = gndY;
+                        outWaterDepth[idx] = 0;
                     }
-                    int gAir = (terrainY >= minBuildY) ? Math.min(topAirY, terrainY + 1) : topAirY;
-                    gndY = (short) Math.max(Short.MIN_VALUE + 1, Math.min(Short.MAX_VALUE, gAir));
-                }
-
-                mpos.setPos(wx, topSolidY, wz);
-                Material mat = state.getMaterial();
-                if (mat == Material.LAVA) {
-                    outArgb[idx] = lavaColor;
-                    outSurfaceY[idx] = surfY;
-                    outGroundY[idx] = gndY;
-                    outWaterDepth[idx] = 0;
-                    continue;
-                }
-                if (mat == Material.WATER) {
-                    int waterRgb = BiomeColorHelper.getWaterColorAtPos(world, mpos);
-                    int wr = clampByte((int) Math.round(((waterRgb >>> 16) & 0xFF) * 1.08));
-                    int wg = clampByte((int) Math.round(((waterRgb >>> 8) & 0xFF) * 1.08));
-                    int wb = clampByte((int) Math.round((waterRgb & 0xFF) * 1.08));
-
-                    int bedY = topSolidY - 1;
-                    IBlockState bedState = null;
-                    int minScan = Math.max(minBuildY, topSolidY - 32);
-                    for (int y = topSolidY - 1; y >= minScan; y--) {
-                        mpos.setPos(wx, y, wz);
-                        IBlockState below = chunk.getBlockState(mpos);
-                        if (!below.getMaterial().isLiquid()) {
-                            bedY = y;
-                            bedState = below;
-                            break;
-                        }
-                        bedY = y - 1;
-                    }
-                    int bedRgb = (bedState != null) ? sampleBlockRgb(world, bedState, mpos, emptyColor) : 0x5A6658;
-                    int depth = Math.max(1, Math.min(64, topSolidY - bedY));
-                    double alpha = Math.min(0.90, 0.34 + depth * 0.055);
-                    double depthShade = Math.max(0.46, 1.0 - depth * 0.018);
-
-                    int r = clampByte((int) Math.round((bedRgb >>> 16 & 0xFF) * (1.0 - alpha) + wr * alpha * depthShade));
-                    int g = clampByte((int) Math.round((bedRgb >>> 8 & 0xFF) * (1.0 - alpha) + wg * alpha * depthShade));
-                    int b = clampByte((int) Math.round((bedRgb & 0xFF) * (1.0 - alpha) + wb * alpha * depthShade));
-                    outArgb[idx] = 0xFF000000 | (r << 16) | (g << 8) | b;
-                    outSurfaceY[idx] = surfY;
-                    outGroundY[idx] = gndY;
-                    outWaterDepth[idx] = (byte) depth;
-                } else {
-                    int rgb = sampleBlockRgb(world, state, mpos, emptyColor);
-                    outArgb[idx] = 0xFF000000 | rgb;
-                    outSurfaceY[idx] = surfY;
-                    outGroundY[idx] = gndY;
-                    outWaterDepth[idx] = 0;
                 }
             }
+        } finally {
+            chunkBlockTintCache.clear();
         }
         return true;
     }
@@ -292,6 +333,9 @@ public final class ForgeClientWorldAdapter implements IClientWorldAdapter {
     @Override
     public void clearBlockColorCache() {
         blockColorCache.clear();
+        railBlockCache.clear();
+        chunkBlockTintCache.clear();
+        Arrays.fill(chunkWaterTintCache, Integer.MIN_VALUE);
     }
 
     @Override
@@ -299,7 +343,7 @@ public final class ForgeClientWorldAdapter implements IClientWorldAdapter {
         LOGGER.warn(message);
     }
 
-    private int sampleBlockRgb(WorldClient world, IBlockState state, BlockPos pos, int emptyColor) {
+    private int sampleBlockRgb(WorldClient world, IBlockState state, BlockPos pos, int emptyColor, int uniformBiomeId) {
         BlockColorSample sample = blockColorCache.get(state);
         if (sample == null) {
             int avgRgb = -1;
@@ -362,7 +406,22 @@ public final class ForgeClientWorldAdapter implements IClientWorldAdapter {
 
         int rgb = sample.rgb;
         if (sample.tintIndex >= 0) {
-            int tint = Minecraft.getMinecraft().getBlockColors().colorMultiplier(state, world, pos, sample.tintIndex);
+            int tint;
+            if (uniformBiomeId >= 0) {
+                int[] byBiome = chunkBlockTintCache.get(state);
+                if (byBiome == null) {
+                    byBiome = new int[256];
+                    Arrays.fill(byBiome, Integer.MIN_VALUE);
+                    chunkBlockTintCache.put(state, byBiome);
+                }
+                tint = byBiome[uniformBiomeId];
+                if (tint == Integer.MIN_VALUE) {
+                    tint = Minecraft.getMinecraft().getBlockColors().colorMultiplier(state, world, pos, sample.tintIndex);
+                    byBiome[uniformBiomeId] = tint;
+                }
+            } else {
+                tint = Minecraft.getMinecraft().getBlockColors().colorMultiplier(state, world, pos, sample.tintIndex);
+            }
             if (tint != -1) {
                 int r = (((rgb >>> 16) & 0xFF) * ((tint >>> 16) & 0xFF)) / 255;
                 int g = (((rgb >>> 8) & 0xFF) * ((tint >>> 8) & 0xFF)) / 255;
@@ -373,11 +432,44 @@ public final class ForgeClientWorldAdapter implements IClientWorldAdapter {
         return rgb & 0xFFFFFF;
     }
 
-    private static boolean isRailBlock(IBlockState st) {
+    private boolean isRailBlock(IBlockState st) {
         Block b = st.getBlock();
+        Boolean cached = railBlockCache.get(b);
+        if (cached != null) {
+            return cached.booleanValue();
+        }
         ResourceLocation reg = b.getRegistryName();
-        String key = (reg != null) ? reg.toString() : b.getTranslationKey();
-        return key.contains("immersiverailroading");
+        boolean result;
+        if (reg != null) {
+            result = "immersiverailroading".equals(reg.getNamespace());
+        } else {
+            String key = b.getTranslationKey();
+            result = key != null && key.contains("immersiverailroading");
+        }
+        railBlockCache.put(b, Boolean.valueOf(result));
+        return result;
+    }
+
+    private static boolean isUniform3x3Biome(byte[] biomeIds, boolean uniformChunk, int lx, int lz) {
+        if (biomeIds == null || lx <= 0 || lx >= 15 || lz <= 0 || lz >= 15) {
+            return false;
+        }
+        int idx = (lz << 4) | lx;
+        byte b = biomeIds[idx];
+        if (b == -1) {
+            return false;
+        }
+        if (uniformChunk) {
+            return true;
+        }
+        return biomeIds[idx - 17] == b
+                && biomeIds[idx - 16] == b
+                && biomeIds[idx - 15] == b
+                && biomeIds[idx - 1] == b
+                && biomeIds[idx + 1] == b
+                && biomeIds[idx + 15] == b
+                && biomeIds[idx + 16] == b
+                && biomeIds[idx + 17] == b;
     }
 
     private static boolean isFoliageOrNonGround(IBlockState state, World world, BlockPos pos) {

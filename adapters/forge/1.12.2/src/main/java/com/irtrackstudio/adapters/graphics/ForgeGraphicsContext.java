@@ -24,6 +24,23 @@ import java.util.Deque;
  */
 public final class ForgeGraphicsContext implements IGraphicsContext {
     private final Deque<int[]> scissorStack = new ArrayDeque<int[]>();
+    private boolean batchingQuads = false;
+
+    private void beginQuadBatch() {
+        if (!batchingQuads) {
+            GlStateManager.enableBlend();
+            GlStateManager.disableTexture2D();
+            GlStateManager.disableCull();
+            GlStateManager.tryBlendFuncSeparate(
+                    GlStateManager.SourceFactor.SRC_ALPHA,
+                    GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                    GlStateManager.SourceFactor.ONE,
+                    GlStateManager.DestFactor.ZERO
+            );
+            Tessellator.getInstance().getBuffer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
+            batchingQuads = true;
+        }
+    }
 
     @Override
     public void fill(int minX, int minY, int maxX, int maxY, int color) {
@@ -45,26 +62,12 @@ public final class ForgeGraphicsContext implements IGraphicsContext {
         int g = (color >>> 8) & 0xFF;
         int b = color & 0xFF;
 
-        Tessellator tessellator = Tessellator.getInstance();
-        BufferBuilder buf = tessellator.getBuffer();
-        GlStateManager.enableBlend();
-        GlStateManager.disableTexture2D();
-        GlStateManager.disableCull();
-        GlStateManager.tryBlendFuncSeparate(
-                GlStateManager.SourceFactor.SRC_ALPHA,
-                GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
-                GlStateManager.SourceFactor.ONE,
-                GlStateManager.DestFactor.ZERO
-        );
-        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
+        beginQuadBatch();
+        BufferBuilder buf = Tessellator.getInstance().getBuffer();
         buf.pos(minX, maxY, 0.0).color(r, g, b, a).endVertex();
         buf.pos(maxX, maxY, 0.0).color(r, g, b, a).endVertex();
         buf.pos(maxX, minY, 0.0).color(r, g, b, a).endVertex();
         buf.pos(minX, minY, 0.0).color(r, g, b, a).endVertex();
-        tessellator.draw();
-        GlStateManager.enableCull();
-        GlStateManager.enableTexture2D();
-        GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
     }
 
     @Override
@@ -77,30 +80,17 @@ public final class ForgeGraphicsContext implements IGraphicsContext {
         int g = (color >>> 8) & 0xFF;
         int b = color & 0xFF;
 
-        Tessellator tessellator = Tessellator.getInstance();
-        BufferBuilder buf = tessellator.getBuffer();
-        GlStateManager.enableBlend();
-        GlStateManager.disableTexture2D();
-        GlStateManager.disableCull();
-        GlStateManager.tryBlendFuncSeparate(
-                GlStateManager.SourceFactor.SRC_ALPHA,
-                GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
-                GlStateManager.SourceFactor.ONE,
-                GlStateManager.DestFactor.ZERO
-        );
-        buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
+        beginQuadBatch();
+        BufferBuilder buf = Tessellator.getInstance().getBuffer();
         buf.pos(x0, y0, 0.0).color(r, g, b, a).endVertex();
         buf.pos(x1, y1, 0.0).color(r, g, b, a).endVertex();
         buf.pos(x2, y2, 0.0).color(r, g, b, a).endVertex();
         buf.pos(x3, y3, 0.0).color(r, g, b, a).endVertex();
-        tessellator.draw();
-        GlStateManager.enableCull();
-        GlStateManager.enableTexture2D();
-        GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
     }
 
     @Override
     public void blitTexturedQuad(IDynamicTexture texture, float x00, float y00, float x01, float y01, float x11, float y11, float x10, float y10) {
+        flush();
         if (texture == null) {
             return;
         }
@@ -134,6 +124,7 @@ public final class ForgeGraphicsContext implements IGraphicsContext {
 
     @Override
     public void drawString(IFont font, String text, int x, int y, int color, boolean dropShadow) {
+        flush();
         FontRenderer fr = ForgeFont.unwrap(font);
         if (fr == null || text == null) {
             return;
@@ -144,6 +135,7 @@ public final class ForgeGraphicsContext implements IGraphicsContext {
 
     @Override
     public void enableScissor(int minX, int minY, int maxX, int maxY) {
+        flush();
         int[] rect = new int[]{minX, minY, maxX, maxY};
         int[] top = scissorStack.peek();
         if (top != null) {
@@ -158,6 +150,7 @@ public final class ForgeGraphicsContext implements IGraphicsContext {
 
     @Override
     public void disableScissor() {
+        flush();
         if (!scissorStack.isEmpty()) {
             scissorStack.pop();
         }
@@ -187,31 +180,51 @@ public final class ForgeGraphicsContext implements IGraphicsContext {
 
     @Override
     public void flush() {
-        // Immediate mode in 1.12.2
+        if (!batchingQuads) {
+            return;
+        }
+        batchingQuads = false;
+        Tessellator.getInstance().draw();
+        GlStateManager.enableCull();
+        GlStateManager.enableTexture2D();
+        GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
+    }
+
+    public void endFrame() {
+        flush();
+        if (!scissorStack.isEmpty()) {
+            scissorStack.clear();
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        }
     }
 
     @Override
     public void pushPose() {
+        flush();
         GlStateManager.pushMatrix();
     }
 
     @Override
     public void popPose() {
+        flush();
         GlStateManager.popMatrix();
     }
 
     @Override
     public void translate(float x, float y, float z) {
+        flush();
         GlStateManager.translate(x, y, z);
     }
 
     @Override
     public void clearDepthBuffer() {
+        flush();
         ForgeGraphicsAdapter.INSTANCE.clearDepthBuffer();
     }
 
     @Override
     public void renderItem(Object nativeItemStack, int x, int y) {
+        flush();
         if (nativeItemStack instanceof ItemStack) {
             Minecraft mc = Minecraft.getMinecraft();
             GlStateManager.enableDepth();

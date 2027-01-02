@@ -25,6 +25,7 @@ public final class ForgeScreenBridge extends GuiScreen implements IScreenHost {
     private static final int MOD_ALT = 4;
 
     private final IScreen delegate;
+    private final ForgeGraphicsContext graphicsContext = new ForgeGraphicsContext();
     private final List<ForgeButton> buttons = new ArrayList<ForgeButton>();
     private final List<ForgeEditBox> editBoxes = new ArrayList<ForgeEditBox>();
 
@@ -51,6 +52,7 @@ public final class ForgeScreenBridge extends GuiScreen implements IScreenHost {
         super.initGui();
         buttons.clear();
         editBoxes.clear();
+        activeMouseButton = -1;
         Keyboard.enableRepeatEvents(true);
         delegate.init(this, this.width, this.height);
     }
@@ -63,9 +65,32 @@ public final class ForgeScreenBridge extends GuiScreen implements IScreenHost {
         }
     }
 
+    private double toGuiMouseX(int rawX) {
+        return rawX * (double) this.width / Math.max(1, this.mc.displayWidth);
+    }
+
+    private double toGuiMouseY(int rawY) {
+        return this.height - rawY * (double) this.height / Math.max(1, this.mc.displayHeight) - 1.0;
+    }
+
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        delegate.render(new ForgeGraphicsContext(), mouseX, mouseY, partialTicks);
+        if (activeMouseButton != -1 && Mouse.isCreated() && Mouse.isButtonDown(activeMouseButton)) {
+            double liveX = toGuiMouseX(Mouse.getX());
+            double liveY = toGuiMouseY(Mouse.getY());
+            double dx = liveX - lastDragX;
+            double dy = liveY - lastDragY;
+            if (dx != 0.0 || dy != 0.0) {
+                lastDragX = liveX;
+                lastDragY = liveY;
+                delegate.mouseDragged(liveX, liveY, activeMouseButton, dx, dy);
+            }
+        }
+        try {
+            delegate.render(graphicsContext, mouseX, mouseY, partialTicks);
+        } finally {
+            graphicsContext.endFrame();
+        }
     }
 
     @Override
@@ -95,8 +120,8 @@ public final class ForgeScreenBridge extends GuiScreen implements IScreenHost {
 
     @Override
     public void handleMouseInput() throws IOException {
-        double mouseX = Mouse.getEventX() * (double) this.width / Math.max(1, this.mc.displayWidth);
-        double mouseY = this.height - Mouse.getEventY() * (double) this.height / Math.max(1, this.mc.displayHeight) - 1.0;
+        double mouseX = toGuiMouseX(Mouse.getEventX());
+        double mouseY = toGuiMouseY(Mouse.getEventY());
 
         int dWheel = Mouse.getEventDWheel();
         if (dWheel != 0) {
@@ -111,22 +136,24 @@ public final class ForgeScreenBridge extends GuiScreen implements IScreenHost {
                 lastDragY = mouseY;
                 delegate.mouseClicked(mouseX, mouseY, btn);
             } else {
-                activeMouseButton = -1;
+                if (btn == activeMouseButton) {
+                    double dx = mouseX - lastDragX;
+                    double dy = mouseY - lastDragY;
+                    if (dx != 0.0 || dy != 0.0) {
+                        lastDragX = mouseX;
+                        lastDragY = mouseY;
+                        delegate.mouseDragged(mouseX, mouseY, btn, dx, dy);
+                    }
+                    activeMouseButton = -1;
+                }
                 delegate.mouseReleased(mouseX, mouseY, btn);
-            }
-        } else if (activeMouseButton != -1) {
-            double dx = mouseX - lastDragX;
-            double dy = mouseY - lastDragY;
-            lastDragX = mouseX;
-            lastDragY = mouseY;
-            if (dx != 0.0 || dy != 0.0) {
-                delegate.mouseDragged(mouseX, mouseY, activeMouseButton, dx, dy);
             }
         }
     }
 
     @Override
     public void onGuiClosed() {
+        activeMouseButton = -1;
         Keyboard.enableRepeatEvents(false);
         super.onGuiClosed();
         delegate.removed();
@@ -169,6 +196,9 @@ public final class ForgeScreenBridge extends GuiScreen implements IScreenHost {
 
     @Override
     public void renderWidgets(IGraphicsContext gg, int mouseX, int mouseY, float partialTick) {
+        if (gg != null) {
+            gg.flush();
+        }
         for (int i = 0; i < buttons.size(); i++) {
             buttons.get(i).render(this.mc, mouseX, mouseY, partialTick);
         }
