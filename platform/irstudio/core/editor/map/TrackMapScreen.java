@@ -6,35 +6,23 @@ import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.editor.MapRegionCache;
 import irstudio.core.editor.MeasureGuideStore;
-import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.editor.StudioGuiScale;
 import irstudio.core.editor.TrackSettingsScreen;
-import irstudio.core.adapters.math.IVec3i;
 import irstudio.core.graph.CompiledPiece;
-import irstudio.core.graph.GraphCompiler;
 import irstudio.core.graph.TrackEdge;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
 import irstudio.core.net.CommitGraphPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * Interactive 2D top-down track CAD screen with Figma-style tool modes:
@@ -85,22 +73,9 @@ public class TrackMapScreen extends Screen {
 
     private static final int COLOR_BG = 0xFF1F262E;
 
-    private static final int COLOR_RUBBER_BAND = 0xDDFFE066;
-
-    private static final int COLOR_NODE_SELECTED = 0xFF1AD9FF;
-    private static final int COLOR_NODE_SWITCH = 0xFFFF40D9;
-
     ToolMode toolMode = ToolMode.SELECT;
     PenMode penMode = PenMode.STRAIGHT;
-
-    IVec3d penArcEndPos = null;
-    boolean penDraggingCurve = false;
-    boolean penDragIsNewStart = false;
-    IVec3d penCurveTargetPos = null;
-    float penCurveDragYaw = 0f;
-    double penCurveDragHandleLen = 0.0;
-    boolean penCurveDragged = false;
-    double penStartCustomHandleLen = 0.0;
+    AngleMode angleMode = AngleMode.CENTER;
 
     private enum ElevationMode {
         SURFACE, // Free-flowing: every new/dragged node follows local ground surface Y
@@ -114,18 +89,9 @@ public class TrackMapScreen extends Screen {
     private int gridStepIndex = 0;
     private double gridStep = GRID_STEPS[0];
 
-    Integer draggingNodeId = null;
-    private boolean draggingNodeWasSelected = false;
-    private boolean draggingNodeMoved = false;
-    private boolean draggingNodeUndoPushed = false;
-    private double nodeDragStartMouseX = 0.0;
-    private double nodeDragStartMouseY = 0.0;
-
-    TrackGraphSession.HandleHit draggingHandle = null;
     private TrackSnapEngine.HandleGuideSnap activeHandleSnap = null;
     private IVec3d activeHandleOrigin = null;
     private double activeHandleLen = 0.0;
-    TrackNode weldTarget = null;
     private boolean isPanning = false;
     private int panButton = -1;
     private boolean spaceHeld = false;
@@ -135,59 +101,13 @@ public class TrackMapScreen extends Screen {
     private double panStartMouseY;
     private boolean panMoved = false;
 
-    boolean isBoxSelecting = false;
-    private double boxStartX;
-    private double boxStartY;
-    private double boxCurrX;
-    private double boxCurrY;
-    private boolean boxAdditive = false;
-
-    boolean isGroupDragging = false;
-    private IVec3d groupDragOriginWorld = null;
-    private IVec3d groupDragLastDelta = null;
-    private int groupDragClickedNodeId = -1;
-    private TrackEdge groupDragClickedEdge = null;
-    private boolean groupDragFromEmptyBox = false;
-    private Map<Integer, IVec3d> groupDragOrigPositions = null;
-    private boolean groupDragMoved = false;
-    private boolean groupDragUndoPushed = false;
-    private boolean groupDragHadMulti = false;
-    private double groupDragStartMouseX = 0.0;
-    private double groupDragStartMouseY = 0.0;
-
-    private int lastClickedNodeId = -1;
-    private long lastClickTimeMs = 0L;
-    private int lastClickedEdgeId = -1;
-    private long lastEdgeClickTimeMs = 0L;
-
-    private int draggingScaleCorner = -1;
-    private Map<Integer, IVec3d> scaleOrigPositions = null;
-    private Map<Integer, double[]> scaleOrigHandles = null;
-    private IVec3d scaleCornerAnchorWorld = null;
-    private IVec3d scaleCenterWorld = null;
-    private IVec3d scaleStartMouseWorld = null;
-    private double scaleLastFactor = 1.0;
-    private boolean scaleUndoPushed = false;
     private TrackEdge hoveredEdge = null;
-
-    IVec3d pendingRulerStart = null;
-    AngleMode angleMode = AngleMode.CENTER;
-    IVec3d pendingEdgeArcStart = null;
-    Float pendingEdgeArcTrackYaw = null;
-    IVec3d pendingEdgeArcRefCenter = null;
-    IVec3d pendingProtCenter = null;
-    Double pendingProtRadius = null;
-    Float pendingProtBaseYaw = null;
-    MeasureGuideStore.HandleHit draggingGuide = null;
-    private IVec3d guideDragLastWorld = null;
 
     private double lastMouseX;
     private double lastMouseY;
 
     private String toastText = null;
     private long toastExpireMs = 0L;
-
-    private boolean penSingleStructure = true;
 
     private final IMathAdapter math;
     private final TrackGraphSession session;
@@ -213,6 +133,9 @@ public class TrackMapScreen extends Screen {
     private final MapKeyboardController keyboardController;
     private final TopMenuBarUi topMenuBarUi;
     private final BottomToolBarUi bottomToolBarUi;
+    final SelectToolController selectTool;
+    final PenToolController penTool;
+    final SwitchAndGuideToolController guideTool;
     private final ToolHoverRenderer toolHoverRenderer;
 
     public TrackMapScreen(IMathAdapter math) {
@@ -244,9 +167,11 @@ public class TrackMapScreen extends Screen {
         this.keyboardController = new MapKeyboardController(this);
         this.topMenuBarUi = new TopMenuBarUi(this);
         this.bottomToolBarUi = new BottomToolBarUi(this);
+        this.selectTool = new SelectToolController(this, this.math, this.camera, this.trackSnap, this.nodeSelectionRenderer);
+        this.penTool = new PenToolController(this, this.math, this.camera, this.guides, this.curveMath, this.trackSnap);
+        this.guideTool = new SwitchAndGuideToolController(this, this.math, this.camera, this.guideSnap);
         this.toolHoverRenderer = new ToolHoverRenderer(this, this.math, this.camera, this.draw2d,
                 this.curveMath, this.trackSnap, this.guideSnap, this.trackLayerRenderer);
-        this.groupDragLastDelta = this.math.vec3dZero();
         centerOnPlayer();
         MapRegionCache.get().markLoadedChunksForRefresh();
     }
@@ -262,16 +187,11 @@ public class TrackMapScreen extends Screen {
     }
 
     void clearPendingRulerStart() {
-        pendingRulerStart = null;
+        guideTool.clearPendingRuler();
     }
 
     void clearPendingProtractors() {
-        pendingEdgeArcStart = null;
-        pendingEdgeArcTrackYaw = null;
-        pendingEdgeArcRefCenter = null;
-        pendingProtCenter = null;
-        pendingProtRadius = null;
-        pendingProtBaseYaw = null;
+        guideTool.clearPendingProtractors();
     }
 
     void toggleDimensions() {
@@ -297,7 +217,7 @@ public class TrackMapScreen extends Screen {
 
     void onKeyRotateStarted() {
         unfocusAllInputs();
-        this.draggingHandle = null;
+        selectTool.clearHandleDrag();
         this.activeHandleSnap = null;
         this.activeHandleOrigin = null;
         this.activeHandleLen = 0.0;
@@ -331,22 +251,14 @@ public class TrackMapScreen extends Screen {
     }
 
     void handleEscape(TrackGraphSession session) {
-        if (draggingScaleCorner != -1) {
-            if (scaleOrigPositions != null && scaleCenterWorld != null) {
-                session.scaleNodesFromSnapshot(scaleOrigPositions, scaleOrigHandles, scaleCenterWorld, 1.0);
-            }
-            resetScaleDragState();
-        } else if (penArcEndPos != null || penDraggingCurve) {
-            resetPenDrawingState();
-        } else if (pendingRulerStart != null || pendingEdgeArcStart != null || pendingProtCenter != null) {
-            resetPendingGuidePlacement();
-        } else if (isBoxSelecting) {
-            isBoxSelecting = false;
-        } else if (isGroupDragging) {
-            if (groupDragOrigPositions != null) {
-                session.moveNodesFromSnapshot(groupDragOrigPositions, math.vec3dZero());
-            }
-            resetGroupDragState();
+        if (selectTool.cancelScaleDragIfActive(session)) {
+            return;
+        } else if (penTool.handleEscape()) {
+            return;
+        } else if (guideTool.handleEscape()) {
+            return;
+        } else if (selectTool.cancelBoxOrGroupDragIfActive(session)) {
+            return;
         } else if (topMenuBarUi.openMenu() != TopMenu.NONE) {
             setOpenTopMenu(TopMenu.NONE);
         } else if (presetsUi.isOpen()) {
@@ -406,7 +318,7 @@ public class TrackMapScreen extends Screen {
         this.spaceHeld = false;
         this.isPanning = false;
         this.panButton = -1;
-        resetPenDrawingState();
+        penTool.resetDrawingState();
         MapRegionCache.get().flushDirtyToDisk();
     }
 
@@ -421,19 +333,6 @@ public class TrackMapScreen extends Screen {
         }
     }
 
-    private void resetGroupDragState() {
-        this.isGroupDragging = false;
-        this.groupDragOrigPositions = null;
-        this.groupDragOriginWorld = null;
-        this.groupDragLastDelta = math.vec3dZero();
-        this.groupDragClickedNodeId = -1;
-        this.groupDragClickedEdge = null;
-        this.groupDragFromEmptyBox = false;
-        this.groupDragMoved = false;
-        this.groupDragUndoPushed = false;
-        this.groupDragHadMulti = false;
-    }
-
     IVec3d screenDeltaToWorld(double screenDx, double screenDz) {
         return switch (camera.quarterTurns()) {
             case 1 -> math.vec3d(-screenDz, 0.0, screenDx);
@@ -443,27 +342,8 @@ public class TrackMapScreen extends Screen {
         };
     }
 
-    private void resetScaleDragState() {
-        this.draggingScaleCorner = -1;
-        this.scaleOrigPositions = null;
-        this.scaleOrigHandles = null;
-        this.scaleCornerAnchorWorld = null;
-        this.scaleCenterWorld = null;
-        this.scaleStartMouseWorld = null;
-        this.scaleLastFactor = 1.0;
-        this.scaleUndoPushed = false;
-    }
-
     void resetPendingGuidePlacement() {
-        this.pendingRulerStart = null;
-        this.pendingEdgeArcStart = null;
-        this.pendingEdgeArcTrackYaw = null;
-        this.pendingEdgeArcRefCenter = null;
-        this.pendingProtCenter = null;
-        this.pendingProtRadius = null;
-        this.pendingProtBaseYaw = null;
-        this.draggingGuide = null;
-        this.guideDragLastWorld = null;
+        guideTool.resetPendingPlacement();
     }
 
     private boolean isAngleBarVisible() {
@@ -483,22 +363,13 @@ public class TrackMapScreen extends Screen {
         bottomToolBarUi.syncAngleModeWidgets(isAngleBarVisible(), angleMode);
     }
 
-    private void resetPenDrawingState() {
-        this.penArcEndPos = null;
-        this.penDraggingCurve = false;
-        this.penDragIsNewStart = false;
-        this.penCurveTargetPos = null;
-        this.penCurveDragHandleLen = 0.0;
-        this.penCurveDragged = false;
-    }
-
     private boolean isPenBarVisible() {
         return toolMode == ToolMode.PEN && !presetsUi.isOpen();
     }
 
     void setPenMode(PenMode mode) {
         this.penMode = mode;
-        resetPenDrawingState();
+        penTool.resetDrawingState();
         syncPenModeWidgets();
         String hint = switch (mode) {
             case STRAIGHT -> "Pen: Line (straight — Alt for free angle)";
@@ -515,49 +386,11 @@ public class TrackMapScreen extends Screen {
     }
 
     void togglePenSingleStructure() {
-        penSingleStructure = !penSingleStructure;
-        syncPenModeWidgets();
-        showToast(penSingleStructure
-                ? "Pen: Single Structure (selects structure in Select mode)"
-                : "Pen: Continuous Chain");
+        penTool.toggleSingleStructure();
     }
 
-    private static Set<Integer> captureNodeIds(TrackGraphSession session) {
-        Set<Integer> ids = new HashSet<>();
-        for (TrackNode n : session.getNodes()) {
-            ids.add(n.id);
-        }
-        return ids;
-    }
-
-    private static List<Integer> collectCreatedStructureIds(TrackGraphSession session, int anchorId, Set<Integer> beforeIds) {
-        List<Integer> ids = new ArrayList<>();
-        if (session.getNode(anchorId) != null) {
-            ids.add(anchorId);
-        }
-        for (TrackNode n : session.getNodes()) {
-            if (!beforeIds.contains(n.id) && n.id != anchorId) {
-                ids.add(n.id);
-            }
-        }
-        return ids;
-    }
-
-    private void finishSinglePenStructure(List<Integer> structureNodeIds) {
-        this.penStartCustomHandleLen = 0.0;
-        resetPenDrawingState();
-        TrackGraphSession session = TrackGraphSession.get();
-        if (structureNodeIds != null && !structureNodeIds.isEmpty()) {
-            session.setSelectedNodeIds(structureNodeIds);
-        } else {
-            session.startNewChain();
-        }
-        setToolMode(ToolMode.SELECT);
-        showToast("Structure selected — Select mode");
-    }
-
-    private void syncPenModeWidgets() {
-        bottomToolBarUi.syncPenModeWidgets(isPenBarVisible(), penMode, penSingleStructure);
+    void syncPenModeWidgets() {
+        bottomToolBarUi.syncPenModeWidgets(isPenBarVisible(), penMode, penTool.penSingleStructure);
     }
 
     void setToolMode(ToolMode mode) {
@@ -565,23 +398,18 @@ public class TrackMapScreen extends Screen {
         if (keyRotateController.isActive()) {
             keyRotateController.confirm(this.width, this.height, TOP_BAR_H, BOTTOM_BAR_H);
         }
-        this.draggingHandle = null;
         this.activeHandleSnap = null;
         this.activeHandleOrigin = null;
         this.activeHandleLen = 0.0;
-        this.draggingNodeId = null;
-        this.weldTarget = null;
-        this.isBoxSelecting = false;
         this.hoveredEdge = null;
         this.profileModel.cancelDrag();
         this.profileModel.profDragUndoPushed = false;
         this.profileModel.profDragSnappedGround = false;
-        resetGroupDragState();
-        resetScaleDragState();
+        selectTool.resetAll();
         resetPendingGuidePlacement();
-        resetPenDrawingState();
+        penTool.resetDrawingState();
         if (mode != ToolMode.PEN) {
-            this.penStartCustomHandleLen = 0.0;
+            penTool.clearStartCustomHandleLen();
         }
         updateToolLabels();
         syncPenModeWidgets();
@@ -950,8 +778,8 @@ public class TrackMapScreen extends Screen {
                 || profileModel.isPointInside(mouseX, mouseY);
 
         hoveredEdge = null;
-        if (toolMode == ToolMode.SELECT && !isPanning && !spaceHeld && !isBoxSelecting
-                && !isGroupDragging && !keyRotateController.isActive() && draggingNodeId == null && draggingHandle == null
+        if (toolMode == ToolMode.SELECT && !isPanning && !spaceHeld
+                && !selectTool.isInteracting() && !keyRotateController.isActive()
                 && mouseY >= mapTop && mouseY < mapBottom && !overOverlayEarly) {
             double hWX = screenToWorldX(mouseX, mouseY);
             double hWZ = screenToWorldZ(mouseX, mouseY);
@@ -974,7 +802,7 @@ public class TrackMapScreen extends Screen {
 
         nodeSelectionRenderer.drawBezierHandles(gg, session);
         keyRotateController.renderDial(gg, this.font, session, activeHandleSnap);
-        if (draggingHandle != null || keyRotateController.isActive() || (penDraggingCurve && penCurveDragged)) {
+        if (selectTool.draggingHandle != null || keyRotateController.isActive() || (penTool.penDraggingCurve && penTool.penCurveDragged)) {
             nodeSelectionRenderer.drawHandleSightRay(gg, this.font, activeHandleSnap, activeHandleOrigin, activeHandleLen);
         }
         // 6. Mode-specific hover cues
@@ -984,7 +812,7 @@ public class TrackMapScreen extends Screen {
         double baseY = resolvePlacementY(snap(rawWX), snap(rawWZ), session);
         TrackNode penAnchor = (toolMode == ToolMode.PEN) ? session.getNode(session.getSelectedNodeId()) : null;
         int penExclude = (penAnchor != null) ? penAnchor.id : -1;
-        boolean recordHoverGuides = (toolMode == ToolMode.PEN && draggingNodeId == null && draggingHandle == null);
+        boolean recordHoverGuides = (toolMode == ToolMode.PEN && selectTool.draggingNodeId == null && selectTool.draggingHandle == null);
         IVec3d hoverWorld = trackSnap.applySnaps(session, rawWX, rawWZ, baseY, penExclude, penAnchor, recordHoverGuides, gridStep);
         double hoverWX = hoverWorld.x();
         double hoverWZ = hoverWorld.z();
@@ -1022,8 +850,8 @@ public class TrackMapScreen extends Screen {
                 gg, this.font, guidePreviewWorld, guidePreviewArm, edgeCenterPreview,
                 mouseY >= mapTop && mouseY < mapBottom && !overDock,
                 toolMode == ToolMode.RULER, toolMode == ToolMode.PROTRACTOR, angleMode == AngleMode.EDGE_ARC,
-                pendingRulerStart, pendingEdgeArcStart, pendingEdgeArcTrackYaw, pendingEdgeArcRefCenter,
-                pendingProtCenter, pendingProtRadius, pendingProtBaseYaw
+                guideTool.pendingRulerStart, guideTool.pendingEdgeArcStart, guideTool.pendingEdgeArcTrackYaw, guideTool.pendingEdgeArcRefCenter,
+                guideTool.pendingProtCenter, guideTool.pendingProtRadius, guideTool.pendingProtBaseYaw
         );
 
         nodeSelectionRenderer.drawNodesAndSelection(
@@ -1031,9 +859,9 @@ public class TrackMapScreen extends Screen {
                 cullMinX, cullMaxX, cullMinZ, cullMaxZ,
                 showDimensions, isMulti, toolMode == ToolMode.SELECT, overDock,
                 mouseX, mouseY,
-                isBoxSelecting, boxStartX, boxStartY, boxCurrX, boxCurrY,
-                draggingScaleCorner, scaleLastFactor, scaleCenterWorld, scaleCornerAnchorWorld,
-                isGroupDragging, groupDragLastDelta
+                selectTool.isBoxSelecting, selectTool.boxStartX, selectTool.boxStartY, selectTool.boxCurrX, selectTool.boxCurrY,
+                selectTool.draggingScaleCorner, selectTool.scaleLastFactor, selectTool.scaleCenterWorld, selectTool.scaleCornerAnchorWorld,
+                selectTool.isGroupDragging, selectTool.groupDragLastDelta
         );
         // 7b. Visual origin-conflict markers (Voxel Tycoon style, viewport-culled)
         trackLayerRenderer.drawConflictMarkers(gg, this.font, session, cullMinX, cullMaxX, cullMinZ, cullMaxZ);
@@ -1160,410 +988,16 @@ public class TrackMapScreen extends Screen {
         }
 
         if (button == 0) {
-            if (toolMode == ToolMode.SELECT) {
-                if (session.hasMultiSelection() && nodeSelectionRenderer.hasSelBoxBounds) {
-                    int corner = nodeSelectionRenderer.hitTestScaleCorner(mx, my, toolMode == ToolMode.SELECT);
-                    if (corner >= 0) {
-                        draggingScaleCorner = corner;
-                        scaleOrigPositions = session.captureSelectedPositions();
-                        scaleOrigHandles = session.captureSelectedInternalHandles();
-                        double sxSum = 0.0, szSum = 0.0;
-                        int scnt = 0;
-                        for (IVec3d p : scaleOrigPositions.values()) {
-                            sxSum += p.x();
-                            szSum += p.z();
-                            scnt++;
-                        }
-                        scaleCenterWorld = scnt > 0 ? math.vec3d(sxSum / scnt, y, szSum / scnt) : rawWorld;
-                        double oppSX = (corner == 0 || corner == 2) ? nodeSelectionRenderer.selRawMaxSX : nodeSelectionRenderer.selRawMinSX;
-                        double oppSY = (corner == 0 || corner == 1) ? nodeSelectionRenderer.selRawMaxSY : nodeSelectionRenderer.selRawMinSY;
-                        scaleCornerAnchorWorld = math.vec3d(screenToWorldX(oppSX, oppSY), y, screenToWorldZ(oppSX, oppSY));
-                        scaleStartMouseWorld = rawWorld;
-                        scaleLastFactor = 1.0;
-                        scaleUndoPushed = false;
-                        return true;
-                    }
-                }
-                TrackGraphSession.HandleHit nearHandle = session.findNearestHandle(rawWorld, pickRadius);
-                if (nearHandle != null) {
-                    MeasureGuideStore.get().clearSelection();
-                    session.pushUndoSnapshot();
-                    draggingHandle = nearHandle;
-                    return true;
-                }
-                TrackNode near = session.findNearestNode(rawWorld, pickRadius);
-                if (near != null) {
-                    MeasureGuideStore.get().clearSelection();
-                    if (Screen.hasShiftDown()) {
-                        session.toggleNodeSelection(near.id);
-                        return true;
-                    }
-                    long now = System.currentTimeMillis();
-                    if (near.id == lastClickedNodeId && now - lastClickTimeMs < 350L) {
-                        int cnt = session.selectConnectedComponent(near.id);
-                        showToast("Selected connected block (" + cnt + " nodes)");
-                        lastClickedNodeId = -1;
-                        return true;
-                    }
-                    lastClickedNodeId = near.id;
-                    lastClickTimeMs = now;
-                    if (session.isNodeSelected(near.id) && session.hasMultiSelection()) {
-                        isGroupDragging = true;
-                        groupDragOriginWorld = math.vec3d(rawWX, 0.0, rawWZ);
-                        groupDragStartMouseX = mx;
-                        groupDragStartMouseY = my;
-                        groupDragLastDelta = math.vec3dZero();
-                        groupDragOrigPositions = session.captureSelectedPositions();
-                        groupDragMoved = false;
-                        groupDragUndoPushed = false;
-                        groupDragHadMulti = true;
-                        groupDragClickedNodeId = near.id;
-                        groupDragClickedEdge = null;
-                        groupDragFromEmptyBox = false;
-                        return true;
-                    }
-                    draggingNodeWasSelected = (session.getSelectedNodeId() != null && session.getSelectedNodeId() == near.id);
-                    draggingNodeMoved = false;
-                    draggingNodeUndoPushed = false;
-                    nodeDragStartMouseX = mx;
-                    nodeDragStartMouseY = my;
-                    session.grabNode(near.id);
-                    draggingNodeId = near.id;
-                    weldTarget = null;
-                    return true;
-                }
-                TrackEdge nearEdge = session.findNearestEdge(rawWorld, pickRadius);
-                if (nearEdge != null) {
-                    MeasureGuideStore.get().clearSelection();
-                    if (Screen.hasShiftDown()) {
-                        if (session.isNodeSelected(nearEdge.nodeAId) && session.isNodeSelected(nearEdge.nodeBId)) {
-                            session.toggleNodeSelection(nearEdge.nodeAId);
-                            session.toggleNodeSelection(nearEdge.nodeBId);
-                        } else {
-                            session.addSelectedNodeIds(List.of(nearEdge.nodeAId, nearEdge.nodeBId));
-                        }
-                        return true;
-                    }
-                    long now = System.currentTimeMillis();
-                    if (nearEdge.id == lastClickedEdgeId && now - lastEdgeClickTimeMs < 350L) {
-                        int cnt = session.selectConnectedComponent(nearEdge.nodeAId);
-                        showToast("Selected connected block (" + cnt + " nodes)");
-                        lastClickedEdgeId = -1;
-                        return true;
-                    }
-                    lastClickedEdgeId = nearEdge.id;
-                    lastEdgeClickTimeMs = now;
-                    boolean alreadyInMulti = session.hasMultiSelection()
-                            && session.isNodeSelected(nearEdge.nodeAId)
-                            && session.isNodeSelected(nearEdge.nodeBId);
-                    if (!alreadyInMulti) {
-                        session.setSelectedNodeIds(List.of(nearEdge.nodeAId, nearEdge.nodeBId));
-                    }
-                    isGroupDragging = true;
-                    groupDragOriginWorld = math.vec3d(rawWX, 0.0, rawWZ);
-                    groupDragStartMouseX = mx;
-                    groupDragStartMouseY = my;
-                    groupDragLastDelta = math.vec3dZero();
-                    groupDragOrigPositions = session.captureSelectedPositions();
-                    groupDragMoved = false;
-                    groupDragUndoPushed = false;
-                    groupDragHadMulti = alreadyInMulti;
-                    groupDragClickedNodeId = -1;
-                    groupDragClickedEdge = nearEdge;
-                    groupDragFromEmptyBox = false;
-                    return true;
-                }
-                if (session.hasMultiSelection() && nodeSelectionRenderer.hasSelBoxBounds && !Screen.hasShiftDown()
-                        && mx >= nodeSelectionRenderer.selBoxX0 && mx <= nodeSelectionRenderer.selBoxX1 && my >= nodeSelectionRenderer.selBoxY0 && my <= nodeSelectionRenderer.selBoxY1) {
-                    isGroupDragging = true;
-                    groupDragOriginWorld = math.vec3d(rawWX, 0.0, rawWZ);
-                    groupDragStartMouseX = mx;
-                    groupDragStartMouseY = my;
-                    groupDragLastDelta = math.vec3dZero();
-                    groupDragOrigPositions = session.captureSelectedPositions();
-                    groupDragMoved = false;
-                    groupDragUndoPushed = false;
-                    groupDragHadMulti = true;
-                    groupDragClickedNodeId = -1;
-                    groupDragClickedEdge = null;
-                    groupDragFromEmptyBox = true;
-                    return true;
-                }
-                MeasureGuideStore.HandleHit guideHit = MeasureGuideStore.get().findHandleHit(rawWorld, pickRadius);
-                if (guideHit != null) {
-                    session.startNewChain();
-                    if (guideHit.kind() == MeasureGuideStore.HandleKind.RULER_A
-                            || guideHit.kind() == MeasureGuideStore.HandleKind.RULER_B
-                            || guideHit.kind() == MeasureGuideStore.HandleKind.RULER_BODY) {
-                        MeasureGuideStore.get().selectRuler(guideHit.id());
-                    } else {
-                        MeasureGuideStore.get().selectProtractor(guideHit.id());
-                    }
-                    draggingGuide = guideHit;
-                    guideDragLastWorld = rawWorld;
-                    return true;
-                }
-                MeasureGuideStore.get().clearSelection();
-                isBoxSelecting = true;
-                boxStartX = mx;
-                boxStartY = my;
-                boxCurrX = mx;
-                boxCurrY = my;
-                boxAdditive = Screen.hasShiftDown();
-                return true;
-            }
-
-            if (toolMode == ToolMode.PEN) {
-                TrackGraphSession.HandleHit nearHandle = session.findNearestHandle(rawWorld, pickRadius);
-                if (nearHandle != null) {
-                    session.pushUndoSnapshot();
-                    draggingHandle = nearHandle;
-                    return true;
-                }
-                if (penMode == PenMode.ARC && penArcEndPos != null) {
-                    TrackNode sel = session.getNode(session.getSelectedNodeId());
-                    boolean placed = false;
-                    List<Integer> placedIds = null;
-                    if (sel != null) {
-                        Set<Integer> beforeIds = captureNodeIds(session);
-                        IVec3d snappedBulge = trackSnap.applySnaps(session, rawWX, rawWZ, y, sel.id, null, gridStep);
-                        TrackGraphSession.ThreePointArcSolution sol = TrackGraphSession.solveThreePointArc(math, sel.pos, snappedBulge, penArcEndPos);
-                        if (sol != null) {
-                            if (session.addThreePointArc(penArcEndPos, sol)) {
-                                placed = true;
-                                placedIds = collectCreatedStructureIds(session, sel.id, beforeIds);
-                                showToast(String.format("Placed arc R%.0fm (%.0f°)%s",
-                                        sol.radius(), sol.sweepDeg(), sol.needsSplit() ? " [2 segments]" : ""));
-                            } else {
-                                showToast("Edge limit reached — could not place arc");
-                            }
-                        } else {
-                            int beforeE = session.getEdgeCount();
-                            session.addStraightSegment(penArcEndPos, sel.yaw);
-                            placed = (session.getEdgeCount() > beforeE);
-                            if (placed) {
-                                placedIds = collectCreatedStructureIds(session, sel.id, beforeIds);
-                            }
-                            showToast("Collinear — placed straight segment");
-                        }
-                    }
-                    penArcEndPos = null;
-                    penStartCustomHandleLen = 0.0;
-                    if (placed && penSingleStructure) {
-                        finishSinglePenStructure(placedIds);
-                    }
-                    return true;
-                }
-                TrackNode near = session.findNearestNode(rawWorld, pickRadius);
-                if (near != null) {
-                    penArcEndPos = null;
-                    penStartCustomHandleLen = 0.0;
-                    if (session.getSelectedNodeId() != null && session.getSelectedNodeId() == near.id) {
-                        session.startNewChain();
-                    } else if (session.getSelectedNodeId() != null) {
-                        int startId = session.getSelectedNodeId();
-                        int beforeE = session.getEdgeCount();
-                        session.connectNodes(startId, near.id);
-                        if (penSingleStructure && session.getEdgeCount() > beforeE) {
-                            finishSinglePenStructure(List.of(startId, near.id));
-                        }
-                    } else {
-                        session.setSelectedNodeId(near.id);
-                    }
-                    return true;
-                }
-                TrackNode penAnchor = session.getNode(session.getSelectedNodeId());
-                IVec3d snappedPos = trackSnap.applySnaps(session, rawWX, rawWZ, y, penAnchor != null ? penAnchor.id : -1, penAnchor, gridStep);
-                float defaultYaw = Minecraft.getInstance().player != null
-                        ? TrackNode.normalizeYaw(-Minecraft.getInstance().player.getYRot())
-                        : 0f;
-
-                switch (penMode) {
-                    case STRAIGHT -> {
-                        int beforeE = session.getEdgeCount();
-                        Set<Integer> beforeIds = (penSingleStructure && penAnchor != null) ? captureNodeIds(session) : null;
-                        IVec3d target = (penAnchor != null)
-                                ? computeStraightTarget(penAnchor, rawWX, rawWZ, y, session)
-                                : snappedPos;
-                        session.addStraightSegment(target, defaultYaw);
-                        penStartCustomHandleLen = 0.0;
-                        if (penSingleStructure && penAnchor != null && session.getEdgeCount() > beforeE) {
-                            finishSinglePenStructure(collectCreatedStructureIds(session, penAnchor.id, beforeIds));
-                        }
-                    }
-                    case ARC -> {
-                        if (penAnchor == null) {
-                            float startYaw = TrackCurveMath.inferGuideStartYaw(guides, snappedPos, defaultYaw);
-                            session.addStartNode(snappedPos, startYaw, true);
-                            penStartCustomHandleLen = 0.0;
-                        } else {
-                            Set<Integer> beforeIds = penSingleStructure ? captureNodeIds(session) : null;
-                            boolean ok = session.addTangentArcNode(snappedPos);
-                            if (!ok) {
-                                showToast("Arc sweep too sharp — click closer or split into 2 arcs");
-                            }
-                            penStartCustomHandleLen = 0.0;
-                            if (ok && penSingleStructure) {
-                                finishSinglePenStructure(collectCreatedStructureIds(session, penAnchor.id, beforeIds));
-                            }
-                        }
-                    }
-                    case CURVE -> {
-                        penDraggingCurve = true;
-                        penDragIsNewStart = (penAnchor == null);
-                        penCurveTargetPos = snappedPos;
-                        penCurveDragged = false;
-                        penCurveDragHandleLen = 0.0;
-                        penCurveDragYaw = (penAnchor != null)
-                                ? math.toYaw(snappedPos.subtract(penAnchor.pos))
-                                : defaultYaw;
-                    }
-                    case S_CURVE -> {
-                        int beforeE = session.getEdgeCount();
-                        Set<Integer> beforeIds = (penSingleStructure && penAnchor != null) ? captureNodeIds(session) : null;
-                        if (penAnchor == null) {
-                            session.addStartNode(snappedPos, defaultYaw, false);
-                        } else if (penAnchor.pos.distanceTo(snappedPos) >= 1.5) {
-                            TrackCurveMath.SCurveParams sp = curveMath.computeSCurveParams(penAnchor, snappedPos, session);
-                            if (penAnchor.kind != TrackNode.NodeKind.SWITCH_ROOT
-                                    && !penAnchor.yawManuallySet
-                                    && session.countEdgesForNode(penAnchor.id) == 0) {
-                                penAnchor.yaw = sp.depYaw();
-                                penAnchor.yawManuallySet = true;
-                            }
-                            session.addCustomCurveNode(snappedPos, sp.depYaw(), sp.handleLen(), sp.handleLen(), true);
-                        }
-                        penStartCustomHandleLen = 0.0;
-                        if (penSingleStructure && penAnchor != null && session.getEdgeCount() > beforeE) {
-                            finishSinglePenStructure(collectCreatedStructureIds(session, penAnchor.id, beforeIds));
-                        }
-                    }
-                }
-                return true;
-            }
-
-            if (toolMode == ToolMode.SWITCH) {
-                TrackNode near = session.findNearestNode(rawWorld, pickRadius * 0.8);
-                if (near != null) {
-                    if (near.kind != TrackNode.NodeKind.SWITCH_ROOT && session.countEdgesForNode(near.id) >= 2) {
-                        session.setSelectedNodeId(near.id);
-                        session.promoteSelectedNodeToSwitch();
-                    } else if (session.getSelectedNodeId() != null && session.getSelectedNodeId() == near.id) {
-                        session.startNewChain();
-                    } else {
-                        session.setSelectedNodeId(near.id);
-                    }
-                    return true;
-                }
-                double switchPick = Math.max(1.2, 12.0 / camera.pixelsPerBlock());
-                TrackGraphSession.EdgeHit edgeHit = session.findNearestStraightEdge(rawWorld, switchPick);
-                if (edgeHit != null) {
-                    session.createSwitchOnEdge(edgeHit);
-                    return true;
-                }
-                TrackGraphSession.CurveHit curveHit = session.findNearestCurveEdge(rawWorld, switchPick);
-                if (curveHit != null) {
-                    session.splitCurveEdge(curveHit);
-                    return true;
-                }
-                session.startNewChain();
-                return true;
-            }
-
-            if (toolMode == ToolMode.RULER) {
-                TrackNode anchor = pendingRulerStart != null ? new TrackNode(-1, pendingRulerStart, 0f, TrackNode.NodeKind.ENDPOINT) : null;
-                IVec3d pt = guideSnap.snapGuidePoint(session, rawWX, rawWZ, y, anchor, null, false, gridStep);
-                if (pendingRulerStart == null) {
-                    pendingRulerStart = pt;
-                    showToast("Scale start set — click end point");
-                } else {
-                    if (pt.distanceTo(pendingRulerStart) >= 0.5) {
-                        MeasureGuideStore.MeasureRuler r = MeasureGuideStore.get().addRuler(pendingRulerStart, pt);
-                        showToast(String.format("Placed %.1fm scale", r.lengthXZ()));
-                    }
-                    pendingRulerStart = null;
-                }
-                return true;
-            }
-
-            if (toolMode == ToolMode.PROTRACTOR) {
-                if (angleMode == AngleMode.EDGE_ARC) {
-                    if (pendingEdgeArcStart == null && pendingProtCenter == null) {
-                        IVec3d snapped = guideSnap.snapGuidePoint(session, rawWX, rawWZ, y, null, null, false, gridStep);
-                        TrackNode nearNode = session.findNearestNode(snapped, 0.25);
-                        pendingEdgeArcStart = snapped;
-                        if (nearNode != null) {
-                            pendingEdgeArcTrackYaw = nearNode.yaw;
-                            pendingEdgeArcRefCenter = null;
-                            showToast("Arc edge anchored (tangent locked) — pull center");
-                        } else {
-                            MeasureGuideStore.RimSnap rim = MeasureGuideStore.get().findNearestProtractorRim(snapped, 0.35, null);
-                            if (rim != null) {
-                                pendingEdgeArcTrackYaw = rim.tangentYaw();
-                                pendingEdgeArcRefCenter = rim.center();
-                                showToast("Arc edge locked to circle surface — pull center along diameter");
-                            } else {
-                                pendingEdgeArcTrackYaw = null;
-                                pendingEdgeArcRefCenter = null;
-                                showToast("Arc edge set — pull center for radius");
-                            }
-                        }
-                    } else if (pendingProtCenter == null) {
-                        GuideSnapEngine.EdgeArcCenterPreview cp = guideSnap.computeEdgeArcCenter(session, pendingEdgeArcStart, pendingEdgeArcTrackYaw, rawWX, rawWZ, false, gridStep);
-                        pendingProtCenter = cp.center();
-                        pendingProtRadius = cp.radius();
-                        pendingProtBaseYaw = cp.baseYaw();
-                        showToast(String.format("Center set (R %.1fm) — click to sweep arc", cp.radius()));
-                    } else {
-                        GuideSnapEngine.ProtractorArmSnap arm = guideSnap.snapProtractorArm(session, pendingProtCenter, rawWX, rawWZ, pendingProtBaseYaw, null, false);
-                        MeasureGuideStore.MeasureProtractor p = MeasureGuideStore.get().addProtractor(
-                                pendingProtCenter, pendingProtRadius, pendingProtBaseYaw, arm.yaw(), true);
-                        showToast(String.format("Placed arc R%.1fm · Δ%.1f° · L%.1fm", p.radius, p.absSweepDeg(), p.arcLength()));
-                        pendingEdgeArcStart = null;
-                        pendingEdgeArcTrackYaw = null;
-                        pendingEdgeArcRefCenter = null;
-                        pendingProtCenter = null;
-                        pendingProtRadius = null;
-                        pendingProtBaseYaw = null;
-                    }
-                } else {
-                    if (pendingProtCenter == null) {
-                        pendingProtCenter = guideSnap.snapProtractorCenterPoint(session, rawWX, rawWZ, y, null, false, gridStep);
-                        pendingProtRadius = null;
-                        pendingProtBaseYaw = null;
-                        showToast("Protractor center set — click base arm");
-                    } else if (pendingProtRadius == null) {
-                        GuideSnapEngine.ProtractorArmSnap arm = guideSnap.snapProtractorArm(session, pendingProtCenter, rawWX, rawWZ, null, null, false);
-                        pendingProtRadius = arm.radius();
-                        pendingProtBaseYaw = arm.yaw();
-                        showToast("Base arm set — click measured ray");
-                    } else {
-                        GuideSnapEngine.ProtractorArmSnap arm = guideSnap.snapProtractorArm(session, pendingProtCenter, rawWX, rawWZ, pendingProtBaseYaw, null, false);
-                        MeasureGuideStore.MeasureProtractor p = MeasureGuideStore.get().addProtractor(pendingProtCenter, pendingProtRadius, pendingProtBaseYaw, arm.yaw());
-                        showToast(String.format("Placed protractor Δ%.1f°", p.absSweepDeg()));
-                        pendingProtCenter = null;
-                        pendingProtRadius = null;
-                        pendingProtBaseYaw = null;
-                    }
-                }
-                return true;
-            }
+            return switch (toolMode) {
+                case SELECT -> selectTool.handleLeftClick(session, guideTool, mx, my, rawWX, rawWZ, y, rawWorld, pickRadius);
+                case PEN -> penTool.handleLeftClick(session, selectTool, rawWX, rawWZ, y, rawWorld, pickRadius);
+                case SWITCH -> guideTool.handleSwitchClick(session, rawWorld, pickRadius);
+                case RULER -> guideTool.handleRulerClick(session, rawWX, rawWZ, y);
+                case PROTRACTOR -> guideTool.handleProtractorClick(session, rawWX, rawWZ, y);
+            };
         }
 
         return super.mouseClicked(mx, my, button);
-    }
-
-    IVec3d computeStraightTarget(TrackNode sel, double rawWX, double rawWZ, double baseY, TrackGraphSession session) {
-        boolean lockAxis = !Screen.hasAltDown()
-                && (sel.kind == TrackNode.NodeKind.SWITCH_ROOT || sel.yawManuallySet || session.countEdgesForNode(sel.id) > 0);
-        if (lockAxis) {
-            IVec3d fwd = math.fromYaw(1.0, sel.yaw);
-            double proj = (rawWX - sel.pos.x()) * fwd.x() + (rawWZ - sel.pos.z()) * fwd.z();
-            double step = gridStep > 0.0 ? gridStep : 0.5;
-            double snappedProj = Math.round(proj / step) * step;
-            return math.vec3d(sel.pos.x() + fwd.x() * snappedProj, baseY, sel.pos.z() + fwd.z() * snappedProj);
-        }
-        return trackSnap.applySnaps(session, rawWX, rawWZ, baseY, sel.id, sel, gridStep);
     }
 
     @Override
@@ -1571,226 +1005,17 @@ public class TrackMapScreen extends Screen {
         if (profileController.handleDrag(my, button)) {
             return true;
         }
-        if (penDraggingCurve && penCurveTargetPos != null && button == 0) {
-            double rawWX = screenToWorldX(mx, my);
-            double rawWZ = screenToWorldZ(mx, my);
-            double ddx = rawWX - penCurveTargetPos.x();
-            double ddz = rawWZ - penCurveTargetPos.z();
-            double dist = Math.hypot(ddx, ddz);
-            if (dist >= Math.max(0.8, 6.0 / camera.pixelsPerBlock())) {
-                penCurveDragged = true;
-                TrackSnapEngine.HandleGuideSnap hSnap = trackSnap.snapHandleBearing(penCurveTargetPos.x(), penCurveTargetPos.z(), rawWX, rawWZ);
-                float yaw = hSnap != null ? hSnap.yaw() : TrackNode.normalizeYaw(math.toYaw(math.vec3d(ddx, 0.0, ddz)));
-                penCurveDragYaw = TrackNode.normalizeYaw(yaw);
-                penCurveDragHandleLen = Math.max(1.5, Math.min(200.0, dist));
-                activeHandleSnap = hSnap;
-                activeHandleOrigin = penCurveTargetPos;
-                activeHandleLen = penCurveDragHandleLen;
-            }
-            return true;
-        }
-        if (draggingScaleCorner != -1 && button == 0) {
+        if (button == 0) {
             TrackGraphSession session = TrackGraphSession.get();
-            IVec3d currWorld = math.vec3d(screenToWorldX(mx, my), scaleCenterWorld.y(), screenToWorldZ(mx, my));
-            IVec3d anchor = Screen.hasAltDown() ? scaleCenterWorld : scaleCornerAnchorWorld;
-            double ox = scaleStartMouseWorld.x() - anchor.x();
-            double oz = scaleStartMouseWorld.z() - anchor.z();
-            double origDist = Math.hypot(ox, oz);
-            if (origDist < 0.25) {
-                anchor = scaleCenterWorld;
-                ox = scaleStartMouseWorld.x() - anchor.x();
-                oz = scaleStartMouseWorld.z() - anchor.z();
-                origDist = Math.max(0.5, Math.hypot(ox, oz));
+            if (penTool.handleLeftDrag(mx, my)) {
+                return true;
             }
-            double cx = currWorld.x() - anchor.x();
-            double cz = currWorld.z() - anchor.z();
-            double currDist = Math.hypot(cx, cz);
-            double dot = ox * cx + oz * cz;
-            double factor = (dot <= 0.0) ? 0.2 : (currDist / origDist);
-            if (Screen.hasShiftDown()) {
-                factor = Math.round(factor * 10.0) / 10.0;
+            if (guideTool.handleGuideDrag(session, mx, my)) {
+                return true;
             }
-            if (!scaleUndoPushed) {
-                session.pushUndoSnapshot();
-                scaleUndoPushed = true;
+            if (selectTool.handleLeftDrag(session, mx, my)) {
+                return true;
             }
-            scaleLastFactor = session.scaleNodesFromSnapshot(scaleOrigPositions, scaleOrigHandles, anchor, factor);
-            return true;
-        }
-        if (draggingGuide != null && button == 0) {
-            TrackGraphSession session = TrackGraphSession.get();
-            double rawWX = screenToWorldX(mx, my);
-            double rawWZ = screenToWorldZ(mx, my);
-            double y = guideDragLastWorld != null ? guideDragLastWorld.y() : 64.0;
-            MeasureGuideStore store = MeasureGuideStore.get();
-            switch (draggingGuide.kind()) {
-                case RULER_A -> {
-                    MeasureGuideStore.MeasureRuler r = store.getRuler(draggingGuide.id());
-                    if (r != null && !r.lockA) {
-                        r.a = guideSnap.snapGuidePoint(session, rawWX, rawWZ, r.a.y(), new TrackNode(-1, r.b, 0f, TrackNode.NodeKind.ENDPOINT), draggingGuide, false, gridStep);
-                    }
-                }
-                case RULER_B -> {
-                    MeasureGuideStore.MeasureRuler r = store.getRuler(draggingGuide.id());
-                    if (r != null && !r.lockB) {
-                        r.b = guideSnap.snapGuidePoint(session, rawWX, rawWZ, r.b.y(), new TrackNode(-1, r.a, 0f, TrackNode.NodeKind.ENDPOINT), draggingGuide, false, gridStep);
-                    }
-                }
-                case RULER_BODY -> {
-                    MeasureGuideStore.MeasureRuler r = store.getRuler(draggingGuide.id());
-                    if (r != null && !r.lockA && !r.lockB && guideDragLastWorld != null) {
-                        double ddx = rawWX - guideDragLastWorld.x();
-                        double ddz = rawWZ - guideDragLastWorld.z();
-                        r.a = r.a.add(ddx, 0.0, ddz);
-                        r.b = r.b.add(ddx, 0.0, ddz);
-                    }
-                }
-                case PROTRACTOR_CENTER -> {
-                    MeasureGuideStore.MeasureProtractor p = store.getProtractor(draggingGuide.id());
-                    if (p != null) {
-                        if (p.lockBase && p.lockRay) {
-                            // Both endpoints/arms locked — center cannot move
-                        } else if (p.lockBase && !p.lockRay) {
-                            IVec3d pinned = p.baseTip();
-                            if (!Screen.hasAltDown()) {
-                                IVec3d nDir = math.fromYaw(1.0, TrackNode.normalizeYaw(p.baseYaw + 180f));
-                                double proj = (rawWX - pinned.x()) * nDir.x() + (rawWZ - pinned.z()) * nDir.z();
-                                double newR = Math.max(3.0, proj);
-                                if (gridStep > 0.0) {
-                                    newR = Math.max(3.0, Math.round(newR / gridStep) * gridStep);
-                                }
-                                p.setRadius(newR);
-                            } else {
-                                double newR = Math.max(3.0, Math.min(500.0, Math.hypot(rawWX - pinned.x(), rawWZ - pinned.z())));
-                                float newBaseYaw = TrackNode.normalizeYaw(math.toYaw(pinned.subtract(math.vec3d(rawWX, pinned.y(), rawWZ))));
-                                p.baseYaw = newBaseYaw;
-                                p.radius = newR;
-                                p.center = pinned.subtract(math.fromYaw(p.radius, p.baseYaw));
-                            }
-                        } else if (p.lockRay && !p.lockBase) {
-                            IVec3d pinned = p.rayTip();
-                            if (!Screen.hasAltDown()) {
-                                IVec3d nDir = math.fromYaw(1.0, TrackNode.normalizeYaw(p.rayYaw + 180f));
-                                double proj = (rawWX - pinned.x()) * nDir.x() + (rawWZ - pinned.z()) * nDir.z();
-                                double newR = Math.max(3.0, proj);
-                                if (gridStep > 0.0) {
-                                    newR = Math.max(3.0, Math.round(newR / gridStep) * gridStep);
-                                }
-                                p.setRadius(newR);
-                            } else {
-                                double newR = Math.max(3.0, Math.min(500.0, Math.hypot(rawWX - pinned.x(), rawWZ - pinned.z())));
-                                float newRayYaw = TrackNode.normalizeYaw(math.toYaw(pinned.subtract(math.vec3d(rawWX, pinned.y(), rawWZ))));
-                                p.rayYaw = newRayYaw;
-                                p.radius = newR;
-                                p.center = pinned.subtract(math.fromYaw(p.radius, p.rayYaw));
-                            }
-                        } else {
-                            p.center = guideSnap.snapProtractorCenterPoint(session, rawWX, rawWZ, p.center.y(), draggingGuide, false, gridStep);
-                        }
-                    }
-                }
-                case PROTRACTOR_BASE -> {
-                    MeasureGuideStore.MeasureProtractor p = store.getProtractor(draggingGuide.id());
-                    if (p != null && !p.lockBase) {
-                        GuideSnapEngine.ProtractorArmSnap arm = guideSnap.snapProtractorArm(session, p.center, rawWX, rawWZ, null, draggingGuide, false);
-                        p.baseYaw = arm.yaw();
-                        p.radius = Math.max(3.0, arm.radius());
-                    }
-                }
-                case PROTRACTOR_RAY -> {
-                    MeasureGuideStore.MeasureProtractor p = store.getProtractor(draggingGuide.id());
-                    if (p != null && !p.lockRay) {
-                        GuideSnapEngine.ProtractorArmSnap arm = guideSnap.snapProtractorArm(session, p.center, rawWX, rawWZ, p.baseYaw, draggingGuide, false);
-                        p.rayYaw = arm.yaw();
-                        p.radius = Math.max(3.0, arm.radius());
-                    }
-                }
-            }
-            guideDragLastWorld = math.vec3d(rawWX, y, rawWZ);
-            return true;
-        }
-        if (isBoxSelecting && button == 0) {
-            boxCurrX = mx;
-            boxCurrY = my;
-            return true;
-        }
-        if (isGroupDragging && button == 0) {
-            TrackGraphSession session = TrackGraphSession.get();
-            if (!groupDragMoved) {
-                if (Math.hypot(mx - groupDragStartMouseX, my - groupDragStartMouseY) < 3.5) {
-                    return true;
-                }
-                groupDragMoved = true;
-                if (!groupDragUndoPushed) {
-                    session.pushUndoSnapshot();
-                    groupDragUndoPushed = true;
-                }
-            }
-            if (groupDragOriginWorld != null && groupDragOrigPositions != null) {
-                double rawWX = screenToWorldX(mx, my);
-                double rawWZ = screenToWorldZ(mx, my);
-                double step = (Screen.hasAltDown() || gridStep <= 0.0) ? 0.25 : gridStep;
-                double deltaX = Math.round((rawWX - groupDragOriginWorld.x()) / step) * step;
-                double deltaZ = Math.round((rawWZ - groupDragOriginWorld.z()) / step) * step;
-                groupDragLastDelta = math.vec3d(deltaX, 0.0, deltaZ);
-                session.moveNodesFromSnapshot(groupDragOrigPositions, groupDragLastDelta);
-            }
-            return true;
-        }
-        if (draggingHandle != null && button == 0) {
-            double wx = screenToWorldX(mx, my);
-            double wz = screenToWorldZ(mx, my);
-            TrackGraphSession session = TrackGraphSession.get();
-            TrackNode anchor = session.getNode(draggingHandle.isStart() ? draggingHandle.edge().nodeAId : draggingHandle.edge().nodeBId);
-            if (anchor != null && anchor.kind != TrackNode.NodeKind.SWITCH_ROOT) {
-                double dist = Math.hypot(wx - anchor.pos.x(), wz - anchor.pos.z());
-                TrackSnapEngine.HandleGuideSnap hSnap = dist > 0.25 ? trackSnap.snapHandleBearing(anchor.pos.x(), anchor.pos.z(), wx, wz) : null;
-                activeHandleSnap = hSnap;
-                activeHandleOrigin = anchor.pos;
-                activeHandleLen = dist;
-                if (hSnap != null) {
-                    IVec3d tip = anchor.pos.add(math.fromYaw(dist, hSnap.yaw()));
-                    session.updateEdgeHandle(draggingHandle.edge(), draggingHandle.isStart(), math.vec3d(tip.x(), draggingHandle.handlePos().y(), tip.z()));
-                    return true;
-                }
-            } else {
-                activeHandleSnap = null;
-            }
-            session.updateEdgeHandle(draggingHandle.edge(), draggingHandle.isStart(), math.vec3d(wx, draggingHandle.handlePos().y(), wz));
-            return true;
-        }
-        if (draggingNodeId != null && button == 0) {
-            TrackGraphSession session = TrackGraphSession.get();
-            if (!draggingNodeMoved) {
-                if (Math.hypot(mx - nodeDragStartMouseX, my - nodeDragStartMouseY) < 3.5) {
-                    return true;
-                }
-                draggingNodeMoved = true;
-                if (!draggingNodeUndoPushed) {
-                    session.pushUndoSnapshot();
-                    draggingNodeUndoPushed = true;
-                }
-            }
-            TrackNode node = session.getNode(draggingNodeId);
-            if (node != null) {
-                double rawWX = screenToWorldX(mx, my);
-                double rawWZ = screenToWorldZ(mx, my);
-                double y = switch (elevationMode) {
-                    case FIXED -> getEffectiveFixedY();
-                    case CHAIN -> node.pos.y();
-                    case SURFACE -> sampleSurfaceTrackY(rawWX, rawWZ);
-                };
-
-                double weldRadius = Math.max(1.0, 12.0 / camera.pixelsPerBlock());
-                weldTarget = session.findNearestNodeExcluding(math.vec3d(rawWX, y, rawWZ), weldRadius, draggingNodeId);
-                if (weldTarget != null) {
-                    session.moveGrabbedNode(weldTarget.pos);
-                } else {
-                    IVec3d snapped = trackSnap.applySnaps(session, rawWX, rawWZ, y, draggingNodeId, null, gridStep);
-                    session.moveGrabbedNode(snapped);
-                }
-            }
-            return true;
         }
         if (isPanning && button == panButton) {
             double moveX = mx - panLastX;
@@ -1815,121 +1040,17 @@ public class TrackMapScreen extends Screen {
         if (profileController.handleRelease(button)) {
             return true;
         }
-        if (button == 0 && penDraggingCurve) {
+        if (button == 0) {
             TrackGraphSession session = TrackGraphSession.get();
-            boolean edgeAdded = false;
-            List<Integer> placedIds = null;
-            if (penCurveTargetPos != null) {
-                if (penDragIsNewStart) {
-                    session.addStartNode(penCurveTargetPos, penCurveDragYaw, penCurveDragged);
-                    penStartCustomHandleLen = penCurveDragged ? penCurveDragHandleLen : 0.0;
-                } else {
-                    TrackNode sel = session.getNode(session.getSelectedNodeId());
-                    if (sel != null) {
-                        int beforeE = session.getEdgeCount();
-                        Set<Integer> beforeIds = penSingleStructure ? captureNodeIds(session) : null;
-                        float finalEndYaw = penCurveDragged ? penCurveDragYaw : math.toYaw(penCurveTargetPos.subtract(sel.pos));
-                        double hA = penStartCustomHandleLen;
-                        double hB = penCurveDragged ? penCurveDragHandleLen : 0.0;
-                        session.addCustomCurveNode(penCurveTargetPos, finalEndYaw, hA, hB, penCurveDragged);
-                        edgeAdded = (session.getEdgeCount() > beforeE);
-                        if (edgeAdded && penSingleStructure) {
-                            placedIds = collectCreatedStructureIds(session, sel.id, beforeIds);
-                        }
-                        penStartCustomHandleLen = penCurveDragged ? penCurveDragHandleLen : 0.0;
-                    }
-                }
+            if (penTool.handleLeftRelease(session)) {
+                return true;
             }
-            if (edgeAdded && penSingleStructure) {
-                finishSinglePenStructure(placedIds);
-            } else {
-                resetPenDrawingState();
+            if (guideTool.handleGuideRelease()) {
+                return true;
             }
-            activeHandleSnap = null;
-            activeHandleOrigin = null;
-            activeHandleLen = 0.0;
-            return true;
-        }
-        if (button == 0 && draggingScaleCorner != -1) {
-            if (scaleUndoPushed) {
-                showToast(String.format("Scaled selection ×%.2f", scaleLastFactor));
+            if (selectTool.handleLeftRelease(session)) {
+                return true;
             }
-            resetScaleDragState();
-            return true;
-        }
-        if (button == 0 && draggingGuide != null) {
-            draggingGuide = null;
-            guideDragLastWorld = null;
-            return true;
-        }
-        if (button == 0 && isBoxSelecting) {
-            isBoxSelecting = false;
-            TrackGraphSession session = TrackGraphSession.get();
-            if (Math.hypot(boxCurrX - boxStartX, boxCurrY - boxStartY) < 4.0) {
-                if (!boxAdditive) {
-                    session.startNewChain();
-                }
-            } else {
-                double minSX = Math.min(boxStartX, boxCurrX);
-                double maxSX = Math.max(boxStartX, boxCurrX);
-                double minSY = Math.min(boxStartY, boxCurrY);
-                double maxSY = Math.max(boxStartY, boxCurrY);
-                List<Integer> hits = new ArrayList<>();
-                for (TrackNode n : session.getNodes()) {
-                    double sx = worldToScreenX(n.pos.x(), n.pos.z());
-                    double sy = worldToScreenY(n.pos.x(), n.pos.z());
-                    if (sx >= minSX && sx <= maxSX && sy >= minSY && sy <= maxSY) {
-                        hits.add(n.id);
-                    }
-                }
-                if (boxAdditive) {
-                    session.addSelectedNodeIds(hits);
-                } else {
-                    session.setSelectedNodeIds(hits);
-                }
-                if (!hits.isEmpty()) {
-                    showToast("Selected " + session.getSelectedCount() + " node(s)");
-                }
-            }
-            return true;
-        }
-        if (button == 0 && isGroupDragging) {
-            TrackGraphSession session = TrackGraphSession.get();
-            if (!groupDragMoved) {
-                if (groupDragClickedNodeId != -1 && groupDragHadMulti) {
-                    session.setSelectedNodeId(groupDragClickedNodeId);
-                } else if (groupDragClickedEdge != null && groupDragHadMulti) {
-                    session.setSelectedNodeIds(List.of(groupDragClickedEdge.nodeAId, groupDragClickedEdge.nodeBId));
-                } else if (groupDragFromEmptyBox) {
-                    session.startNewChain();
-                }
-            }
-            resetGroupDragState();
-            return true;
-        }
-        if (button == 0 && draggingHandle != null) {
-            draggingHandle = null;
-            activeHandleSnap = null;
-            activeHandleOrigin = null;
-            activeHandleLen = 0.0;
-            return true;
-        }
-        if (button == 0 && draggingNodeId != null) {
-            TrackGraphSession session = TrackGraphSession.get();
-            if (weldTarget != null) {
-                session.mergeNodes(draggingNodeId, weldTarget.id);
-                weldTarget = null;
-            } else {
-                session.dropGrabbedNode();
-                if (draggingNodeWasSelected && !draggingNodeMoved) {
-                    session.startNewChain();
-                }
-            }
-            draggingNodeId = null;
-            draggingNodeWasSelected = false;
-            draggingNodeMoved = false;
-            draggingNodeUndoPushed = false;
-            return true;
         }
         if (isPanning && button == panButton) {
             int releasedBtn = panButton;
@@ -1942,43 +1063,11 @@ public class TrackMapScreen extends Screen {
             if (releasedBtn == 1 && !panMoved) {
                 TrackGraphSession session = TrackGraphSession.get();
                 if (toolMode == ToolMode.PEN) {
-                    if (penArcEndPos != null || penDraggingCurve) {
-                        resetPenDrawingState();
-                    } else {
-                        penStartCustomHandleLen = 0.0;
-                        session.startNewChain();
-                    }
+                    penTool.handleRightClick(session);
                 } else if (toolMode == ToolMode.RULER || toolMode == ToolMode.PROTRACTOR) {
                     resetPendingGuidePlacement();
                 } else {
-                    double rawWX = screenToWorldX(mx, my);
-                    double rawWZ = screenToWorldZ(mx, my);
-                    double y = resolvePlacementY(rawWX, rawWZ, session);
-                    double pickRadius = Math.max(1.0, 12.0 / camera.pixelsPerBlock());
-                    TrackNode near = session.findNearestNode(math.vec3d(rawWX, y, rawWZ), pickRadius);
-                    if (near != null) {
-                        session.setSelectedNodeId(near.id);
-                        if (Screen.hasShiftDown()) {
-                            session.deleteSelectedNode();
-                        }
-                    } else {
-                        MeasureGuideStore.HandleHit gh = MeasureGuideStore.get().findHandleHit(math.vec3d(rawWX, y, rawWZ), pickRadius);
-                        if (gh != null) {
-                            if (gh.kind() == MeasureGuideStore.HandleKind.RULER_A
-                                    || gh.kind() == MeasureGuideStore.HandleKind.RULER_B
-                                    || gh.kind() == MeasureGuideStore.HandleKind.RULER_BODY) {
-                                if (MeasureGuideStore.get().removeRuler(gh.id())) {
-                                    showToast("Removed scale guide #" + gh.id());
-                                }
-                            } else {
-                                if (MeasureGuideStore.get().removeProtractor(gh.id())) {
-                                    showToast("Removed angle guide #" + gh.id());
-                                }
-                            }
-                        } else {
-                            session.startNewChain();
-                        }
-                    }
+                    selectTool.handleRightClickOnMap(session, mx, my);
                 }
             }
             return true;
@@ -2094,7 +1183,7 @@ public class TrackMapScreen extends Screen {
         Minecraft.getInstance().setScreen(this);
     }
 
-    private double resolvePlacementY(double wx, double wz, TrackGraphSession session) {
+    double resolvePlacementY(double wx, double wz, TrackGraphSession session) {
         return switch (elevationMode) {
             case FIXED -> getEffectiveFixedY();
             case CHAIN -> {
@@ -2105,15 +1194,19 @@ public class TrackMapScreen extends Screen {
         };
     }
 
+    double resolveNodeDragY(TrackNode node, double rawWX, double rawWZ) {
+        return switch (elevationMode) {
+            case FIXED -> getEffectiveFixedY();
+            case CHAIN -> node.pos.y();
+            case SURFACE -> sampleSurfaceTrackY(rawWX, rawWZ);
+        };
+    }
+
     double snap(double value) {
         return TrackSnapEngine.snap(value, gridStep);
     }
 
-    private double worldToScreenX(double wx, double wz) { return camera.worldToScreenX(wx, wz); }
-    private double worldToScreenY(double wx, double wz) { return camera.worldToScreenY(wx, wz); }
     private double screenToWorldX(double sx, double sy) { return camera.screenToWorldX(sx, sy); }
     private double screenToWorldZ(double sx, double sy) { return camera.screenToWorldZ(sx, sy); }
-    private double dirToScreenX(double dx, double dz)   { return camera.dirToScreenX(dx, dz); }
-    private double dirToScreenY(double dx, double dz)   { return camera.dirToScreenY(dx, dz); }
 
 }

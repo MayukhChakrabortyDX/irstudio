@@ -63,29 +63,29 @@ final class ToolHoverRenderer {
         if (canHover) {
             double pickRadius = Math.max(1.0, 12.0 / camera.pixelsPerBlock());
 
-            if (screen.draggingNodeId != null) {
-                TrackNode dragged = session.getNode(screen.draggingNodeId);
+            if (screen.selectTool.draggingNodeId != null) {
+                TrackNode dragged = session.getNode(screen.selectTool.draggingNodeId);
                 if (dragged != null) {
                     trackSnap.applySnaps(session, rawWX, rawWZ, dragged.pos.y(), dragged.id, null, true, gridStep);
                     if (showDimensions && camera.pixelsPerBlock() >= 3.0) {
                         trackLayerRenderer.drawTrackSpacingGuide(gg, font, session, dragged.pos, dragged.id, gauge);
                     }
                 }
-                if (screen.weldTarget != null) {
-                    int wx = (int) Math.round(camera.worldToScreenX(screen.weldTarget.pos.x(), screen.weldTarget.pos.z()));
-                    int wz = (int) Math.round(camera.worldToScreenY(screen.weldTarget.pos.x(), screen.weldTarget.pos.z()));
+                if (screen.selectTool.weldTarget != null) {
+                    int wx = (int) Math.round(camera.worldToScreenX(screen.selectTool.weldTarget.pos.x(), screen.selectTool.weldTarget.pos.z()));
+                    int wz = (int) Math.round(camera.worldToScreenY(screen.selectTool.weldTarget.pos.x(), screen.selectTool.weldTarget.pos.z()));
                     gg.fill(wx - 7, wz - 7, wx + 8, wz + 8, 0xFF000000);
                     gg.fill(wx - 6, wz - 6, wx + 7, wz + 7, COLOR_WELD);
                     gg.drawString(font, "[WELD]", wx + 10, wz - 4, COLOR_WELD, true);
                 }
-            } else if (screen.draggingHandle == null) {
+            } else if (screen.selectTool.draggingHandle == null) {
                 if (screen.toolMode == TrackMapScreen.ToolMode.SELECT) {
                     TrackGraphSession.HandleHit nearHandle = session.findNearestHandle(rawWorld, pickRadius);
                     if (nearHandle != null) {
                         int hx = (int) Math.round(camera.worldToScreenX(nearHandle.handlePos().x(), nearHandle.handlePos().z()));
                         int hz = (int) Math.round(camera.worldToScreenY(nearHandle.handlePos().x(), nearHandle.handlePos().z()));
                         gg.drawString(font, "HANDLE", hx + 8, hz - 4, COLOR_HANDLE, true);
-                    } else if (!screen.isGroupDragging && !screen.isBoxSelecting) {
+                    } else if (!screen.selectTool.isGroupDragging && !screen.selectTool.isBoxSelecting) {
                         TrackNode hoverNode = session.findNearestNode(rawWorld, pickRadius);
                         if (hoverNode != null) {
                             int hx = (int) Math.round(camera.worldToScreenX(hoverNode.pos.x(), hoverNode.pos.z()));
@@ -124,47 +124,47 @@ final class ToolHoverRenderer {
         GuideSnapEngine.ProtractorArmSnap guidePreviewArm = null;
         GuideSnapEngine.EdgeArcCenterPreview edgeCenterPreview = null;
         if (canHover) {
-            if (screen.draggingGuide != null) {
+            if (screen.guideTool.draggingGuide != null) {
                 MeasureGuideStore store = MeasureGuideStore.get();
-                switch (screen.draggingGuide.kind()) {
+                switch (screen.guideTool.draggingGuide.kind()) {
                     case RULER_A -> {
-                        MeasureGuideStore.MeasureRuler r = store.getRuler(screen.draggingGuide.id());
+                        MeasureGuideStore.MeasureRuler r = store.getRuler(screen.guideTool.draggingGuide.id());
                         if (r != null) {
                             guidePreviewWorld = guideSnap.snapGuidePoint(session, rawWX, rawWZ, r.a.y(),
-                                    new TrackNode(-1, r.b, 0f, TrackNode.NodeKind.ENDPOINT), screen.draggingGuide, true, gridStep);
+                                    new TrackNode(-1, r.b, 0f, TrackNode.NodeKind.ENDPOINT), screen.guideTool.draggingGuide, true, gridStep);
                         }
                     }
                     case RULER_B -> {
-                        MeasureGuideStore.MeasureRuler r = store.getRuler(screen.draggingGuide.id());
+                        MeasureGuideStore.MeasureRuler r = store.getRuler(screen.guideTool.draggingGuide.id());
                         if (r != null) {
                             guidePreviewWorld = guideSnap.snapGuidePoint(session, rawWX, rawWZ, r.b.y(),
-                                    new TrackNode(-1, r.a, 0f, TrackNode.NodeKind.ENDPOINT), screen.draggingGuide, true, gridStep);
+                                    new TrackNode(-1, r.a, 0f, TrackNode.NodeKind.ENDPOINT), screen.guideTool.draggingGuide, true, gridStep);
                         }
                     }
                     case PROTRACTOR_CENTER -> {
-                        MeasureGuideStore.MeasureProtractor p = store.getProtractor(screen.draggingGuide.id());
+                        MeasureGuideStore.MeasureProtractor p = store.getProtractor(screen.guideTool.draggingGuide.id());
                         if (p != null && !p.lockBase && !p.lockRay) {
-                            guidePreviewWorld = guideSnap.snapProtractorCenterPoint(session, rawWX, rawWZ, p.center.y(), screen.draggingGuide, true, gridStep);
+                            guidePreviewWorld = guideSnap.snapProtractorCenterPoint(session, rawWX, rawWZ, p.center.y(), screen.guideTool.draggingGuide, true, gridStep);
                         }
                     }
                     case PROTRACTOR_BASE -> {
-                        MeasureGuideStore.MeasureProtractor p = store.getProtractor(screen.draggingGuide.id());
+                        MeasureGuideStore.MeasureProtractor p = store.getProtractor(screen.guideTool.draggingGuide.id());
                         if (p != null) {
-                            guideSnap.snapProtractorArm(session, p.center, rawWX, rawWZ, null, screen.draggingGuide, true);
+                            guideSnap.snapProtractorArm(session, p.center, rawWX, rawWZ, null, screen.guideTool.draggingGuide, true);
                         }
                     }
                     case PROTRACTOR_RAY -> {
-                        MeasureGuideStore.MeasureProtractor p = store.getProtractor(screen.draggingGuide.id());
+                        MeasureGuideStore.MeasureProtractor p = store.getProtractor(screen.guideTool.draggingGuide.id());
                         if (p != null) {
-                            guideSnap.snapProtractorArm(session, p.center, rawWX, rawWZ, p.baseYaw, screen.draggingGuide, true);
+                            guideSnap.snapProtractorArm(session, p.center, rawWX, rawWZ, p.baseYaw, screen.guideTool.draggingGuide, true);
                         }
                     }
                     default -> {
                     }
                 }
             } else if (screen.toolMode == TrackMapScreen.ToolMode.RULER) {
-                TrackNode anchor = (screen.pendingRulerStart != null)
-                        ? new TrackNode(-1, screen.pendingRulerStart, 0f, TrackNode.NodeKind.ENDPOINT)
+                TrackNode anchor = (screen.guideTool.pendingRulerStart != null)
+                        ? new TrackNode(-1, screen.guideTool.pendingRulerStart, 0f, TrackNode.NodeKind.ENDPOINT)
                         : null;
                 guidePreviewWorld = guideSnap.snapGuidePoint(session, rawWX, rawWZ, baseY, anchor, null, true, gridStep);
                 int gsx = (int) Math.round(camera.worldToScreenX(guidePreviewWorld.x(), guidePreviewWorld.z()));
@@ -172,26 +172,26 @@ final class ToolHoverRenderer {
                 gg.fill(gsx - 5, gsy, gsx + 6, gsy + 1, 0xCCFFEE88);
                 gg.fill(gsx, gsy - 5, gsx + 1, gsy + 6, 0xCCFFEE88);
             } else if (screen.toolMode == TrackMapScreen.ToolMode.PROTRACTOR) {
-                if (screen.angleMode == TrackMapScreen.AngleMode.EDGE_ARC && screen.pendingProtCenter == null) {
-                    if (screen.pendingEdgeArcStart == null) {
+                if (screen.angleMode == TrackMapScreen.AngleMode.EDGE_ARC && screen.guideTool.pendingProtCenter == null) {
+                    if (screen.guideTool.pendingEdgeArcStart == null) {
                         guidePreviewWorld = guideSnap.snapGuidePoint(session, rawWX, rawWZ, baseY, null, null, true, gridStep);
                         int gsx = (int) Math.round(camera.worldToScreenX(guidePreviewWorld.x(), guidePreviewWorld.z()));
                         int gsy = (int) Math.round(camera.worldToScreenY(guidePreviewWorld.x(), guidePreviewWorld.z()));
                         gg.fill(gsx - 5, gsy, gsx + 6, gsy + 1, 0xCCFFFF88);
                         gg.fill(gsx, gsy - 5, gsx + 1, gsy + 6, 0xCCFFFF88);
                     } else {
-                        edgeCenterPreview = guideSnap.computeEdgeArcCenter(session, screen.pendingEdgeArcStart, screen.pendingEdgeArcTrackYaw, rawWX, rawWZ, true, gridStep);
+                        edgeCenterPreview = guideSnap.computeEdgeArcCenter(session, screen.guideTool.pendingEdgeArcStart, screen.guideTool.pendingEdgeArcTrackYaw, rawWX, rawWZ, true, gridStep);
                         guidePreviewWorld = edgeCenterPreview.center();
                     }
-                } else if (screen.pendingProtCenter == null) {
+                } else if (screen.guideTool.pendingProtCenter == null) {
                     guidePreviewWorld = guideSnap.snapProtractorCenterPoint(session, rawWX, rawWZ, baseY, null, true, gridStep);
                     int gsx = (int) Math.round(camera.worldToScreenX(guidePreviewWorld.x(), guidePreviewWorld.z()));
                     int gsy = (int) Math.round(camera.worldToScreenY(guidePreviewWorld.x(), guidePreviewWorld.z()));
                     gg.fill(gsx - 5, gsy, gsx + 6, gsy + 1, 0xCC88FFEE);
                     gg.fill(gsx, gsy - 5, gsx + 1, gsy + 6, 0xCC88FFEE);
                 } else {
-                    guidePreviewArm = guideSnap.snapProtractorArm(session, screen.pendingProtCenter, rawWX, rawWZ, screen.pendingProtBaseYaw, null, true);
-                    guidePreviewWorld = screen.pendingProtCenter.add(math.fromYaw(guidePreviewArm.radius(), guidePreviewArm.yaw()));
+                    guidePreviewArm = guideSnap.snapProtractorArm(session, screen.guideTool.pendingProtCenter, rawWX, rawWZ, screen.guideTool.pendingProtBaseYaw, null, true);
+                    guidePreviewWorld = screen.guideTool.pendingProtCenter.add(math.fromYaw(guidePreviewArm.radius(), guidePreviewArm.yaw()));
                 }
             }
         }
@@ -207,13 +207,13 @@ final class ToolHoverRenderer {
             double pickRadius, double gauge, double gaugeScale, boolean showDimensions
     ) {
         List<IVec3d> activeProfilePts = null;
-        if (screen.penDraggingCurve && screen.penCurveTargetPos != null) {
-            if (screen.penDragIsNewStart) {
-                int sx = (int) Math.round(camera.worldToScreenX(screen.penCurveTargetPos.x(), screen.penCurveTargetPos.z()));
-                int sz = (int) Math.round(camera.worldToScreenY(screen.penCurveTargetPos.x(), screen.penCurveTargetPos.z()));
-                if (screen.penCurveDragged && screen.penCurveDragHandleLen >= 0.5) {
-                    IVec3d hFwd = screen.penCurveTargetPos.add(math.fromYaw(screen.penCurveDragHandleLen, screen.penCurveDragYaw));
-                    IVec3d hBack = screen.penCurveTargetPos.add(math.fromYaw(screen.penCurveDragHandleLen, TrackNode.normalizeYaw(screen.penCurveDragYaw + 180f)));
+        if (screen.penTool.penDraggingCurve && screen.penTool.penCurveTargetPos != null) {
+            if (screen.penTool.penDragIsNewStart) {
+                int sx = (int) Math.round(camera.worldToScreenX(screen.penTool.penCurveTargetPos.x(), screen.penTool.penCurveTargetPos.z()));
+                int sz = (int) Math.round(camera.worldToScreenY(screen.penTool.penCurveTargetPos.x(), screen.penTool.penCurveTargetPos.z()));
+                if (screen.penTool.penCurveDragged && screen.penTool.penCurveDragHandleLen >= 0.5) {
+                    IVec3d hFwd = screen.penTool.penCurveTargetPos.add(math.fromYaw(screen.penTool.penCurveDragHandleLen, screen.penTool.penCurveDragYaw));
+                    IVec3d hBack = screen.penTool.penCurveTargetPos.add(math.fromYaw(screen.penTool.penCurveDragHandleLen, TrackNode.normalizeYaw(screen.penTool.penCurveDragYaw + 180f)));
                     double hx = camera.worldToScreenX(hFwd.x(), hFwd.z());
                     double hz = camera.worldToScreenY(hFwd.x(), hFwd.z());
                     double bx = camera.worldToScreenX(hBack.x(), hBack.z());
@@ -228,26 +228,26 @@ final class ToolHoverRenderer {
                 gg.fill(sx - 5, sz - 5, sx + 6, sz + 6, 0xFF000000);
                 gg.fill(sx - 3, sz - 3, sx + 4, sz + 4, COLOR_NODE_SELECTED);
                 if (showDimensions) {
-                    draw2d.drawDimensionPill(gg, font, screen.penCurveTargetPos,
-                            String.format("START ∠%.0f° H:%.1fm", screen.penCurveDragYaw, screen.penCurveDragHandleLen),
+                    draw2d.drawDimensionPill(gg, font, screen.penTool.penCurveTargetPos,
+                            String.format("START ∠%.0f° H:%.1fm", screen.penTool.penCurveDragYaw, screen.penTool.penCurveDragHandleLen),
                             COLOR_RUBBER_BAND);
                 }
             } else {
                 TrackNode sel = session.getNode(session.getSelectedNodeId());
-                if (sel != null && sel.pos.distanceTo(screen.penCurveTargetPos) >= 1.0) {
-                    int portA = TrackGraphSession.portForDirection(math, sel.yaw, screen.penCurveTargetPos.subtract(sel.pos));
+                if (sel != null && sel.pos.distanceTo(screen.penTool.penCurveTargetPos) >= 1.0) {
+                    int portA = TrackGraphSession.portForDirection(math, sel.yaw, screen.penTool.penCurveTargetPos.subtract(sel.pos));
                     float depYawA = (portA >= 0) ? sel.yaw : TrackNode.normalizeYaw(sel.yaw + 180f);
-                    float endYaw = screen.penCurveDragged ? screen.penCurveDragYaw : math.toYaw(screen.penCurveTargetPos.subtract(sel.pos));
+                    float endYaw = screen.penTool.penCurveDragged ? screen.penTool.penCurveDragYaw : math.toYaw(screen.penTool.penCurveTargetPos.subtract(sel.pos));
                     float endBack = TrackNode.normalizeYaw(endYaw + 180f);
-                    double hA = screen.penStartCustomHandleLen;
-                    double hB = screen.penCurveDragged ? screen.penCurveDragHandleLen : 0.0;
-                    List<IVec3d> previewPts = curveMath.sampleCubic(session, sel.pos, depYawA, screen.penCurveTargetPos, endBack, hA, hB);
+                    double hA = screen.penTool.penStartCustomHandleLen;
+                    double hB = screen.penTool.penCurveDragged ? screen.penTool.penCurveDragHandleLen : 0.0;
+                    List<IVec3d> previewPts = curveMath.sampleCubic(session, sel.pos, depYawA, screen.penTool.penCurveTargetPos, endBack, hA, hB);
                     trackLayerRenderer.drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, screenWidth, mapTop, mapBottom, true);
                     activeProfilePts = previewPts;
 
-                    if (screen.penCurveDragged && screen.penCurveDragHandleLen >= 0.5) {
-                        IVec3d hOut = screen.penCurveTargetPos.add(math.fromYaw(screen.penCurveDragHandleLen, endYaw));
-                        IVec3d hIn = screen.penCurveTargetPos.add(math.fromYaw(screen.penCurveDragHandleLen, endBack));
+                    if (screen.penTool.penCurveDragged && screen.penTool.penCurveDragHandleLen >= 0.5) {
+                        IVec3d hOut = screen.penTool.penCurveTargetPos.add(math.fromYaw(screen.penTool.penCurveDragHandleLen, endYaw));
+                        IVec3d hIn = screen.penTool.penCurveTargetPos.add(math.fromYaw(screen.penTool.penCurveDragHandleLen, endBack));
                         double ox = camera.worldToScreenX(hOut.x(), hOut.z()), oy = camera.worldToScreenY(hOut.x(), hOut.z());
                         double ix = camera.worldToScreenX(hIn.x(), hIn.z()), iy = camera.worldToScreenY(hIn.x(), hIn.z());
                         draw2d.drawLine(gg, ix, iy, ox, oy, 0xCCFFFFFF, 1);
@@ -268,12 +268,12 @@ final class ToolHoverRenderer {
                     }
                 }
             }
-        } else if (screen.penMode == TrackMapScreen.PenMode.ARC && screen.penArcEndPos != null && session.getSelectedNodeId() != null) {
+        } else if (screen.penMode == TrackMapScreen.PenMode.ARC && screen.penTool.penArcEndPos != null && session.getSelectedNodeId() != null) {
             TrackNode sel = session.getNode(session.getSelectedNodeId());
             if (sel != null) {
-                TrackGraphSession.ThreePointArcSolution sol = TrackGraphSession.solveThreePointArc(math, sel.pos, hoverWorld, screen.penArcEndPos);
+                TrackGraphSession.ThreePointArcSolution sol = TrackGraphSession.solveThreePointArc(math, sel.pos, hoverWorld, screen.penTool.penArcEndPos);
                 if (sol != null) {
-                    List<IVec3d> previewPts = curveMath.sampleThreePointArcPts(sel.pos, screen.penArcEndPos, sol, session);
+                    List<IVec3d> previewPts = curveMath.sampleThreePointArcPts(sel.pos, screen.penTool.penArcEndPos, sol, session);
                     trackLayerRenderer.drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, screenWidth, mapTop, mapBottom, true);
                     activeProfilePts = previewPts;
 
@@ -281,7 +281,7 @@ final class ToolHoverRenderer {
                         double cx = camera.worldToScreenX(sol.center().x(), sol.center().z());
                         double cy = camera.worldToScreenY(sol.center().x(), sol.center().z());
                         draw2d.drawLine(gg, cx, cy, camera.worldToScreenX(sel.pos.x(), sel.pos.z()), camera.worldToScreenY(sel.pos.x(), sel.pos.z()), 0x77FFE066, 1);
-                        draw2d.drawLine(gg, cx, cy, camera.worldToScreenX(screen.penArcEndPos.x(), screen.penArcEndPos.z()), camera.worldToScreenY(screen.penArcEndPos.x(), screen.penArcEndPos.z()), 0x77FFE066, 1);
+                        draw2d.drawLine(gg, cx, cy, camera.worldToScreenX(screen.penTool.penArcEndPos.x(), screen.penTool.penArcEndPos.z()), camera.worldToScreenY(screen.penTool.penArcEndPos.x(), screen.penTool.penArcEndPos.z()), 0x77FFE066, 1);
                         int icx = (int) Math.round(cx), icy = (int) Math.round(cy);
                         gg.fill(icx - 4, icy, icx + 5, icy + 1, 0xDDFFE066);
                         gg.fill(icx, icy - 4, icx + 1, icy + 5, 0xDDFFE066);
@@ -294,15 +294,15 @@ final class ToolHoverRenderer {
                         draw2d.drawDimensionPill(gg, font, pm.midPoint(), label, col);
                     }
                 } else {
-                    List<IVec3d> chordPts = List.of(sel.pos, screen.penArcEndPos);
+                    List<IVec3d> chordPts = List.of(sel.pos, screen.penTool.penArcEndPos);
                     trackLayerRenderer.drawRealisticTrack(gg, chordPts, COLOR_RUBBER_BAND, gauge, gaugeScale, screenWidth, mapTop, mapBottom, true);
                     if (showDimensions) {
-                        IVec3d mid = sel.pos.add(screen.penArcEndPos).scale(0.5);
+                        IVec3d mid = sel.pos.add(screen.penTool.penArcEndPos).scale(0.5);
                         draw2d.drawDimensionPill(gg, font, mid, "Move off chord to bend arc", COLOR_RUBBER_BAND);
                     }
                 }
-                int ex = (int) Math.round(camera.worldToScreenX(screen.penArcEndPos.x(), screen.penArcEndPos.z()));
-                int ez = (int) Math.round(camera.worldToScreenY(screen.penArcEndPos.x(), screen.penArcEndPos.z()));
+                int ex = (int) Math.round(camera.worldToScreenX(screen.penTool.penArcEndPos.x(), screen.penTool.penArcEndPos.z()));
+                int ez = (int) Math.round(camera.worldToScreenY(screen.penTool.penArcEndPos.x(), screen.penTool.penArcEndPos.z()));
                 gg.fill(ex - 4, ez - 4, ex + 5, ez + 5, 0xFF000000);
                 gg.fill(ex - 2, ez - 2, ex + 3, ez + 3, COLOR_RUBBER_BAND);
             }
@@ -344,7 +344,7 @@ final class ToolHoverRenderer {
     ) {
         switch (screen.penMode) {
             case STRAIGHT -> {
-                IVec3d target = screen.computeStraightTarget(sel, rawWX, rawWZ, baseY, session);
+                IVec3d target = screen.penTool.computeStraightTarget(sel, rawWX, rawWZ, baseY, session);
                 if (sel.pos.distanceTo(target) >= 1.0) {
                     List<IVec3d> previewPts = List.of(sel.pos, target);
                     trackLayerRenderer.drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, screenWidth, mapTop, mapBottom, true);
@@ -416,7 +416,7 @@ final class ToolHoverRenderer {
                     }
                     float endYaw = math.toYaw(hoverWorld.subtract(sel.pos));
                     List<IVec3d> previewPts = curveMath.sampleCubic(session, sel.pos, depYawA, hoverWorld,
-                            TrackNode.normalizeYaw(endYaw + 180f), screen.penStartCustomHandleLen, 0.0);
+                            TrackNode.normalizeYaw(endYaw + 180f), screen.penTool.penStartCustomHandleLen, 0.0);
                     trackLayerRenderer.drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, screenWidth, mapTop, mapBottom, true);
                     if (showDimensions) {
                         TrackCurveMath.CurveMetrics pm = curveMath.computeMetrics(previewPts);
