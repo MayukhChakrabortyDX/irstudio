@@ -1183,6 +1183,11 @@ public class TrackMapScreen implements IScreen {
         return host.superKeyPressed(keyCode, scanCode, modifiers);
     }
 
+    @Override
+    public boolean charTyped(char codePoint, int modifiers) {
+        return host != null && host.superCharTyped(codePoint, modifiers);
+    }
+
     public void straightenSelectedWithToast() {
         TrackGraphSession.StraightenResult res = TrackGraphSession.get().straightenSelectedPath();
         showToast(res.message());

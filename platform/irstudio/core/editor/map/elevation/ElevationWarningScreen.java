@@ -272,6 +272,26 @@ public class ElevationWarningScreen implements IScreen {
     }
 
     @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        return host != null && host.superMouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        return host != null && host.superMouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        return host != null && host.superMouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        return host != null && host.superMouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == GuiKey.KEY_ESCAPE) {
             gui.setScreen(parent);
@@ -279,5 +299,20 @@ public class ElevationWarningScreen implements IScreen {
         }
         // Deliberately do NOT confirm on Enter so double-tapping Enter cannot bypass confirmation.
         return host.superKeyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        return host != null && host.superKeyReleased(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char codePoint, int modifiers) {
+        return host != null && host.superCharTyped(codePoint, modifiers);
+    }
+
+    @Override
+    public void onClose() {
+        gui.setScreen(parent);
     }
 }

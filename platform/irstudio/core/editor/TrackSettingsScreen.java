@@ -734,6 +734,16 @@ public class TrackSettingsScreen implements IScreen {
     }
 
     @Override
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        return host != null && host.superKeyReleased(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char codePoint, int modifiers) {
+        return host != null && host.superCharTyped(codePoint, modifiers);
+    }
+
+    @Override
     public void onClose() {
         gui.setScreen(parentScreen);
     }
