@@ -15,13 +15,14 @@ import irstudio.core.graph.GraphCompiler;
 import irstudio.core.graph.TrackEdge;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
-import irstudio.core.graph.TrackPresets;
 import irstudio.core.net.CommitGraphPacket;
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
@@ -124,7 +125,6 @@ public class TrackMapScreen extends Screen {
     private boolean showDimensions = true;
     private int gridStepIndex = 0;
     private double gridStep = GRID_STEPS[0];
-    private int presetRadius = 16;
 
     private Integer draggingNodeId = null;
     private boolean draggingNodeWasSelected = false;
@@ -255,8 +255,6 @@ public class TrackMapScreen extends Screen {
     private Button penSingleBtn;
     private int penBarDivX = -1;
 
-    private boolean presetsOpen = false;
-    private final List<Button> presetWidgets = new ArrayList<>();
     private final List<Button> penModeWidgets = new ArrayList<>();
     private final List<Integer> topBarDividers = new ArrayList<>();
     private final List<Integer> bottomBarDividers = new ArrayList<>();
@@ -265,48 +263,11 @@ public class TrackMapScreen extends Screen {
     private Button penCurveBtn;
     private Button penSCurveBtn;
     private int penBarX0, penBarY0, penBarW, penBarH;
-    private final List<Button> inspectorWidgets = new ArrayList<>();
-    private final List<Button> multiInspectorWidgets = new ArrayList<>();
-    private Button inspSmoothBtn;
-    private Button inspFitArcBtn;
-    private Button inspHApplyBtn;
-    private Button inspPromoteBtn;
-    private Button multiPasteBtn;
-    private EditBox yawInput;
-    private EditBox yInput;
-    private EditBox handleInput;
-    private EditBox multiYInput;
-    private EditBox radiusInput;
-    private int lastInspNodeId = -1;
-    private float lastInspYaw = Float.NaN;
-    private double lastInspY = Double.NaN;
-    private double lastInspHandle = Double.NaN;
-    private double lastMultiY = Double.NaN;
-    private int lastMultiCount = -1;
     private int bottomToolsX0;
-    private int popX0, popY0, popW, popH;
-    private int popRLabelX, popRLabelY, popMUnitX, popDivY, popSec1Y, popSec2Y;
     private Button delSelGuideBtn;
     private Button clearScaleGuidesBtn;
     private Button clearAngleGuidesBtn;
     private Button clearAllGuidesBtn;
-    private final List<Button> guideInspectorWidgets = new ArrayList<>();
-    private EditBox guideVal1Input;
-    private EditBox guideVal2Input;
-    private Button guideNudge1A, guideNudge1B, guideNudge1C, guideNudge1D;
-    private Button guideNudge2A, guideNudge2B, guideNudge2C;
-    private Button guideLock1Btn;
-    private Button guideLock2Btn;
-    private Button guideDeleteBtn;
-    private int guideCardX0, guideCardY0, guideCardW, guideCardH;
-    private int guideDiv1Y, guideSec1Y, guideDiv2Y, guideSec2Y;
-    private int lastGuideKey = 0;
-    private double lastGuideVal1 = Double.NaN;
-    private double lastGuideVal2 = Double.NaN;
-    private int inspX0, inspY0, inspW, inspH;
-    private int inspDiv1Y, inspSec1Y, inspDiv2Y, inspSec2Y;
-    private int multiInspX0, multiInspY0, multiInspW, multiInspH;
-    private int multiDiv1Y, multiSec1Y, multiDiv2Y, multiSec2Y;
 
     private final IMathAdapter math;
     private final TrackGraphSession session;
@@ -323,6 +284,10 @@ public class TrackMapScreen extends Screen {
     private final TrackLayerRenderer trackLayerRenderer;
     private final MeasureGuideRenderer measureGuideRenderer;
     private final SnapOverlayRenderer snapOverlayRenderer;
+    private final PresetsPopoverUi presetsUi;
+    private final SingleNodeInspectorUi singleInspUi;
+    private final MultiNodeInspectorUi multiInspUi;
+    private final GuideInspectorUi guideInspUi;
 
     public TrackMapScreen(IMathAdapter math) {
         this(math, TrackGraphSession.get(), MeasureGuideStore.get());
@@ -344,9 +309,57 @@ public class TrackMapScreen extends Screen {
         this.trackLayerRenderer = new TrackLayerRenderer(this.math, this.camera, this.draw2d, this.geomCache);
         this.measureGuideRenderer = new MeasureGuideRenderer(this.math, this.camera, this.draw2d);
         this.snapOverlayRenderer = new SnapOverlayRenderer(this.math, this.camera, this.draw2d, this.trackSnap);
+        this.presetsUi = new PresetsPopoverUi(this);
+        this.singleInspUi = new SingleNodeInspectorUi(this);
+        this.multiInspUi = new MultiNodeInspectorUi(this);
+        this.guideInspUi = new GuideInspectorUi(this);
         this.groupDragLastDelta = this.math.vec3dZero();
         centerOnPlayer();
         MapRegionCache.get().markLoadedChunksForRefresh();
+    }
+
+    <T extends GuiEventListener & Renderable & NarratableEntry> T addUiWidget(T widget) {
+        return addRenderableWidget(widget);
+    }
+
+    MapCamera camera() {
+        return camera;
+    }
+
+    double gridStep() {
+        return gridStep;
+    }
+
+    void setSelectTool() {
+        setToolMode(ToolMode.SELECT);
+    }
+
+    void onPresetsToggled(boolean open) {
+        if (open && openTopMenu != TopMenu.NONE) {
+            setOpenTopMenu(TopMenu.NONE);
+        }
+        if (presetsBtn != null) {
+            presetsBtn.setMessage(Component.literal(open ? "Presets ▴" : "Presets ▾"));
+        }
+        syncPenModeWidgets();
+        syncAngleModeWidgets();
+    }
+
+    void onFixedYEdited(double clamped) {
+        if (elevationMode == ElevationMode.FIXED) {
+            fixedTrackY = clamped;
+            if (flatYButton != null) {
+                flatYButton.setMessage(Component.literal(elevationModeLabel()));
+            }
+        }
+    }
+
+    void invalidateSingleInspectorY() {
+        singleInspUi.invalidateY();
+    }
+
+    void invalidateMultiInspectorY() {
+        multiInspUi.invalidateY();
     }
 
     @Override
@@ -416,7 +429,7 @@ public class TrackMapScreen extends Screen {
     }
 
     private boolean isAngleBarVisible() {
-        return toolMode == ToolMode.PROTRACTOR && !presetsOpen;
+        return toolMode == ToolMode.PROTRACTOR && !presetsUi.isOpen();
     }
 
     private void setAngleMode(AngleMode mode) {
@@ -452,7 +465,7 @@ public class TrackMapScreen extends Screen {
     }
 
     private boolean isPenBarVisible() {
-        return toolMode == ToolMode.PEN && !presetsOpen;
+        return toolMode == ToolMode.PEN && !presetsUi.isOpen();
     }
 
     private void setPenMode(PenMode mode) {
@@ -638,8 +651,7 @@ public class TrackMapScreen extends Screen {
         this.activeHandleSnap = null;
         this.activeHandleOrigin = null;
         this.activeHandleLen = 0.0;
-        this.lastInspYaw = Float.NaN;
-        this.lastInspHandle = Double.NaN;
+        singleInspUi.invalidateY();
     }
 
     private void updateKeyHandleRotate(TrackGraphSession session, double mouseX, double mouseY) {
@@ -750,12 +762,12 @@ public class TrackMapScreen extends Screen {
         syncAngleModeWidgets();
     }
 
-    private void showToast(String msg) {
+    void showToast(String msg) {
         this.toastText = msg;
         this.toastExpireMs = System.currentTimeMillis() + 2500L;
     }
 
-    private void copySelectionWithToast() {
+    void copySelectionWithToast() {
         int n = TrackGraphSession.get().copySelected();
         if (n > 0) {
             showToast("Copied " + n + " node(s) — Ctrl+V to paste");
@@ -764,7 +776,7 @@ public class TrackMapScreen extends Screen {
         }
     }
 
-    private void pasteClipboardAt(boolean atCursor) {
+    void pasteClipboardAt(boolean atCursor) {
         TrackGraphSession session = TrackGraphSession.get();
         double tx;
         double tz;
@@ -786,7 +798,7 @@ public class TrackMapScreen extends Screen {
         }
     }
 
-    private void duplicateSelectionWithToast() {
+    void duplicateSelectionWithToast() {
         TrackGraphSession session = TrackGraphSession.get();
         IVec3d off = screenDeltaToWorld(4.0, 0.0);
         TrackGraphSession.PasteResult res = session.duplicateSelected(off.x(), off.z());
@@ -836,51 +848,14 @@ public class TrackMapScreen extends Screen {
     }
 
     private void setPresetsOpen(boolean open) {
-        if (open && openTopMenu != TopMenu.NONE) {
-            setOpenTopMenu(TopMenu.NONE);
-        }
-        this.presetsOpen = open;
-        for (Button btn : presetWidgets) {
-            btn.visible = open;
-            btn.active = open;
-        }
-        if (radiusInput != null) {
-            radiusInput.visible = open;
-            radiusInput.active = open;
-            radiusInput.setEditable(open);
-            if (!open) {
-                radiusInput.setFocused(false);
-            } else {
-                radiusInput.setValue(String.valueOf(presetRadius));
-            }
-        }
-        if (presetsBtn != null) {
-            presetsBtn.setMessage(Component.literal(open ? "Presets ▴" : "Presets ▾"));
-        }
-        syncPenModeWidgets();
-        syncAngleModeWidgets();
+        presetsUi.setOpen(open);
     }
 
     private void setOpenTopMenu(TopMenu menu) {
         TopMenu target = (menu != null) ? menu : TopMenu.NONE;
         this.openTopMenu = target;
-        if (target != TopMenu.NONE && presetsOpen) {
-            this.presetsOpen = false;
-            for (Button btn : presetWidgets) {
-                btn.visible = false;
-                btn.active = false;
-            }
-            if (radiusInput != null) {
-                radiusInput.visible = false;
-                radiusInput.active = false;
-                radiusInput.setEditable(false);
-                radiusInput.setFocused(false);
-            }
-            if (presetsBtn != null) {
-                presetsBtn.setMessage(Component.literal("Presets ▾"));
-            }
-            syncPenModeWidgets();
-            syncAngleModeWidgets();
+        if (target != TopMenu.NONE && presetsUi.isOpen()) {
+            presetsUi.setOpen(false);
         }
 
         TrackGraphSession session = TrackGraphSession.get();
@@ -974,7 +949,6 @@ public class TrackMapScreen extends Screen {
         //! REFACTOR
 
         StudioGuiScale.applyForScreen(this);
-        presetWidgets.clear();
         penModeWidgets.clear();
         editMenuWidgets.clear();
         viewMenuWidgets.clear();
@@ -1108,7 +1082,7 @@ public class TrackMapScreen extends Screen {
         bottomBarDividers.add(bax + botDivOff);
         bax += botDiv;
 
-        presetsBtn = Button.builder(Component.literal(presetsOpen ? "Presets ▴" : "Presets ▾"), b -> setPresetsOpen(!presetsOpen))
+        presetsBtn = Button.builder(Component.literal(presetsUi.isOpen() ? "Presets ▴" : "Presets ▾"), b -> setPresetsOpen(!presetsUi.isOpen()))
                 .bounds(bax, by, wPresets, h).build();
         addRenderableWidget(presetsBtn);
 
@@ -1183,431 +1157,10 @@ public class TrackMapScreen extends Screen {
         syncAngleModeWidgets();
         updateToolLabels();
 
-        // ===== 3. FLOATING PRESETS POPOVER (above bottom bar, right-aligned over Presets button) =====
-        popW = 296;
-        popH = 114;
-        popX0 = Math.max(4, this.width - popW - 6);
-        popY0 = this.height - BOTTOM_BAR_H - popH - 4;
-        int popIx = popX0 + 8;
-
-        // Section 1 Header: CURVES & ARCS  |  Radius: [-] [16] [+] m
-        popSec1Y = popY0 + 10;
-        int rCtrlY = popY0 + 6;
-        int rCtrlH = 16;
-        int rxEnd = popIx + 280;
-        int mW = this.font.width("m");
-        popMUnitX = rxEnd - mW;
-        int rPlusX = popMUnitX - 2 - 16;
-        int rBoxX = rPlusX - 2 - 36;
-        int rMinusX = rBoxX - 2 - 16;
-        int rLblW = this.font.width("Radius:");
-        popRLabelX = rMinusX - 4 - rLblW;
-        popRLabelY = rCtrlY + 4;
-
-        addPresetWidget(Button.builder(Component.literal("-"), b -> {
-            int step = Screen.hasShiftDown() ? 20 : (presetRadius > 64 ? 16 : 4);
-            presetRadius = Math.max(8, presetRadius - step);
-            if (radiusInput != null) radiusInput.setValue(String.valueOf(presetRadius));
-        }).bounds(rMinusX, rCtrlY, 16, rCtrlH).build());
-
-        radiusInput = new EditBox(this.font, rBoxX, rCtrlY, 36, rCtrlH, Component.literal("Radius"));
-        radiusInput.setMaxLength(4);
-        radiusInput.setValue(String.valueOf(presetRadius));
-        radiusInput.setTextColor(0xFFEAF2FA);
-        radiusInput.setResponder(text -> {
-            if (text == null || text.trim().isEmpty()) {
-                return;
-            }
-            try {
-                int parsed = Integer.parseInt(text.trim());
-                if (parsed >= 8 && parsed <= 300) {
-                    presetRadius = parsed;
-                }
-            } catch (NumberFormatException ignored) {
-            }
-        });
-        addRenderableWidget(radiusInput);
-
-        addPresetWidget(Button.builder(Component.literal("+"), b -> {
-            int step = Screen.hasShiftDown() ? 20 : (presetRadius >= 64 ? 16 : 4);
-            presetRadius = Math.min(300, presetRadius + step);
-            if (radiusInput != null) radiusInput.setValue(String.valueOf(presetRadius));
-        }).bounds(rPlusX, rCtrlY, 16, rCtrlH).build());
-
-        // Row 1: Curves & Arcs (4 flush buttons across 280px)
-        int py1 = popY0 + 25;
-        int px = popIx;
-        addPresetWidget(Button.builder(Component.literal("Circle"), b -> {
-            double cx = snap(camera.centerX());
-            double cz = snap(camera.centerZ());
-            if (TrackPresets.stampCircle(TrackGraphSession.get(), cx, resolvePresetY(cx, cz), cz, presetRadius)) {
-                showToast("Added Circle — drag to position");
-            } else {
-                showToast("Edge limit (" + TrackGraphSession.MAX_EDGES + ") reached — clear or build first");
-            }
-            setToolMode(ToolMode.SELECT);
-            setPresetsOpen(false);
-        }).bounds(px, py1, 68, h).build());
-        px += 70;
-
-        addPresetWidget(Button.builder(Component.literal("Ellipse"), b -> {
-            double cx = snap(camera.centerX());
-            double cz = snap(camera.centerZ());
-            if (TrackPresets.stampEllipse(TrackGraphSession.get(), cx, resolvePresetY(cx, cz), cz, presetRadius * 1.4, presetRadius * 0.85)) {
-                showToast("Added Ellipse — drag to position");
-            } else {
-                showToast("Edge limit (" + TrackGraphSession.MAX_EDGES + ") reached — clear or build first");
-            }
-            setToolMode(ToolMode.SELECT);
-            setPresetsOpen(false);
-        }).bounds(px, py1, 69, h).build());
-        px += 71;
-
-        addPresetWidget(Button.builder(Component.literal("90° Arc"), b -> {
-            double cx = snap(camera.centerX());
-            double cz = snap(camera.centerZ());
-            if (TrackPresets.stampArc(TrackGraphSession.get(), cx, resolvePresetY(cx, cz), cz, presetRadius, 90.0)) {
-                showToast("Added 90° Arc — drag to position");
-            } else {
-                showToast("Edge limit (" + TrackGraphSession.MAX_EDGES + ") reached — clear or build first");
-            }
-            setToolMode(ToolMode.SELECT);
-            setPresetsOpen(false);
-        }).bounds(px, py1, 69, h).build());
-        px += 71;
-
-        addPresetWidget(Button.builder(Component.literal("45° Arc"), b -> {
-            double cx = snap(camera.centerX());
-            double cz = snap(camera.centerZ());
-            if (TrackPresets.stampArc(TrackGraphSession.get(), cx, resolvePresetY(cx, cz), cz, presetRadius, 45.0)) {
-                showToast("Added 45° Arc — drag to position");
-            } else {
-                showToast("Edge limit (" + TrackGraphSession.MAX_EDGES + ") reached — clear or build first");
-            }
-            setToolMode(ToolMode.SELECT);
-            setPresetsOpen(false);
-        }).bounds(px, py1, 68, h).build());
-
-        // Section 2 Header: JUNCTIONS & YARDS
-        popDivY = popY0 + 48;
-        popSec2Y = popY0 + 54;
-
-        // Row 2: Crossovers (2 flush buttons across 280px)
-        int py2 = popY0 + 66;
-        addPresetWidget(Button.builder(Component.literal("Single X-Over"), b -> {
-            double cx = snap(camera.centerX());
-            double cz = snap(camera.centerZ());
-            if (TrackPresets.stampSingleCrossover(TrackGraphSession.get(), cx, resolvePresetY(cx, cz), cz, 6.0, 28.0)) {
-                showToast("Added Single X-Over — drag to position");
-            } else {
-                showToast("Edge limit (" + TrackGraphSession.MAX_EDGES + ") reached — clear or build first");
-            }
-            setToolMode(ToolMode.SELECT);
-            setPresetsOpen(false);
-        }).bounds(popIx, py2, 138, h).build());
-
-        addPresetWidget(Button.builder(Component.literal("Double X-Over"), b -> {
-            double cx = snap(camera.centerX());
-            double cz = snap(camera.centerZ());
-            if (TrackPresets.stampDoubleCrossover(TrackGraphSession.get(), cx, resolvePresetY(cx, cz), cz, 6.0, 32.0)) {
-                showToast("Added Double X-Over — drag to position");
-            } else {
-                showToast("Edge limit (" + TrackGraphSession.MAX_EDGES + ") reached — clear or build first");
-            }
-            setToolMode(ToolMode.SELECT);
-            setPresetsOpen(false);
-        }).bounds(popIx + 142, py2, 138, h).build());
-
-        // Row 3: Crossings & Yards (2 flush buttons across 280px)
-        int py3 = popY0 + 88;
-        addPresetWidget(Button.builder(Component.literal("2-Track Cross"), b -> {
-            double cx = snap(camera.centerX());
-            double cz = snap(camera.centerZ());
-            if (TrackPresets.stampTwoTrackCrossing(TrackGraphSession.get(), cx, resolvePresetY(cx, cz), cz, 5.0, 24.0)) {
-                showToast("Added 2-Track Cross — drag to position");
-            } else {
-                showToast("Edge limit (" + TrackGraphSession.MAX_EDGES + ") reached — clear or build first");
-            }
-            setToolMode(ToolMode.SELECT);
-            setPresetsOpen(false);
-        }).bounds(popIx, py3, 138, h).build());
-
-        addPresetWidget(Button.builder(Component.literal("4-Track Ladder"), b -> {
-            double cx = snap(camera.centerX());
-            double cz = snap(camera.centerZ());
-            if (TrackPresets.stampYardLadder(TrackGraphSession.get(), cx, resolvePresetY(cx, cz), cz, 4, 5.0, 36.0)) {
-                showToast("Added 4-Track Ladder — drag to position");
-            } else {
-                showToast("Edge limit (" + TrackGraphSession.MAX_EDGES + ") reached — clear or build first");
-            }
-            setToolMode(ToolMode.SELECT);
-            setPresetsOpen(false);
-        }).bounds(popIx + 142, py3, 138, h).build());
-
-        setPresetsOpen(presetsOpen);
-
-        // ===== 4. FLOATING SINGLE-NODE INSPECTOR (top-left, sectioned Presets style) =====
-        inspectorWidgets.clear();
-        inspW = 224;
-        inspH = 186;
-        inspX0 = RULER_SIZE + 8;
-        inspY0 = TOP_BAR_H + RULER_SIZE + 8;
-        int ih = 16;
-        int ix = inspX0 + 8;
-        inspDiv1Y = inspY0 + 29;
-        inspSec1Y = inspY0 + 35;
-        int iy1 = inspY0 + 47;
-        int iy2 = inspY0 + 66;
-        int iy3 = inspY0 + 85;
-        inspDiv2Y = inspY0 + 106;
-        inspSec2Y = inspY0 + 112;
-        int iy4 = inspY0 + 124;
-        int iy5 = inspY0 + 143;
-        int iy6 = inspY0 + 162;
-
-        // Row 1: exact Yaw field + quick nudges (flush 208px)
-        yawInput = new EditBox(this.font, ix + 34, iy1, 48, ih, Component.literal("Yaw"));
-        yawInput.setMaxLength(10);
-        yawInput.setValue("0.0");
-        yawInput.setTextColor(0xFFFFFFFF);
-        addRenderableWidget(yawInput);
-        addInspectorWidget(Button.builder(Component.literal("✓"), b -> applyYawInput())
-                .bounds(ix + 84, iy1, 18, ih).build());
-        addInspectorWidget(Button.builder(Component.literal("-5°"), b -> TrackGraphSession.get().rotateSelectedNode(-5f))
-                .bounds(ix + 104, iy1, 25, ih).build());
-        addInspectorWidget(Button.builder(Component.literal("-1°"), b -> TrackGraphSession.get().rotateSelectedNode(-1f))
-                .bounds(ix + 131, iy1, 24, ih).build());
-        addInspectorWidget(Button.builder(Component.literal("+1°"), b -> TrackGraphSession.get().rotateSelectedNode(1f))
-                .bounds(ix + 157, iy1, 24, ih).build());
-        addInspectorWidget(Button.builder(Component.literal("+5°"), b -> TrackGraphSession.get().rotateSelectedNode(5f))
-                .bounds(ix + 183, iy1, 25, ih).build());
-
-        // Row 2: direct elevation Y field (abs like 72 / -10, or relative like +5 / ~-3) + ±1 + Surface (flush 208px)
-        yInput = new EditBox(this.font, ix + 34, iy2, 48, ih, Component.literal("Y"));
-        yInput.setMaxLength(10);
-        yInput.setValue("64.0");
-        yInput.setTextColor(0xFFFFFFFF);
-        addRenderableWidget(yInput);
-        addInspectorWidget(Button.builder(Component.literal("✓"), b -> applyYInput(yInput, false))
-                .bounds(ix + 84, iy2, 18, ih).build());
-        addInspectorWidget(Button.builder(Component.literal("-1"), b -> TrackGraphSession.get().nudgeSelectedNodeY(-1.0))
-                .bounds(ix + 104, iy2, 22, ih).build());
-        addInspectorWidget(Button.builder(Component.literal("+1"), b -> TrackGraphSession.get().nudgeSelectedNodeY(1.0))
-                .bounds(ix + 128, iy2, 22, ih).build());
-        addInspectorWidget(Button.builder(Component.literal("Surface"), b -> snapSelectedToGround())
-                .bounds(ix + 152, iy2, 56, ih).build());
-
-        // Row 3: direct handle length H field + Smooth + Fit Arc (flush 208px)
-        handleInput = new EditBox(this.font, ix + 34, iy3, 48, ih, Component.literal("Handle"));
-        handleInput.setMaxLength(8);
-        handleInput.setValue("");
-        handleInput.setTextColor(0xFFFFFFFF);
-        addRenderableWidget(handleInput);
-        inspHApplyBtn = Button.builder(Component.literal("✓"), b -> applyHandleInput())
-                .bounds(ix + 84, iy3, 18, ih).build();
-        addInspectorWidget(inspHApplyBtn);
-        inspSmoothBtn = Button.builder(Component.literal("Smooth"), b -> TrackGraphSession.get().smoothSelectedNode())
-                .bounds(ix + 104, iy3, 51, ih).build();
-        addInspectorWidget(inspSmoothBtn);
-        inspFitArcBtn = Button.builder(Component.literal("Fit Arc"), b -> {
-            if (TrackGraphSession.get().fitArcToSelectedEdge()) {
-                showToast("Fitted constant-radius circular arc");
-            }
-        }).bounds(ix + 157, iy3, 51, ih).build();
-        addInspectorWidget(inspFitArcBtn);
-
-        // Row 4: angle & grid snaps (flush 208px)
-        addInspectorWidget(Button.builder(Component.literal("Snap 15°"), b -> TrackGraphSession.get().snapSelectedNodeYaw(15f))
-                .bounds(ix, iy4, 68, ih).build());
-        addInspectorWidget(Button.builder(Component.literal("Snap 45°"), b -> TrackGraphSession.get().snapSelectedNodeYaw(45f))
-                .bounds(ix + 70, iy4, 68, ih).build());
-        addInspectorWidget(Button.builder(Component.literal("Snap Grid"), b -> {
-            double step = gridStep > 0.0 ? gridStep : 1.0;
-            if (TrackGraphSession.get().snapSelectedToGrid(step)) {
-                showToast(String.format("Snapped node to %.1fm grid", step));
-            }
-        }).bounds(ix + 140, iy4, 68, ih).build());
-
-        // Row 5: switch / lock Y (flush 208px)
-        inspPromoteBtn = Button.builder(Component.literal("+Switch"), b -> TrackGraphSession.get().promoteSelectedNodeToSwitch())
-                .bounds(ix, iy5, 102, ih).build();
-        addInspectorWidget(inspPromoteBtn);
-        addInspectorWidget(Button.builder(Component.literal("Lock Y Here"), b -> {
-            TrackNode sel = TrackGraphSession.get().getNode(TrackGraphSession.get().getSelectedNodeId());
-            if (sel != null) {
-                lockFixedYAt(sel.pos.y(), Screen.hasShiftDown());
-            }
-        }).bounds(ix + 106, iy5, 102, ih).build());
-
-        // Row 6: snap all / delete (flush 208px)
-        addInspectorWidget(Button.builder(Component.literal("All → Surf"), b -> snapAllToSurface())
-                .bounds(ix, iy6, 102, ih).build());
-        addInspectorWidget(Button.builder(Component.literal("Delete"), b -> TrackGraphSession.get().deleteSelectedNode())
-                .bounds(ix + 106, iy6, 102, ih).build());
-
-        // ===== 4b. FLOATING FULL-STRUCTURE INSPECTOR (top-right, sectioned Presets style) =====
-        multiInspectorWidgets.clear();
-        multiInspW = 224;
-        multiInspH = 167;
-        multiInspX0 = this.width - multiInspW - 8;
-        multiInspY0 = TOP_BAR_H + RULER_SIZE + 8;
-        int mix = multiInspX0 + 8;
-        multiDiv1Y = multiInspY0 + 29;
-        multiSec1Y = multiInspY0 + 35;
-        int miy1 = multiInspY0 + 47;
-        int miy2 = multiInspY0 + 66;
-        multiDiv2Y = multiInspY0 + 87;
-        multiSec2Y = multiInspY0 + 93;
-        int miy3 = multiInspY0 + 105;
-        int miy4 = multiInspY0 + 124;
-        int miy5 = multiInspY0 + 143;
-
-        // Row 1: direct elevation Y field (levels all selected nodes, or +N / ~-N shifts) + ±1 + Surface (flush 208px)
-        multiYInput = new EditBox(this.font, mix + 34, miy1, 48, ih, Component.literal("Multi Y"));
-        multiYInput.setMaxLength(10);
-        multiYInput.setValue("64.0");
-        multiYInput.setTextColor(0xFFFFFFFF);
-        addRenderableWidget(multiYInput);
-        addMultiInspectorWidget(Button.builder(Component.literal("✓"), b -> applyYInput(multiYInput, true))
-                .bounds(mix + 84, miy1, 18, ih).build());
-        addMultiInspectorWidget(Button.builder(Component.literal("-1"), b -> TrackGraphSession.get().nudgeSelectedNodeY(-1.0))
-                .bounds(mix + 104, miy1, 22, ih).build());
-        addMultiInspectorWidget(Button.builder(Component.literal("+1"), b -> TrackGraphSession.get().nudgeSelectedNodeY(1.0))
-                .bounds(mix + 128, miy1, 22, ih).build());
-        addMultiInspectorWidget(Button.builder(Component.literal("Surface"), b -> snapSelectedToGround())
-                .bounds(mix + 152, miy1, 56, ih).build());
-
-        // Row 2: lock Y / snap all to surface (flush 208px)
-        addMultiInspectorWidget(Button.builder(Component.literal("Lock Y Here"), b -> {
-            TrackGraphSession s = TrackGraphSession.get();
-            double sumY = 0.0;
-            int cnt = 0;
-            for (int id : s.getSelectedNodeIds()) {
-                TrackNode n = s.getNode(id);
-                if (n != null) {
-                    sumY += n.pos.y();
-                    cnt++;
-                }
-            }
-            if (cnt > 0) {
-                double avgY = sumY / cnt;
-                boolean shift = Screen.hasShiftDown();
-                if (!shift) {
-                    s.setSelectedNodeY(avgY);
-                }
-                lockFixedYAt(avgY, shift);
-            }
-        }).bounds(mix, miy2, 102, ih).build());
-        addMultiInspectorWidget(Button.builder(Component.literal("All → Surf"), b -> snapAllToSurface())
-                .bounds(mix + 106, miy2, 102, ih).build());
-
-        // Row 3: straighten / snap grid (flush 208px)
-        addMultiInspectorWidget(Button.builder(Component.literal("Straighten"), b -> straightenSelectedWithToast())
-                .bounds(mix, miy3, 102, ih).build());
-        addMultiInspectorWidget(Button.builder(Component.literal("Snap Grid"), b -> {
-            double step = gridStep > 0.0 ? gridStep : 1.0;
-            if (TrackGraphSession.get().snapSelectedToGrid(step)) {
-                showToast(String.format("Snapped selection to %.1fm grid", step));
-            }
-        }).bounds(mix + 106, miy3, 102, ih).build());
-
-        // Row 4: copy / dup / rotate (flush 208px)
-        addMultiInspectorWidget(Button.builder(Component.literal("Copy"), b -> copySelectionWithToast())
-                .bounds(mix, miy4, 42, ih).build());
-        addMultiInspectorWidget(Button.builder(Component.literal("Dup"), b -> duplicateSelectionWithToast())
-                .bounds(mix + 44, miy4, 38, ih).build());
-        addMultiInspectorWidget(Button.builder(Component.literal("-15°"), b -> TrackGraphSession.get().rotateSelectedNode(-15f))
-                .bounds(mix + 84, miy4, 40, ih).build());
-        addMultiInspectorWidget(Button.builder(Component.literal("+15°"), b -> TrackGraphSession.get().rotateSelectedNode(15f))
-                .bounds(mix + 126, miy4, 40, ih).build());
-        addMultiInspectorWidget(Button.builder(Component.literal("90°"), b -> TrackGraphSession.get().rotateSelectedNode(90f))
-                .bounds(mix + 168, miy4, 40, ih).build());
-
-        // Row 5: paste / delete (flush 208px)
-        multiPasteBtn = Button.builder(Component.literal("Paste"), b -> pasteClipboardAt(false))
-                .bounds(mix, miy5, 102, ih).build();
-        addMultiInspectorWidget(multiPasteBtn);
-        addMultiInspectorWidget(Button.builder(Component.literal("Delete"), b -> TrackGraphSession.get().deleteSelectedNode())
-                .bounds(mix + 106, miy5, 102, ih).build());
-
-        // ===== 4c. SELECTED GUIDE INSPECTOR (bottom-right, sectioned Presets style) =====
-        guideInspectorWidgets.clear();
-        guideCardW = 224;
-        guideCardH = 148;
-        guideCardX0 = this.width - guideCardW - 8;
-        guideCardY0 = this.height - BOTTOM_BAR_H - guideCardH - 6;
-        int gix = guideCardX0 + 8;
-        guideDiv1Y = guideCardY0 + 29;
-        guideSec1Y = guideCardY0 + 35;
-        int giy1 = guideCardY0 + 47;
-        int giy2 = guideCardY0 + 66;
-        guideDiv2Y = guideCardY0 + 87;
-        guideSec2Y = guideCardY0 + 93;
-        int giy3 = guideCardY0 + 105;
-        int giy4 = guideCardY0 + 124;
-
-        // Row 1: Len (Scale) or Sweep (Angle) + ✓ + 4 nudges (flush 208px)
-        guideVal1Input = new EditBox(this.font, gix + 34, giy1, 48, ih, Component.literal("Guide1"));
-        guideVal1Input.setMaxLength(10);
-        guideVal1Input.setValue("0.0");
-        guideVal1Input.setTextColor(0xFFFFFFFF);
-        addRenderableWidget(guideVal1Input);
-        addGuideInspectorWidget(Button.builder(Component.literal("✓"), b -> applyGuideVal1Input())
-                .bounds(gix + 84, giy1, 18, ih).build());
-        guideNudge1A = Button.builder(Component.literal("-5"), b -> adjustGuideVal1(MeasureGuideStore.get().getSelectedRuler() != null ? -5.0 : -15.0))
-                .bounds(gix + 104, giy1, 25, ih).build();
-        addGuideInspectorWidget(guideNudge1A);
-        guideNudge1B = Button.builder(Component.literal("-1"), b -> adjustGuideVal1(MeasureGuideStore.get().getSelectedRuler() != null ? -1.0 : -5.0))
-                .bounds(gix + 131, giy1, 24, ih).build();
-        addGuideInspectorWidget(guideNudge1B);
-        guideNudge1C = Button.builder(Component.literal("+1"), b -> adjustGuideVal1(MeasureGuideStore.get().getSelectedRuler() != null ? 1.0 : 5.0))
-                .bounds(gix + 157, giy1, 24, ih).build();
-        addGuideInspectorWidget(guideNudge1C);
-        guideNudge1D = Button.builder(Component.literal("+5"), b -> adjustGuideVal1(MeasureGuideStore.get().getSelectedRuler() != null ? 5.0 : 15.0))
-                .bounds(gix + 183, giy1, 25, ih).build();
-        addGuideInspectorWidget(guideNudge1D);
-
-        // Row 2: Angle (Scale) or Arm R (Angle) + ✓ + 3 buttons (flush 208px)
-        guideVal2Input = new EditBox(this.font, gix + 34, giy2, 48, ih, Component.literal("Guide2"));
-        guideVal2Input.setMaxLength(10);
-        guideVal2Input.setValue("0.0");
-        guideVal2Input.setTextColor(0xFFFFFFFF);
-        addRenderableWidget(guideVal2Input);
-        addGuideInspectorWidget(Button.builder(Component.literal("✓"), b -> applyGuideVal2Input())
-                .bounds(gix + 84, giy2, 18, ih).build());
-        guideNudge2A = Button.builder(Component.literal("-15°"), b -> adjustGuideVal2(MeasureGuideStore.get().getSelectedRuler() != null ? -15.0 : -1.0))
-                .bounds(gix + 104, giy2, 33, ih).build();
-        addGuideInspectorWidget(guideNudge2A);
-        guideNudge2B = Button.builder(Component.literal("+15°"), b -> adjustGuideVal2(MeasureGuideStore.get().getSelectedRuler() != null ? 15.0 : 1.0))
-                .bounds(gix + 139, giy2, 33, ih).build();
-        addGuideInspectorWidget(guideNudge2B);
-        guideNudge2C = Button.builder(Component.literal("Snap"), b -> {
-            if (MeasureGuideStore.get().getSelectedRuler() != null) {
-                snapSelectedGuideBearing15();
-            } else {
-                adjustGuideVal2(5.0);
-            }
-        }).bounds(gix + 174, giy2, 34, ih).build();
-        addGuideInspectorWidget(guideNudge2C);
-
-        // Row 3: Lock A/B (Scale) or Lock Base/Ray (Angle) (flush 208px)
-        guideLock1Btn = Button.builder(Component.literal("Lock A"), b -> toggleGuideLock1())
-                .bounds(gix, giy3, 102, ih).build();
-        addGuideInspectorWidget(guideLock1Btn);
-        guideLock2Btn = Button.builder(Component.literal("Lock B"), b -> toggleGuideLock2())
-                .bounds(gix + 106, giy3, 102, ih).build();
-        addGuideInspectorWidget(guideLock2Btn);
-
-        // Row 4: Snap Grid / Delete (flush 208px)
-        addGuideInspectorWidget(Button.builder(Component.literal("Snap Grid"), b -> snapSelectedGuideToGrid())
-                .bounds(gix, giy4, 102, ih).build());
-        guideDeleteBtn = Button.builder(Component.literal("Delete"), b -> {
-            if (MeasureGuideStore.get().deleteSelected()) {
-                showToast("Removed selected guide");
-            }
-        }).bounds(gix + 106, giy4, 102, ih).build();
-        addGuideInspectorWidget(guideDeleteBtn);
-
+        presetsUi.init(this.width, this.height, BOTTOM_BAR_H, h, this.font);
+        singleInspUi.init(TOP_BAR_H, RULER_SIZE, this.font);
+        multiInspUi.init(this.width, TOP_BAR_H, RULER_SIZE, this.font);
+        guideInspUi.init(this.width, this.height, BOTTOM_BAR_H, this.font);
         // ===== 5. TOP MENU BAR DROPDOWNS (registered last so they render on top & receive clicks first) =====
         int menuItemH = 18;
         int editW = 158;
@@ -1759,128 +1312,6 @@ public class TrackMapScreen extends Screen {
         showToast("Snap " + gridLabel());
     }
 
-    private void applyYawInput() {
-        if (yawInput == null) {
-            return;
-        }
-        try {
-            float parsed = Float.parseFloat(yawInput.getValue().trim());
-            if (!Float.isFinite(parsed)) {
-                showToast("Invalid angle");
-                return;
-            }
-            if (TrackGraphSession.get().setSelectedNodeYaw(parsed)) {
-                float norm = TrackNode.normalizeYaw(parsed);
-                lastInspYaw = norm;
-                yawInput.setValue(String.format("%.1f", norm));
-                showToast(String.format("Node yaw set to %.1f°", norm));
-            }
-        } catch (NumberFormatException e) {
-            showToast("Invalid angle");
-        } finally {
-            yawInput.setFocused(false);
-        }
-    }
-
-    private void applyYInput(EditBox box, boolean multi) {
-        if (box == null) {
-            return;
-        }
-        String raw = box.getValue().trim();
-        try {
-            TrackGraphSession session = TrackGraphSession.get();
-            if (raw.startsWith("~")) {
-                double delta = Double.parseDouble(raw.substring(1).trim());
-                if (!Double.isFinite(delta)) {
-                    showToast("Invalid Y offset");
-                    return;
-                }
-                if (session.nudgeSelectedNodeY(delta)) {
-                    showToast(String.format("Shifted Y by %+.1f", delta));
-                }
-            } else if (raw.startsWith("+")) {
-                double delta = Double.parseDouble(raw.substring(1).trim());
-                if (!Double.isFinite(delta)) {
-                    showToast("Invalid Y offset");
-                    return;
-                }
-                if (session.nudgeSelectedNodeY(delta)) {
-                    showToast(String.format("Shifted Y by %+.1f", delta));
-                }
-            } else {
-                double target = Double.parseDouble(raw);
-                if (!Double.isFinite(target)) {
-                    showToast("Invalid Y elevation");
-                    return;
-                }
-                double clamped = Math.max(-64.0, Math.min(320.0, target));
-                if (session.setSelectedNodeY(clamped)) {
-                    if (elevationMode == ElevationMode.FIXED) {
-                        fixedTrackY = clamped;
-                        if (flatYButton != null) {
-                            flatYButton.setMessage(Component.literal(elevationModeLabel()));
-                        }
-                    }
-                    if (multi) {
-                        lastMultiY = clamped;
-                    } else {
-                        lastInspY = clamped;
-                    }
-                    box.setValue(String.format("%.1f", clamped));
-                    showToast(multi
-                            ? String.format("Leveled selection to Y %.1f", clamped)
-                            : String.format("Node Y set to %.1f", clamped));
-                }
-            }
-        } catch (NumberFormatException e) {
-            showToast("Invalid Y (use 72, -10, +5, or ~-5)");
-        } finally {
-            box.setFocused(false);
-            lastInspNodeId = -1;
-            lastMultiCount = -1;
-        }
-    }
-
-    private void applyHandleInput() {
-        if (handleInput == null) {
-            return;
-        }
-        try {
-            double len = Double.parseDouble(handleInput.getValue().trim());
-            if (!Double.isFinite(len) || len < 1.0) {
-                showToast("Handle length must be >= 1");
-                return;
-            }
-            if (TrackGraphSession.get().setSelectedHandleLength(len)) {
-                double updated = TrackGraphSession.get().getSelectedHandleLength();
-                lastInspHandle = updated;
-                handleInput.setValue(String.format("%.1f", updated));
-                showToast(String.format("Handle length set to %.1fm", updated));
-            }
-        } catch (NumberFormatException e) {
-            showToast("Invalid handle length");
-        } finally {
-            handleInput.setFocused(false);
-        }
-    }
-
-    private void applyRadiusInput() {
-        if (radiusInput == null) {
-            return;
-        }
-        try {
-            int parsed = Integer.parseInt(radiusInput.getValue().trim());
-            presetRadius = Math.max(8, Math.min(300, parsed));
-            radiusInput.setValue(String.valueOf(presetRadius));
-            showToast("Preset radius: " + presetRadius + "m");
-        } catch (NumberFormatException e) {
-            radiusInput.setValue(String.valueOf(presetRadius));
-            showToast("Invalid radius (8–300)");
-        } finally {
-            radiusInput.setFocused(false);
-        }
-    }
-
     private double sampleSurfaceTrackY(double wx, double wz) {
         double fallback = Minecraft.getInstance().player != null ? Minecraft.getInstance().player.getY() : 64.0;
         return MapRegionCache.get().getTrackY((int) Math.floor(wx), (int) Math.floor(wz), fallback);
@@ -1959,14 +1390,14 @@ public class TrackMapScreen extends Screen {
         showToast(hint);
     }
 
-    private void lockFixedYAt(double targetY, boolean alsoLevelAll) {
+    void lockFixedYAt(double targetY, boolean alsoLevelAll) {
         double clamped = Math.max(-64.0, Math.min(320.0, targetY));
         fixedTrackY = clamped;
         elevationMode = ElevationMode.FIXED;
         if (alsoLevelAll) {
             TrackGraphSession.get().setAllNodesY(clamped);
-            lastInspY = Double.NaN;
-            lastMultiY = Double.NaN;
+            singleInspUi.invalidateY();
+            multiInspUi.invalidateY();
         }
         if (flatYButton != null) {
             flatYButton.setMessage(Component.literal(elevationModeLabel()));
@@ -1976,12 +1407,12 @@ public class TrackMapScreen extends Screen {
                 : String.format("Locked elevation at Y %.1f", clamped));
     }
 
-    private void snapSelectedToGround() {
+    void snapSelectedToGround() {
         TrackGraphSession session = TrackGraphSession.get();
         boolean ok = session.snapSelectedNodesToGround(this::sampleSurfaceTrackY);
         if (ok) {
-            lastInspY = Double.NaN;
-            lastMultiY = Double.NaN;
+            singleInspUi.invalidateY();
+            multiInspUi.invalidateY();
             TrackNode sel = session.getNode(session.getSelectedNodeId());
             if (sel != null && session.getSelectedCount() == 1) {
                 showToast(String.format("Snapped to surface Y: %.1f", sel.pos.y()));
@@ -1991,447 +1422,44 @@ public class TrackMapScreen extends Screen {
         }
     }
 
-    private void snapAllToSurface() {
+    void snapAllToSurface() {
         boolean ok = TrackGraphSession.get().snapAllNodesToGround(this::sampleSurfaceTrackY);
         if (ok) {
-            lastInspY = Double.NaN;
-            lastMultiY = Double.NaN;
+            singleInspUi.invalidateY();
+            multiInspUi.invalidateY();
             showToast("Snapped all nodes to terrain surface");
         }
     }
 
     private void unfocusAllInputs() {
-        if (yawInput != null && yawInput.isFocused()) yawInput.setFocused(false);
-        if (yInput != null && yInput.isFocused()) yInput.setFocused(false);
-        if (handleInput != null && handleInput.isFocused()) handleInput.setFocused(false);
-        if (multiYInput != null && multiYInput.isFocused()) multiYInput.setFocused(false);
-        if (radiusInput != null && radiusInput.isFocused()) radiusInput.setFocused(false);
-        if (guideVal1Input != null && guideVal1Input.isFocused()) guideVal1Input.setFocused(false);
-        if (guideVal2Input != null && guideVal2Input.isFocused()) guideVal2Input.setFocused(false);
-    }
-
-    private void addGuideInspectorWidget(Button btn) {
-        guideInspectorWidgets.add(btn);
-        addRenderableWidget(btn);
-    }
-
-    private void applyGuideVal1Input() {
-        if (guideVal1Input == null) {
-            return;
-        }
-        MeasureGuideStore store = MeasureGuideStore.get();
-        MeasureGuideStore.MeasureRuler selR = store.getSelectedRuler();
-        MeasureGuideStore.MeasureProtractor selP = store.getSelectedProtractor();
-        try {
-            double val = Double.parseDouble(guideVal1Input.getValue().trim());
-            if (!Double.isFinite(val)) {
-                showToast("Invalid value");
-                return;
-            }
-            if (selR != null) {
-                if (!selR.setLengthXZ(val)) {
-                    showToast("Unlock A or B to resize");
-                } else {
-                    lastGuideVal1 = selR.lengthXZ();
-                    guideVal1Input.setValue(String.format("%.1f", lastGuideVal1));
-                    showToast(String.format("Scale length → %.1fm", lastGuideVal1));
-                }
-            } else if (selP != null) {
-                if (!selP.setSweepDeg(val)) {
-                    showToast("Unlock Base or Ray to change sweep");
-                } else {
-                    lastGuideVal1 = selP.signedSweepDeg();
-                    guideVal1Input.setValue(String.format("%.1f", lastGuideVal1));
-                    showToast(String.format("Angle sweep → %.1f°", lastGuideVal1));
-                }
-            }
-        } catch (NumberFormatException e) {
-            showToast("Invalid number");
-        } finally {
-            guideVal1Input.setFocused(false);
-        }
-    }
-
-    private void applyGuideVal2Input() {
-        if (guideVal2Input == null) {
-            return;
-        }
-        MeasureGuideStore store = MeasureGuideStore.get();
-        MeasureGuideStore.MeasureRuler selR = store.getSelectedRuler();
-        MeasureGuideStore.MeasureProtractor selP = store.getSelectedProtractor();
-        try {
-            double val = Double.parseDouble(guideVal2Input.getValue().trim());
-            if (!Double.isFinite(val)) {
-                showToast("Invalid value");
-                return;
-            }
-            if (selR != null) {
-                if (!selR.setBearingYaw((float) val)) {
-                    showToast("Unlock A or B to rotate");
-                } else {
-                    lastGuideVal2 = selR.yawDeg();
-                    guideVal2Input.setValue(String.format("%.1f", lastGuideVal2));
-                    showToast(String.format("Scale bearing → %.1f°", lastGuideVal2));
-                }
-            } else if (selP != null) {
-                selP.setRadius(val);
-                lastGuideVal2 = selP.radius;
-                guideVal2Input.setValue(String.format("%.1f", lastGuideVal2));
-                showToast(String.format("Arm radius → %.1fm", lastGuideVal2));
-            }
-        } catch (NumberFormatException e) {
-            showToast("Invalid number");
-        } finally {
-            guideVal2Input.setFocused(false);
-        }
-    }
-
-    private void adjustGuideVal1(double delta) {
-        MeasureGuideStore store = MeasureGuideStore.get();
-        MeasureGuideStore.MeasureRuler selR = store.getSelectedRuler();
-        MeasureGuideStore.MeasureProtractor selP = store.getSelectedProtractor();
-        if (selR != null) {
-            if (!selR.setLengthXZ(selR.lengthXZ() + delta)) {
-                showToast("Unlock A or B to resize");
-            } else {
-                lastGuideVal1 = Double.NaN;
-            }
-        } else if (selP != null) {
-            if (!selP.setSweepDeg(selP.signedSweepDeg() + delta)) {
-                showToast("Unlock Base or Ray to change sweep");
-            } else {
-                lastGuideVal1 = Double.NaN;
-            }
-        }
-    }
-
-    private void adjustGuideVal2(double delta) {
-        MeasureGuideStore store = MeasureGuideStore.get();
-        MeasureGuideStore.MeasureRuler selR = store.getSelectedRuler();
-        MeasureGuideStore.MeasureProtractor selP = store.getSelectedProtractor();
-        if (selR != null) {
-            if (!selR.setBearingYaw((float) (selR.yawDeg() + delta))) {
-                showToast("Unlock A or B to rotate");
-            } else {
-                lastGuideVal2 = Double.NaN;
-            }
-        } else if (selP != null) {
-            selP.setRadius(selP.radius + delta);
-            lastGuideVal2 = Double.NaN;
-        }
-    }
-
-    private void snapSelectedGuideBearing15() {
-        MeasureGuideStore.MeasureRuler selR = MeasureGuideStore.get().getSelectedRuler();
-        if (selR == null) {
-            return;
-        }
-        float snapped = (float) (Math.round(selR.yawDeg() / 15.0) * 15.0);
-        if (!selR.setBearingYaw(snapped)) {
-            showToast("Unlock A or B to rotate");
-        } else {
-            lastGuideVal2 = Double.NaN;
-            showToast(String.format("Snapped bearing → %.0f°", TrackNode.normalizeYaw(snapped)));
-        }
-    }
-
-    private void toggleGuideLock1() {
-        MeasureGuideStore store = MeasureGuideStore.get();
-        MeasureGuideStore.MeasureRuler selR = store.getSelectedRuler();
-        MeasureGuideStore.MeasureProtractor selP = store.getSelectedProtractor();
-        if (selR != null) {
-            selR.lockA = !selR.lockA;
-            showToast(selR.lockA ? "Scale endpoint A locked" : "Scale endpoint A unlocked");
-        } else if (selP != null) {
-            selP.lockBase = !selP.lockBase;
-            showToast(selP.edgeArc
-                    ? (selP.lockBase ? "Arc start edge locked" : "Arc start edge unlocked")
-                    : (selP.lockBase ? "Angle Base arm locked" : "Angle Base arm unlocked"));
-        }
-    }
-
-    private void toggleGuideLock2() {
-        MeasureGuideStore store = MeasureGuideStore.get();
-        MeasureGuideStore.MeasureRuler selR = store.getSelectedRuler();
-        MeasureGuideStore.MeasureProtractor selP = store.getSelectedProtractor();
-        if (selR != null) {
-            selR.lockB = !selR.lockB;
-            showToast(selR.lockB ? "Scale endpoint B locked" : "Scale endpoint B unlocked");
-        } else if (selP != null) {
-            selP.lockRay = !selP.lockRay;
-            showToast(selP.edgeArc
-                    ? (selP.lockRay ? "Arc end locked" : "Arc end unlocked")
-                    : (selP.lockRay ? "Angle Ray arm locked" : "Angle Ray arm unlocked"));
-        }
-    }
-
-    private void snapSelectedGuideToGrid() {
-        double step = gridStep > 0.0 ? gridStep : 1.0;
-        MeasureGuideStore store = MeasureGuideStore.get();
-        MeasureGuideStore.MeasureRuler selR = store.getSelectedRuler();
-        MeasureGuideStore.MeasureProtractor selP = store.getSelectedProtractor();
-        if (selR != null) {
-            if (selR.lockA && selR.lockB) {
-                showToast("Both endpoints are locked");
-            } else if (selR.snapToGrid(step)) {
-                lastGuideVal1 = Double.NaN;
-                lastGuideVal2 = Double.NaN;
-                showToast(String.format("Snapped scale to %.1fm grid", step));
-            } else {
-                showToast("Scale already on grid");
-            }
-        } else if (selP != null) {
-            if (selP.snapToGrid(step)) {
-                showToast(String.format("Snapped center to %.1fm grid", step));
-            } else {
-                showToast("Center already on grid");
-            }
-        }
-    }
-
-    private void addInspectorWidget(Button btn) {
-        inspectorWidgets.add(btn);
-        addRenderableWidget(btn);
-    }
-
-    private void addMultiInspectorWidget(Button btn) {
-        multiInspectorWidgets.add(btn);
-        addRenderableWidget(btn);
+        singleInspUi.unfocus();
+        multiInspUi.unfocus();
+        presetsUi.unfocus();
+        guideInspUi.unfocus();
     }
 
     private boolean topMenuOverlapsLeftInspector() {
-        return openTopMenu != TopMenu.NONE && menuPopX0 < inspX0 + inspW + 4;
+        return openTopMenu != TopMenu.NONE && menuPopX0 < singleInspUi.rightEdge() + 4;
     }
 
     private boolean isGuideCardVisible(TrackGraphSession session) {
-        return MeasureGuideStore.get().hasSelection() && !presetsOpen;
+        return guideInspUi.isVisible(presetsUi.isOpen());
     }
 
     private void syncInspectorWidgets(TrackGraphSession session) {
         boolean multi = session.hasMultiSelection();
         TrackNode sel = session.getNode(session.getSelectedNodeId());
         boolean single = !multi && sel != null && !topMenuOverlapsLeftInspector();
-        for (Button btn : inspectorWidgets) {
-            btn.visible = single;
-            btn.active = single;
-        }
-        boolean showGuide = isGuideCardVisible(session);
-        for (Button btn : guideInspectorWidgets) {
-            btn.visible = showGuide;
-            btn.active = showGuide;
-        }
-        if (showGuide) {
-            MeasureGuideStore store = MeasureGuideStore.get();
-            MeasureGuideStore.MeasureRuler selR = store.getSelectedRuler();
-            MeasureGuideStore.MeasureProtractor selP = store.getSelectedProtractor();
-            int key = 0;
-            double v1 = Double.NaN;
-            double v2 = Double.NaN;
-            if (selR != null) {
-                key = selR.id;
-                v1 = selR.lengthXZ();
-                v2 = selR.yawDeg();
-                if (guideNudge1A != null) guideNudge1A.setMessage(Component.literal("-5"));
-                if (guideNudge1B != null) guideNudge1B.setMessage(Component.literal("-1"));
-                if (guideNudge1C != null) guideNudge1C.setMessage(Component.literal("+1"));
-                if (guideNudge1D != null) guideNudge1D.setMessage(Component.literal("+5"));
-                if (guideNudge2A != null) guideNudge2A.setMessage(Component.literal("-15°"));
-                if (guideNudge2B != null) guideNudge2B.setMessage(Component.literal("+15°"));
-                if (guideNudge2C != null) guideNudge2C.setMessage(Component.literal("Snap"));
-                if (guideLock1Btn != null) guideLock1Btn.setMessage(Component.literal(selR.lockA ? "[A: LOCK]" : "Lock A"));
-                if (guideLock2Btn != null) guideLock2Btn.setMessage(Component.literal(selR.lockB ? "[B: LOCK]" : "Lock B"));
-            } else if (selP != null) {
-                key = -selP.id;
-                v1 = selP.signedSweepDeg();
-                v2 = selP.radius;
-                if (guideNudge1A != null) guideNudge1A.setMessage(Component.literal("-15"));
-                if (guideNudge1B != null) guideNudge1B.setMessage(Component.literal("-5"));
-                if (guideNudge1C != null) guideNudge1C.setMessage(Component.literal("+5"));
-                if (guideNudge1D != null) guideNudge1D.setMessage(Component.literal("+15"));
-                if (guideNudge2A != null) guideNudge2A.setMessage(Component.literal("-1"));
-                if (guideNudge2B != null) guideNudge2B.setMessage(Component.literal("+1"));
-                if (guideNudge2C != null) guideNudge2C.setMessage(Component.literal("+5"));
-                if (guideLock1Btn != null) {
-                    guideLock1Btn.setMessage(Component.literal(selP.edgeArc
-                            ? (selP.lockBase ? "[Edge: LOCK]" : "Lock Edge")
-                            : (selP.lockBase ? "[Base: LOCK]" : "Lock Base")));
-                }
-                if (guideLock2Btn != null) {
-                    guideLock2Btn.setMessage(Component.literal(selP.edgeArc
-                            ? (selP.lockRay ? "[End: LOCK]" : "Lock End")
-                            : (selP.lockRay ? "[Ray: LOCK]" : "Lock Ray")));
-                }
-            }
-            boolean guideChanged = (key != lastGuideKey);
-            if (guideVal1Input != null) {
-                guideVal1Input.visible = true;
-                guideVal1Input.active = true;
-                guideVal1Input.setEditable(true);
-                if (!guideVal1Input.isFocused() && (guideChanged || Double.isNaN(lastGuideVal1) || Math.abs(v1 - lastGuideVal1) > 0.05)) {
-                    lastGuideVal1 = v1;
-                    guideVal1Input.setValue(String.format("%.1f", v1));
-                }
-            }
-            if (guideVal2Input != null) {
-                guideVal2Input.visible = true;
-                guideVal2Input.active = true;
-                guideVal2Input.setEditable(true);
-                if (!guideVal2Input.isFocused() && (guideChanged || Double.isNaN(lastGuideVal2) || Math.abs(v2 - lastGuideVal2) > 0.05)) {
-                    lastGuideVal2 = v2;
-                    guideVal2Input.setValue(String.format("%.1f", v2));
-                }
-            }
-            lastGuideKey = key;
-        } else {
-            lastGuideKey = 0;
-            lastGuideVal1 = Double.NaN;
-            lastGuideVal2 = Double.NaN;
-            if (guideVal1Input != null) {
-                guideVal1Input.visible = false;
-                guideVal1Input.active = false;
-                guideVal1Input.setEditable(false);
-                guideVal1Input.setFocused(false);
-            }
-            if (guideVal2Input != null) {
-                guideVal2Input.visible = false;
-                guideVal2Input.active = false;
-                guideVal2Input.setEditable(false);
-                guideVal2Input.setFocused(false);
-            }
-        }
-        if (single) {
-            int deg = session.countEdgesForNode(sel.id);
-            boolean hasCurve = false;
-            boolean hasCustom = false;
-            for (TrackEdge e : session.getEdges()) {
-                if (e.nodeAId == sel.id || e.nodeBId == sel.id) {
-                    if (e.kind != TrackEdge.EdgeKind.STRAIGHT) {
-                        hasCurve = true;
-                    }
-                    if (e.kind == TrackEdge.EdgeKind.CUSTOM) {
-                        hasCustom = true;
-                    }
-                }
-            }
-            if (inspSmoothBtn != null) {
-                inspSmoothBtn.active = (deg == 2);
-            }
-            if (inspFitArcBtn != null) {
-                inspFitArcBtn.active = hasCustom;
-            }
-            if (inspHApplyBtn != null) {
-                inspHApplyBtn.active = hasCurve;
-            }
-            if (inspPromoteBtn != null) {
-                inspPromoteBtn.active = (sel.kind != TrackNode.NodeKind.SWITCH_ROOT && deg >= 2);
-            }
-            boolean nodeChanged = (sel.id != lastInspNodeId);
-            if (yawInput != null) {
-                yawInput.visible = true;
-                yawInput.active = true;
-                yawInput.setEditable(true);
-                if (!yawInput.isFocused() && (nodeChanged || Float.isNaN(lastInspYaw) || Math.abs(sel.yaw - lastInspYaw) > 1e-3f)) {
-                    lastInspYaw = sel.yaw;
-                    yawInput.setValue(String.format("%.1f", sel.yaw));
-                }
-            }
-            if (yInput != null) {
-                yInput.visible = true;
-                yInput.active = true;
-                yInput.setEditable(true);
-                if (!yInput.isFocused() && (nodeChanged || Double.isNaN(lastInspY) || Math.abs(sel.pos.y() - lastInspY) > 1e-3)) {
-                    lastInspY = sel.pos.y();
-                    yInput.setValue(String.format("%.1f", sel.pos.y()));
-                }
-            }
-            if (handleInput != null) {
-                handleInput.visible = true;
-                handleInput.active = hasCurve;
-                handleInput.setEditable(hasCurve);
-                if (!hasCurve) {
-                    handleInput.setFocused(false);
-                    if (nodeChanged || !Double.isNaN(lastInspHandle)) {
-                        lastInspHandle = Double.NaN;
-                        handleInput.setValue("—");
-                    }
-                } else {
-                    double hLen = session.getSelectedHandleLength();
-                    if (!handleInput.isFocused() && (nodeChanged || Double.isNaN(lastInspHandle) || Math.abs(hLen - lastInspHandle) > 0.05)) {
-                        lastInspHandle = hLen;
-                        handleInput.setValue(String.format("%.1f", hLen));
-                    }
-                }
-            }
-            lastInspNodeId = sel.id;
-        } else {
-            lastInspNodeId = -1;
-            lastInspYaw = Float.NaN;
-            lastInspY = Double.NaN;
-            lastInspHandle = Double.NaN;
-            if (yawInput != null) {
-                yawInput.visible = false;
-                yawInput.active = false;
-                yawInput.setEditable(false);
-                yawInput.setFocused(false);
-            }
-            if (yInput != null) {
-                yInput.visible = false;
-                yInput.active = false;
-                yInput.setEditable(false);
-                yInput.setFocused(false);
-            }
-            if (handleInput != null) {
-                handleInput.visible = false;
-                handleInput.active = false;
-                handleInput.setEditable(false);
-                handleInput.setFocused(false);
-            }
-        }
-        for (Button btn : multiInspectorWidgets) {
-            btn.visible = multi;
-            btn.active = multi;
-        }
-        if (multiPasteBtn != null) {
-            multiPasteBtn.active = multi && session.hasClipboard();
-        }
-        if (multiYInput != null) {
-            multiYInput.visible = multi;
-            multiYInput.active = multi;
-            multiYInput.setEditable(multi);
-            if (multi) {
-                int cnt = 0;
-                double sumY = 0.0;
-                for (int id : session.getSelectedNodeIds()) {
-                    TrackNode n = session.getNode(id);
-                    if (n != null) {
-                        sumY += n.pos.y();
-                        cnt++;
-                    }
-                }
-                double avgY = cnt > 0 ? sumY / cnt : 64.0;
-                if (!multiYInput.isFocused() && (cnt != lastMultiCount || Double.isNaN(lastMultiY) || Math.abs(avgY - lastMultiY) > 1e-3)) {
-                    lastMultiCount = cnt;
-                    lastMultiY = avgY;
-                    multiYInput.setValue(String.format("%.1f", avgY));
-                }
-            } else {
-                lastMultiCount = -1;
-                lastMultiY = Double.NaN;
-                multiYInput.setFocused(false);
-            }
-        }
-    }
-
-    private void addPresetWidget(Button btn) {
-        presetWidgets.add(btn);
-        addRenderableWidget(btn);
+        singleInspUi.sync(session, sel, single);
+        guideInspUi.sync(isGuideCardVisible(session));
+        multiInspUi.sync(session, multi);
     }
 
     private String dimsLabel() {
         return showDimensions ? "Dimensions: ON" : "Dimensions: OFF";
     }
 
-    private double resolvePresetY(double cx, double cz) {
+    double resolvePresetY(double cx, double cz) {
         if (elevationMode == ElevationMode.FIXED) {
             return getEffectiveFixedY();
         }
@@ -2516,11 +1544,11 @@ public class TrackMapScreen extends Screen {
         TrackNode inspNodeEarly = isMultiEarly ? null : session.getNode(session.getSelectedNodeId());
         boolean overOverlayEarly = (isPenBarVisible() && StudioGuiChrome.isInsideRect(mouseX, mouseY, penBarX0, penBarY0, penBarW, penBarH))
                 || (isAngleBarVisible() && StudioGuiChrome.isInsideRect(mouseX, mouseY, angleBarX0, angleBarY0, angleBarW, angleBarH))
-                || (presetsOpen && StudioGuiChrome.isInsideRect(mouseX, mouseY, popX0, popY0, popW, popH))
+                || presetsUi.isPointInside(mouseX, mouseY)
                 || (openTopMenu != TopMenu.NONE && StudioGuiChrome.isInsideRect(mouseX, mouseY, menuPopX0, menuPopY0, menuPopW, menuPopH))
-                || (inspNodeEarly != null && !topMenuOverlapsLeftInspector() && StudioGuiChrome.isInsideRect(mouseX, mouseY, inspX0, inspY0, inspW, inspH))
-                || (isGuideCardVisible(session) && StudioGuiChrome.isInsideRect(mouseX, mouseY, guideCardX0, guideCardY0, guideCardW, guideCardH))
-                || (isMultiEarly && StudioGuiChrome.isInsideRect(mouseX, mouseY, multiInspX0, multiInspY0, multiInspW, multiInspH))
+                || (inspNodeEarly != null && !topMenuOverlapsLeftInspector() && singleInspUi.isPointInside(mouseX, mouseY))
+                || guideInspUi.isPointInside(mouseX, mouseY, presetsUi.isOpen())
+                || (isMultiEarly && multiInspUi.isPointInside(mouseX, mouseY))
                 || profileModel.isPointInside(mouseX, mouseY);
 
         hoveredEdge = null;
@@ -2693,11 +1721,11 @@ public class TrackMapScreen extends Screen {
         TrackNode inspNode = isMulti ? null : session.getNode(session.getSelectedNodeId());
         boolean overDock = (isPenBarVisible() && StudioGuiChrome.isInsideRect(mouseX, mouseY, penBarX0, penBarY0, penBarW, penBarH))
                 || (isAngleBarVisible() && StudioGuiChrome.isInsideRect(mouseX, mouseY, angleBarX0, angleBarY0, angleBarW, angleBarH))
-                || (presetsOpen && StudioGuiChrome.isInsideRect(mouseX, mouseY, popX0, popY0, popW, popH))
+                || presetsUi.isPointInside(mouseX, mouseY)
                 || (openTopMenu != TopMenu.NONE && StudioGuiChrome.isInsideRect(mouseX, mouseY, menuPopX0, menuPopY0, menuPopW, menuPopH))
-                || (inspNode != null && !topMenuOverlapsLeftInspector() && StudioGuiChrome.isInsideRect(mouseX, mouseY, inspX0, inspY0, inspW, inspH))
-                || (isGuideCardVisible(session) && StudioGuiChrome.isInsideRect(mouseX, mouseY, guideCardX0, guideCardY0, guideCardW, guideCardH))
-                || (isMulti && StudioGuiChrome.isInsideRect(mouseX, mouseY, multiInspX0, multiInspY0, multiInspW, multiInspH))
+                || (inspNode != null && !topMenuOverlapsLeftInspector() && singleInspUi.isPointInside(mouseX, mouseY))
+                || guideInspUi.isPointInside(mouseX, mouseY, presetsUi.isOpen())
+                || (isMulti && multiInspUi.isPointInside(mouseX, mouseY))
                 || profileModel.isPointInside(mouseX, mouseY);
 
         List<IVec3d> activeProfilePts = null;
@@ -3314,7 +2342,7 @@ public class TrackMapScreen extends Screen {
         terrainGridRenderer.drawCompass(gg, this.font, this.width, mapTop, mapBottom, showDimensions, RULER_SIZE);
         if (showDimensions && regionCache.getViewMode() == MapRegionCache.MapViewMode.CUT_FILL) {
             terrainGridRenderer.drawCutFillLegend(gg, this.font, this.width, mapBottom, refTrackY,
-                    isGuideCardVisible(TrackGraphSession.get()), guideCardY0);
+                    isGuideCardVisible(TrackGraphSession.get()), guideInspUi.topY());
         }
         profileRenderer.buildAndDraw(gg, this.font, this.width, mapTop, mapBottom, mouseX, mouseY, session, activeProfilePts, regionCache, hoveredEdge, showDimensions, RULER_SIZE);
 
@@ -3390,121 +2418,18 @@ public class TrackMapScreen extends Screen {
         }
 
         // Floating presets popover
-        if (presetsOpen) {
-            StudioGuiChrome.drawMcPanel(gg, popX0, popY0, popW, popH);
-            gg.drawString(this.font, "CURVES & ARCS", popX0 + 8, popSec1Y, 0xFF55FFFF, false);
-            gg.drawString(this.font, "Radius:", popRLabelX, popRLabelY, 0xFFD0D8E0, false);
-            gg.drawString(this.font, "m", popMUnitX, popRLabelY, 0xFFAAAAAA, false);
-            StudioGuiChrome.drawMcDividerH(gg, popX0 + 8, popDivY, popX0 + popW - 8);
-            gg.drawString(this.font, "JUNCTIONS & YARDS", popX0 + 8, popSec2Y, 0xFFFFCC55, false);
-        }
+        presetsUi.renderCard(gg, this.font);
 
         // Full-Structure (multi-selection) inspector card — top-right (sectioned Presets style)
         if (isMulti) {
-            StudioGuiChrome.drawMcPanel(gg, multiInspX0, multiInspY0, multiInspW, multiInspH);
-
-            double insMinX = Double.POSITIVE_INFINITY, insMaxX = Double.NEGATIVE_INFINITY;
-            double insMinZ = Double.POSITIVE_INFINITY, insMaxZ = Double.NEGATIVE_INFINITY;
-            double avgY = 0.0;
-            int cnt = 0;
-            for (int id : session.getSelectedNodeIds()) {
-                TrackNode n = session.getNode(id);
-                if (n != null) {
-                    insMinX = Math.min(insMinX, n.pos.x());
-                    insMaxX = Math.max(insMaxX, n.pos.x());
-                    insMinZ = Math.min(insMinZ, n.pos.z());
-                    insMaxZ = Math.max(insMaxZ, n.pos.z());
-                    avgY += n.pos.y();
-                    cnt++;
-                }
-            }
-            if (cnt > 0) avgY /= cnt;
-            int internalEdges = session.countSelectedInternalEdges();
-            String eLbl = internalEdges + " edges";
-            gg.drawString(this.font, "STRUCTURE · " + cnt + "N", multiInspX0 + 8, multiInspY0 + 7, 0xFFFFCC55, false);
-            gg.drawString(this.font, eLbl, multiInspX0 + multiInspW - 8 - this.font.width(eLbl), multiInspY0 + 7, 0xFFAAAAAA, false);
-            gg.drawString(this.font, String.format("%.0f×%.0fm · Avg Y:%.1f", insMaxX - insMinX, insMaxZ - insMinZ, avgY),
-                    multiInspX0 + 8, multiInspY0 + 18, 0xFFD0D8E0, false);
-
-            StudioGuiChrome.drawMcDividerH(gg, multiInspX0 + 8, multiDiv1Y, multiInspX0 + multiInspW - 8);
-            gg.drawString(this.font, "ELEVATION", multiInspX0 + 8, multiSec1Y, 0xFF55FFFF, false);
-            String relHint = "+N / ~-N";
-            gg.drawString(this.font, relHint, multiInspX0 + multiInspW - 8 - this.font.width(relHint), multiSec1Y, 0xFF888888, false);
-            gg.drawString(this.font, "Elev", multiInspX0 + 8, multiInspY0 + 51, 0xFFD0D8E0, false);
-
-            StudioGuiChrome.drawMcDividerH(gg, multiInspX0 + 8, multiDiv2Y, multiInspX0 + multiInspW - 8);
-            gg.drawString(this.font, "TRANSFORM & EDIT", multiInspX0 + 8, multiSec2Y, 0xFFFFCC55, false);
+            multiInspUi.renderCard(gg, this.font, session);
         } else if (inspNode != null && !topMenuOverlapsLeftInspector()) {
-            // Single-Node inspector card — top-left (sectioned Presets style)
-            StudioGuiChrome.drawMcPanel(gg, inspX0, inspY0, inspW, inspH);
-            String kindStr = switch (inspNode.kind) {
-                case SWITCH_ROOT -> "SWITCH";
-                case WAYPOINT -> "WAYPOINT";
-                case ENDPOINT -> "ENDPOINT";
-            };
-            int kindCol = inspNode.kind == TrackNode.NodeKind.SWITCH_ROOT ? COLOR_NODE_SWITCH : 0xFF55FFFF;
-            String eLbl = "Edges:" + session.countEdgesForNode(inspNode.id);
-            gg.drawString(this.font, "NODE #" + inspNode.id + " · " + kindStr, inspX0 + 8, inspY0 + 7, kindCol, false);
-            gg.drawString(this.font, eLbl, inspX0 + inspW - 8 - this.font.width(eLbl), inspY0 + 7, 0xFFAAAAAA, false);
-            gg.drawString(this.font, String.format("XZ:%.0f,%.0f · Y:%.1f · Yaw:%.1f°",
-                    inspNode.pos.x(), inspNode.pos.z(), inspNode.pos.y(), inspNode.yaw),
-                    inspX0 + 8, inspY0 + 18, 0xFFD0D8E0, false);
-
-            StudioGuiChrome.drawMcDividerH(gg, inspX0 + 8, inspDiv1Y, inspX0 + inspW - 8);
-            gg.drawString(this.font, "TRANSFORM", inspX0 + 8, inspSec1Y, 0xFF55FFFF, false);
-            gg.drawString(this.font, "Yaw", inspX0 + 8, inspY0 + 51, 0xFFD0D8E0, false);
-            gg.drawString(this.font, "Elev", inspX0 + 8, inspY0 + 70, 0xFFD0D8E0, false);
-            gg.drawString(this.font, "Curve", inspX0 + 8, inspY0 + 89, 0xFFD0D8E0, false);
-
-            StudioGuiChrome.drawMcDividerH(gg, inspX0 + 8, inspDiv2Y, inspX0 + inspW - 8);
-            gg.drawString(this.font, "SNAP & ACTIONS", inspX0 + 8, inspSec2Y, 0xFFFFCC55, false);
+            singleInspUi.renderCard(gg, this.font, session, inspNode);
         }
 
         // Selected Guide inspector card — bottom-right (sectioned Presets style)
         if (isGuideCardVisible(session)) {
-            StudioGuiChrome.drawMcPanel(gg, guideCardX0, guideCardY0, guideCardW, guideCardH);
-            MeasureGuideStore.MeasureRuler selR = MeasureGuideStore.get().getSelectedRuler();
-            MeasureGuideStore.MeasureProtractor selP = MeasureGuideStore.get().getSelectedProtractor();
-            if (selR != null) {
-                int locks = (selR.lockA ? 1 : 0) + (selR.lockB ? 1 : 0);
-                String statusLbl = locks == 0 ? "Free" : (locks == 2 ? "2 Locked" : (selR.lockA ? "A Locked" : "B Locked"));
-                int statusCol = locks > 0 ? 0xFFFF7777 : 0xFFAAAAAA;
-                gg.drawString(this.font, "SCALE #" + selR.id, guideCardX0 + 8, guideCardY0 + 7, 0xFF55FFFF, false);
-                gg.drawString(this.font, statusLbl, guideCardX0 + guideCardW - 8 - this.font.width(statusLbl), guideCardY0 + 7, statusCol, false);
-                gg.drawString(this.font, String.format("A:%.0f,%.0f → B:%.0f,%.0f",
-                        selR.a.x(), selR.a.z(), selR.b.x(), selR.b.z()),
-                        guideCardX0 + 8, guideCardY0 + 18, 0xFFD0D8E0, false);
-
-                StudioGuiChrome.drawMcDividerH(gg, guideCardX0 + 8, guideDiv1Y, guideCardX0 + guideCardW - 8);
-                gg.drawString(this.font, "MEASUREMENTS", guideCardX0 + 8, guideSec1Y, 0xFF55FFFF, false);
-                String unitHint = "m / deg";
-                gg.drawString(this.font, unitHint, guideCardX0 + guideCardW - 8 - this.font.width(unitHint), guideSec1Y, 0xFF888888, false);
-                gg.drawString(this.font, "Len", guideCardX0 + 8, guideCardY0 + 51, 0xFFD0D8E0, false);
-                gg.drawString(this.font, "Angle", guideCardX0 + 8, guideCardY0 + 70, 0xFFD0D8E0, false);
-            } else if (selP != null) {
-                int locks = (selP.lockBase ? 1 : 0) + (selP.lockRay ? 1 : 0);
-                String statusLbl = selP.edgeArc
-                        ? (locks == 0 ? "Free" : (locks == 2 ? "2 Locked" : (selP.lockBase ? "Edge Lock" : "End Lock")))
-                        : (locks == 0 ? "Free" : (locks == 2 ? "2 Locked" : (selP.lockBase ? "Base Lock" : "Ray Lock")));
-                int statusCol = locks > 0 ? 0xFFFF7777 : 0xFFAAAAAA;
-                String titleLbl = (selP.edgeArc ? "ARC #" : "ANGLE #") + selP.id;
-                String summaryLbl = selP.edgeArc
-                        ? String.format("R:%.1fm · Δ%.1f° · L:%.1fm", selP.radius, selP.absSweepDeg(), selP.arcLength())
-                        : String.format("C:%.0f,%.0f · Δ%.1f° · R:%.0fm",
-                                selP.center.x(), selP.center.z(), selP.absSweepDeg(), selP.radius);
-                gg.drawString(this.font, titleLbl, guideCardX0 + 8, guideCardY0 + 7, 0xFFFFCC55, false);
-                gg.drawString(this.font, statusLbl, guideCardX0 + guideCardW - 8 - this.font.width(statusLbl), guideCardY0 + 7, statusCol, false);
-                gg.drawString(this.font, summaryLbl, guideCardX0 + 8, guideCardY0 + 18, 0xFFD0D8E0, false);
-
-                StudioGuiChrome.drawMcDividerH(gg, guideCardX0 + 8, guideDiv1Y, guideCardX0 + guideCardW - 8);
-                gg.drawString(this.font, "MEASUREMENTS", guideCardX0 + 8, guideSec1Y, 0xFF55FFFF, false);
-                String unitHint = "deg / m";
-                gg.drawString(this.font, unitHint, guideCardX0 + guideCardW - 8 - this.font.width(unitHint), guideSec1Y, 0xFF888888, false);
-                gg.drawString(this.font, "Sweep", guideCardX0 + 8, guideCardY0 + 51, 0xFFD0D8E0, false);
-                gg.drawString(this.font, selP.edgeArc ? "Rad" : "Arm R", guideCardX0 + 8, guideCardY0 + 70, 0xFFD0D8E0, false);
-            }
-            StudioGuiChrome.drawMcDividerH(gg, guideCardX0 + 8, guideDiv2Y, guideCardX0 + guideCardW - 8);
-            gg.drawString(this.font, "LOCK & ACTIONS", guideCardX0 + 8, guideSec2Y, 0xFFFFCC55, false);
+            guideInspUi.renderCard(gg, this.font);
         }
 
         // Minimal top-center pill shown ONLY for conflicts, warnings, or active toasts
@@ -3591,10 +2516,10 @@ public class TrackMapScreen extends Screen {
         TrackGraphSession curSession = TrackGraphSession.get();
         boolean curMulti = curSession.hasMultiSelection();
         TrackNode selForBounds = curMulti ? null : curSession.getNode(curSession.getSelectedNodeId());
-        boolean overInsp = (selForBounds != null && !topMenuOverlapsLeftInspector() && StudioGuiChrome.isInsideRect(mx, my, inspX0, inspY0, inspW, inspH))
-                || (isGuideCardVisible(curSession) && StudioGuiChrome.isInsideRect(mx, my, guideCardX0, guideCardY0, guideCardW, guideCardH))
-                || (curMulti && StudioGuiChrome.isInsideRect(mx, my, multiInspX0, multiInspY0, multiInspW, multiInspH));
-        boolean overPop = presetsOpen && StudioGuiChrome.isInsideRect(mx, my, popX0, popY0, popW, popH);
+        boolean overInsp = (selForBounds != null && !topMenuOverlapsLeftInspector() && singleInspUi.isPointInside(mx, my))
+                || guideInspUi.isPointInside(mx, my, presetsUi.isOpen())
+                || (curMulti && multiInspUi.isPointInside(mx, my));
+        boolean overPop = presetsUi.isPointInside(mx, my);
         boolean overTopMenu = openTopMenu != TopMenu.NONE && StudioGuiChrome.isInsideRect(mx, my, menuPopX0, menuPopY0, menuPopW, menuPopH);
         if (!overInsp && !overPop && !overTopMenu) {
             unfocusAllInputs();
@@ -3611,7 +2536,7 @@ public class TrackMapScreen extends Screen {
         if (openTopMenu != TopMenu.NONE) {
             setOpenTopMenu(TopMenu.NONE);
         }
-        if (presetsOpen) {
+        if (presetsUi.isOpen()) {
             setPresetsOpen(false);
         }
         if (profileModel.isPointInside(mx, my)) {
@@ -4500,89 +3425,21 @@ public class TrackMapScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (yawInput != null && yawInput.isFocused()) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                applyYawInput();
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                yawInput.setFocused(false);
-                lastInspNodeId = -1;
-                return true;
-            }
-            return super.keyPressed(keyCode, scanCode, modifiers);
+        Boolean handled = singleInspUi.handleFocusedKey(keyCode);
+        if (handled != null) {
+            return handled ? true : super.keyPressed(keyCode, scanCode, modifiers);
         }
-        if (yInput != null && yInput.isFocused()) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                applyYInput(yInput, false);
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                yInput.setFocused(false);
-                lastInspNodeId = -1;
-                return true;
-            }
-            return super.keyPressed(keyCode, scanCode, modifiers);
+        handled = multiInspUi.handleFocusedKey(keyCode);
+        if (handled != null) {
+            return handled ? true : super.keyPressed(keyCode, scanCode, modifiers);
         }
-        if (handleInput != null && handleInput.isFocused()) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                applyHandleInput();
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                handleInput.setFocused(false);
-                lastInspNodeId = -1;
-                return true;
-            }
-            return super.keyPressed(keyCode, scanCode, modifiers);
+        handled = presetsUi.handleFocusedKey(keyCode);
+        if (handled != null) {
+            return handled ? true : super.keyPressed(keyCode, scanCode, modifiers);
         }
-        if (multiYInput != null && multiYInput.isFocused()) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                applyYInput(multiYInput, true);
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                multiYInput.setFocused(false);
-                lastMultiCount = -1;
-                return true;
-            }
-            return super.keyPressed(keyCode, scanCode, modifiers);
-        }
-        if (radiusInput != null && radiusInput.isFocused()) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                applyRadiusInput();
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                radiusInput.setValue(String.valueOf(presetRadius));
-                radiusInput.setFocused(false);
-                return true;
-            }
-            return super.keyPressed(keyCode, scanCode, modifiers);
-        }
-        if (guideVal1Input != null && guideVal1Input.isFocused()) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                applyGuideVal1Input();
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                guideVal1Input.setFocused(false);
-                lastGuideKey = 0;
-                return true;
-            }
-            return super.keyPressed(keyCode, scanCode, modifiers);
-        }
-        if (guideVal2Input != null && guideVal2Input.isFocused()) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                applyGuideVal2Input();
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                guideVal2Input.setFocused(false);
-                lastGuideKey = 0;
-                return true;
-            }
-            return super.keyPressed(keyCode, scanCode, modifiers);
+        handled = guideInspUi.handleFocusedKey(keyCode);
+        if (handled != null) {
+            return handled ? true : super.keyPressed(keyCode, scanCode, modifiers);
         }
         TrackGraphSession session = TrackGraphSession.get();
         if (isKeyRotatingHandle) {
@@ -4791,7 +3648,7 @@ public class TrackMapScreen extends Screen {
                     resetGroupDragState();
                 } else if (openTopMenu != TopMenu.NONE) {
                     setOpenTopMenu(TopMenu.NONE);
-                } else if (presetsOpen) {
+                } else if (presetsUi.isOpen()) {
                     setPresetsOpen(false);
                 } else if (session.getSelectedCount() > 0) {
                     session.startNewChain();
@@ -4914,7 +3771,7 @@ public class TrackMapScreen extends Screen {
         );
     }
 
-    private void straightenSelectedWithToast() {
+    void straightenSelectedWithToast() {
         TrackGraphSession.StraightenResult res = TrackGraphSession.get().straightenSelectedPath();
         showToast(res.message());
     }
@@ -4968,8 +3825,8 @@ public class TrackMapScreen extends Screen {
 
     void levelAllAndReturn(double targetY) {
         TrackGraphSession.get().setAllNodesY(targetY);
-        lastInspY = Double.NaN;
-        lastMultiY = Double.NaN;
+        singleInspUi.invalidateY();
+        multiInspUi.invalidateY();
         showToast(String.format("Leveled all nodes to Y %.1f — review & Build", targetY));
         Minecraft.getInstance().setScreen(this);
     }
@@ -4985,7 +3842,7 @@ public class TrackMapScreen extends Screen {
         };
     }
 
-    private double snap(double value) {
+    double snap(double value) {
         return TrackSnapEngine.snap(value, gridStep);
     }
 
