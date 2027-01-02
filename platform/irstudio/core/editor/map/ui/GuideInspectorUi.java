@@ -6,7 +6,7 @@ import irstudio.core.editor.MeasureGuideStore;
 import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackNode;
 import irstudio.core.adapters.gui.IFont;
-import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.gui.IButton;
 import irstudio.core.adapters.gui.IEditBox;
 import irstudio.core.adapters.gui.GuiKey;
@@ -413,7 +413,7 @@ public final class GuideInspectorUi {
         }
     }
 
-    public void renderCard(IGuiGraphics gg, IFont font) {
+    public void renderCard(IGraphicsContext gg, IFont font) {
         StudioGuiChrome.drawMcPanel(gg, x0, y0, w, h);
         MeasureGuideStore.MeasureRuler selR = MeasureGuideStore.get().getSelectedRuler();
         MeasureGuideStore.MeasureProtractor selP = MeasureGuideStore.get().getSelectedProtractor();

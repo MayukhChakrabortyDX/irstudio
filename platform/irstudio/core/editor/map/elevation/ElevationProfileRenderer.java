@@ -4,7 +4,7 @@ import irstudio.core.editor.map.MapCamera;
 import irstudio.core.editor.map.math.MapGeometryCache;
 
 import irstudio.core.adapters.gui.IFont;
-import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.editor.MapRegionCache;
@@ -32,7 +32,7 @@ public final class ElevationProfileRenderer {
     }
 
     public void buildAndDraw(
-            IGuiGraphics gg,
+            IGraphicsContext gg,
             IFont font,
             int screenWidth,
             int mapTop,

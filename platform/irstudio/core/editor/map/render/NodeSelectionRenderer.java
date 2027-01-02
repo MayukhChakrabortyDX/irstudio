@@ -5,7 +5,7 @@ import irstudio.core.editor.map.math.TrackSnapEngine;
 
 import irstudio.core.adapters.gui.IFont;
 import irstudio.core.adapters.gui.IGuiAdapter;
-import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.graph.TrackGraphSession;
@@ -50,7 +50,7 @@ public final class NodeSelectionRenderer {
         return -1;
     }
 
-    public void drawBezierHandles(IGuiGraphics gg, TrackGraphSession session) {
+    public void drawBezierHandles(IGraphicsContext gg, TrackGraphSession session) {
         for (TrackGraphSession.HandleHit h : session.getVisibleHandles()) {
             TrackNode anchor = session.getNode(h.isStart() ? h.edge().nodeAId : h.edge().nodeBId);
             if (anchor == null) {
@@ -70,7 +70,7 @@ public final class NodeSelectionRenderer {
         }
     }
 
-    public void drawHandleSightRay(IGuiGraphics gg, IFont font, TrackSnapEngine.HandleGuideSnap activeHandleSnap,
+    public void drawHandleSightRay(IGraphicsContext gg, IFont font, TrackSnapEngine.HandleGuideSnap activeHandleSnap,
                             IVec3d activeHandleOrigin, double activeHandleLen) {
         if (activeHandleSnap == null || activeHandleOrigin == null) {
             return;
@@ -108,7 +108,7 @@ public final class NodeSelectionRenderer {
     }
 
     public void drawNodesAndSelection(
-            IGuiGraphics gg, IFont font, TrackGraphSession session,
+            IGraphicsContext gg, IFont font, TrackGraphSession session,
             double cullMinX, double cullMaxX, double cullMinZ, double cullMaxZ,
             boolean showDimensions, boolean isMulti, boolean isSelectMode, boolean overDock,
             int mouseX, int mouseY,
@@ -298,7 +298,7 @@ public final class NodeSelectionRenderer {
         }
     }
 
-    private void drawSwitchChevron(IGuiGraphics gg, TrackNode node, IVec3d dir, double tx, double ty) {
+    private void drawSwitchChevron(IGraphicsContext gg, TrackNode node, IVec3d dir, double tx, double ty) {
         IVec3d back = math.fromYaw(-0.6, node.yaw);
         IVec3d side = math.fromYaw(0.4, TrackNode.normalizeYaw(node.yaw + 90f));
         double ax = camera.worldToScreenX(node.pos.x() + dir.x() + back.x() + side.x(), node.pos.z() + dir.z() + back.z() + side.z());

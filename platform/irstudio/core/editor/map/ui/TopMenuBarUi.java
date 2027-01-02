@@ -8,7 +8,7 @@ import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.editor.TrackSettingsScreen;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.adapters.gui.IFont;
-import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.gui.IButton;
 
 import java.util.ArrayList;
@@ -348,7 +348,7 @@ public final class TopMenuBarUi {
         if (clearAllGuidesBtn != null) clearAllGuidesBtn.setActive(isEditMenuOpen && !guideStore.isEmpty());
     }
 
-    public void renderTopBar(IGuiGraphics gg, IFont font, int screenWidth, int topBarH,
+    public void renderTopBar(IGraphicsContext gg, IFont font, int screenWidth, int topBarH,
                       String rotLabel, String gridLabel, String elevSummary) {
         gg.fill(0, 0, screenWidth, topBarH, COLOR_BAR);
         gg.fill(0, 0, screenWidth, 1, 0xFF4A4A4A);
@@ -381,7 +381,7 @@ public final class TopMenuBarUi {
         }
     }
 
-    public void renderDropdownPanel(IGuiGraphics gg, IFont font) {
+    public void renderDropdownPanel(IGraphicsContext gg, IFont font) {
         if (openTopMenu != TrackMapScreen.TopMenu.NONE) {
             StudioGuiChrome.drawMcPanel(gg, menuPopX0, menuPopY0, menuPopW, menuPopH);
             if (openTopMenu == TrackMapScreen.TopMenu.EDIT && editMenuDivY > 0) {

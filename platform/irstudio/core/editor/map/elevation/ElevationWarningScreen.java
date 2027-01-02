@@ -5,7 +5,7 @@ import irstudio.core.editor.map.TrackMapScreen;
 import irstudio.core.adapters.gui.GuiKey;
 import irstudio.core.adapters.gui.IFont;
 import irstudio.core.adapters.gui.IGuiAdapter;
-import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.gui.IScreen;
 import irstudio.core.adapters.gui.IScreenHost;
 import irstudio.core.adapters.math.IVec3d;
@@ -67,7 +67,7 @@ public class ElevationWarningScreen implements IScreen {
     }
 
     @Override
-    public void renderBackground(IGuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+    public void renderBackground(IGraphicsContext gg, int mouseX, int mouseY, float partialTick) {
         // Rendered directly over the live Track Studio screen in render().
     }
 
@@ -103,7 +103,7 @@ public class ElevationWarningScreen implements IScreen {
     }
 
     @Override
-    public void render(IGuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+    public void render(IGraphicsContext gg, int mouseX, int mouseY, float partialTick) {
         // Draw live Track Studio underneath, then dim and raise modal layer above it
         parent.render(gg, -1000, -1000, partialTick);
         gg.flush();
@@ -142,7 +142,7 @@ public class ElevationWarningScreen implements IScreen {
         gg.popPose();
     }
 
-    private void drawConfirmationProfile(IGuiGraphics gg, int plotX0, int plotY0, int plotW, int plotH) {
+    private void drawConfirmationProfile(IGraphicsContext gg, int plotX0, int plotY0, int plotW, int plotH) {
         List<IVec3d> pts = info.profilePts();
         int n = pts != null ? pts.size() : 0;
         if (n < 2) {

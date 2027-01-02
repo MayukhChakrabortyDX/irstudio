@@ -1,18 +1,17 @@
 package irstudio.core.editor;
 
+import irstudio.core.adapters.graphics.IDynamicTexture;
+import irstudio.core.adapters.graphics.IGraphicsAdapter;
 import irstudio.core.editor.map.TrackMapScreen;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
@@ -43,6 +42,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -120,6 +120,18 @@ public class MapRegionCache {
     private static final int[][] SPIRAL_OFFSETS = buildSpiralOffsets(PASSIVE_SCAN_RADIUS);
 
     private static final MapRegionCache INSTANCE = new MapRegionCache();
+    private static IGraphicsAdapter graphics;
+
+    public static void init(IGraphicsAdapter adapter) {
+        graphics = Objects.requireNonNull(adapter, "adapter");
+    }
+
+    private static IGraphicsAdapter requireGraphics() {
+        if (graphics == null) {
+            throw new IllegalStateException("MapRegionCache not initialized; call init(IGraphicsAdapter) first.");
+        }
+        return graphics;
+    }
 
     public static MapRegionCache get() {
         return INSTANCE;
@@ -137,9 +149,7 @@ public class MapRegionCache {
         final boolean[] chunkBaked = new boolean[CHUNK_COUNT];
         final int[] chunkRefreshGen = new int[CHUNK_COUNT];
 
-        DynamicTexture texture;
-        public ResourceLocation textureId;
-        private boolean smoothFilter = false;
+        public IDynamicTexture texture;
         MapViewMode renderedMode = null;
         int renderedRefY = Integer.MIN_VALUE;
         boolean gpuDirty = false;
@@ -164,18 +174,13 @@ public class MapRegionCache {
         }
 
         public void setSmoothFilter(boolean smooth) {
-            if (texture != null && smooth != smoothFilter) {
-                texture.setFilter(smooth, false);
-                smoothFilter = smooth;
+            if (texture != null) {
+                texture.setLinearFilter(smooth);
             }
         }
 
         void rebuildDisplayPixels(MapViewMode mode, int refY, RegionTile northTile, RegionTile westTile) {
             if (texture == null) {
-                return;
-            }
-            NativeImage img = texture.getPixels();
-            if (img == null) {
                 return;
             }
             int refGroundY = refY - 1;
@@ -312,7 +317,7 @@ public class MapRegionCache {
                         }
                         outColor = 0xFF000000 | (r << 16) | (g << 8) | b;
                     }
-                    img.setPixelRGBA(lx, lz, argbToAbgr(outColor));
+                    texture.setPixelArgb(lx, lz, outColor);
                 }
             }
             renderedMode = mode;
@@ -324,13 +329,10 @@ public class MapRegionCache {
             if (texture != null) {
                 return;
             }
-            NativeImage img = new NativeImage(REGION_SIZE, REGION_SIZE, true);
-            texture = new DynamicTexture(img);
-            texture.setFilter(false, false);
-            smoothFilter = false;
             String path = "irtrackstudio_region_" + Math.floorMod(rx, 100000) + "_" + (rx < 0 ? "n" : "p")
                     + "_" + Math.floorMod(rz, 100000) + "_" + (rz < 0 ? "n" : "p");
-            textureId = Minecraft.getInstance().getTextureManager().register(path, texture);
+            texture = requireGraphics().createDynamicTexture(path, REGION_SIZE, REGION_SIZE);
+            texture.setLinearFilter(false);
             renderedMode = null;
             gpuDirty = true;
         }
@@ -343,35 +345,12 @@ public class MapRegionCache {
         }
 
         void releaseGpu() {
-            ResourceLocation id = textureId;
-            DynamicTexture tex = texture;
-            textureId = null;
+            IDynamicTexture tex = texture;
             texture = null;
             gpuDirty = false;
-            if (id == null && tex == null) {
-                return;
+            if (tex != null) {
+                tex.close();
             }
-            Runnable cleanup = () -> {
-                if (id != null) {
-                    Minecraft.getInstance().getTextureManager().release(id);
-                }
-                if (tex != null) {
-                    tex.close();
-                }
-            };
-            if (RenderSystem.isOnRenderThread()) {
-                cleanup.run();
-            } else {
-                Minecraft.getInstance().execute(cleanup);
-            }
-        }
-
-        private static int argbToAbgr(int c) {
-            int a = (c >>> 24) & 0xFF;
-            int r = (c >>> 16) & 0xFF;
-            int g = (c >>> 8) & 0xFF;
-            int b = c & 0xFF;
-            return (a << 24) | (b << 16) | (g << 8) | r;
         }
     }
 

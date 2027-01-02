@@ -1,5 +1,6 @@
-package com.irtrackstudio.adapters.gui;
+package com.irtrackstudio.adapters.graphics;
 
+import com.irtrackstudio.adapters.gui.NeoForgeFont;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -7,34 +8,33 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import irstudio.core.adapters.graphics.IDynamicTexture;
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.gui.IFont;
-import irstudio.core.adapters.gui.IGuiGraphics;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL11;
 
 import java.util.Objects;
 
 /**
- * NeoForge 1.21.1 implementation of {@link IGuiGraphics} backed by {@link GuiGraphics}.
+ * NeoForge 1.21.1 implementation of {@link IGraphicsContext} backed by {@link GuiGraphics}.
  */
-public final class NeoForgeGuiGraphics implements IGuiGraphics {
+public final class NeoForgeGraphicsContext implements IGraphicsContext {
     private final GuiGraphics delegate;
 
-    public NeoForgeGuiGraphics(GuiGraphics delegate) {
+    public NeoForgeGraphicsContext(GuiGraphics delegate) {
         this.delegate = Objects.requireNonNull(delegate, "delegate");
     }
 
-    public static GuiGraphics unwrap(IGuiGraphics gg) {
-        if (gg instanceof NeoForgeGuiGraphics nf) {
+    public static GuiGraphics unwrap(IGraphicsContext gg) {
+        if (gg instanceof NeoForgeGraphicsContext nf) {
             return nf.delegate;
         }
-        throw new IllegalArgumentException("Unsupported IGuiGraphics implementation: " + gg.getClass().getName());
+        throw new IllegalArgumentException("Unsupported IGraphicsContext implementation: " + gg.getClass().getName());
     }
 
     public GuiGraphics internal() {
@@ -64,8 +64,12 @@ public final class NeoForgeGuiGraphics implements IGuiGraphics {
     }
 
     @Override
-    public void blitTexturedQuad(Object textureId, float x00, float y00, float x01, float y01, float x11, float y11, float x10, float y10) {
-        if (!(textureId instanceof ResourceLocation tex)) {
+    public void blitTexturedQuad(IDynamicTexture texture, float x00, float y00, float x01, float y01, float x11, float y11, float x10, float y10) {
+        if (texture == null) {
+            return;
+        }
+        ResourceLocation tex = NeoForgeDynamicTexture.unwrapId(texture);
+        if (tex == null) {
             return;
         }
         Matrix4f mat = delegate.pose().last().pose();
@@ -121,7 +125,7 @@ public final class NeoForgeGuiGraphics implements IGuiGraphics {
 
     @Override
     public void clearDepthBuffer() {
-        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+        NeoForgeGraphicsAdapter.INSTANCE.clearDepthBuffer();
     }
 
     @Override

@@ -6,7 +6,7 @@ import irstudio.core.editor.map.TrackMapScreen;
 import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.adapters.gui.IFont;
-import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.gui.IButton;
 
 import java.util.ArrayList;
@@ -233,7 +233,7 @@ public final class BottomToolBarUi {
         }
     }
 
-    public void renderBottomBar(IGuiGraphics gg, IFont font, int screenWidth, int screenHeight, int bottomBarH,
+    public void renderBottomBar(IGraphicsContext gg, IFont font, int screenWidth, int screenHeight, int bottomBarH,
                          boolean showDimensions, double gauge, TerrainGridRenderer terrainGridRenderer,
                          boolean penBarVisible, boolean angleBarVisible) {
         int botTop = screenHeight - bottomBarH;

@@ -4,7 +4,7 @@ import irstudio.core.editor.map.MapCamera;
 import irstudio.core.editor.map.math.TrackSnapEngine;
 
 import irstudio.core.adapters.gui.IFont;
-import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.graph.TrackNode;
@@ -25,7 +25,7 @@ public final class SnapOverlayRenderer {
         this.trackSnap = trackSnap;
     }
 
-    public void drawSnapGuides(IGuiGraphics gg, IFont font, double viewMinX, double viewMaxX, double viewMinZ, double viewMaxZ) {
+    public void drawSnapGuides(IGraphicsContext gg, IFont font, double viewMinX, double viewMaxX, double viewMinZ, double viewMaxZ) {
         if (trackSnap.alignGuideX != null || trackSnap.alignGuideZ != null) {
             int guideCol = 0xCCFF5577;
             if (trackSnap.alignGuideX != null) {
@@ -82,7 +82,7 @@ public final class SnapOverlayRenderer {
         }
     }
 
-    public void drawNodeProtractorGuide(IGuiGraphics gg, IFont font, TrackNode selGuide, boolean showDimensions) {
+    public void drawNodeProtractorGuide(IGraphicsContext gg, IFont font, TrackNode selGuide, boolean showDimensions) {
         double cx = camera.worldToScreenX(selGuide.pos.x(), selGuide.pos.z());
         double cy = camera.worldToScreenY(selGuide.pos.x(), selGuide.pos.z());
 

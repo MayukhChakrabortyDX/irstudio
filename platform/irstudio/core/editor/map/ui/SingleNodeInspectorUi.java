@@ -7,7 +7,7 @@ import irstudio.core.graph.TrackEdge;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
 import irstudio.core.adapters.gui.IFont;
-import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.gui.IButton;
 import irstudio.core.adapters.gui.IEditBox;
 import irstudio.core.adapters.gui.GuiKey;
@@ -360,7 +360,7 @@ public final class SingleNodeInspectorUi {
         }
     }
 
-    public void renderCard(IGuiGraphics gg, IFont font, TrackGraphSession session, TrackNode inspNode) {
+    public void renderCard(IGraphicsContext gg, IFont font, TrackGraphSession session, TrackNode inspNode) {
         StudioGuiChrome.drawMcPanel(gg, x0, y0, w, h);
         String kindStr = switch (inspNode.kind) {
             case SWITCH_ROOT -> "SWITCH";

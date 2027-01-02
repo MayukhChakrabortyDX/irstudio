@@ -27,7 +27,7 @@ import irstudio.core.adapters.gui.IButton;
 import irstudio.core.adapters.gui.IEditBox;
 import irstudio.core.adapters.gui.IFont;
 import irstudio.core.adapters.gui.IGuiAdapter;
-import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.gui.IScreen;
 import irstudio.core.adapters.gui.IScreenHost;
 import irstudio.core.graph.GraphCompiler;
@@ -191,7 +191,7 @@ public class TrackSettingsScreen implements IScreen {
     }
 
     @Override
-    public void renderBackground(IGuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+    public void renderBackground(IGraphicsContext gg, int mouseX, int mouseY, float partialTick) {
         // Rendered directly over the live Track Studio editor in render() so super.render() doesn't re-dim the panel.
     }
 
@@ -422,7 +422,7 @@ public class TrackSettingsScreen implements IScreen {
     }
 
     @Override
-    public void render(IGuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+    public void render(IGraphicsContext gg, int mouseX, int mouseY, float partialTick) {
         if (parentScreen != null) {
             parentScreen.render(gg, -1000, -1000, partialTick);
             gg.flush();
@@ -547,7 +547,7 @@ public class TrackSettingsScreen implements IScreen {
         }
     }
 
-    private void renderTrackPreview(IGuiGraphics gg, RailSettings cur) {
+    private void renderTrackPreview(IGraphicsContext gg, RailSettings cur) {
         StudioGuiChrome.drawMcSlot(gg, prevX, prevY, prevW, prevH);
 
         long nowMs = System.currentTimeMillis();
@@ -738,10 +738,7 @@ public class TrackSettingsScreen implements IScreen {
         gui.setScreen(parentScreen);
     }
 
-    private static void drawBorder(IGuiGraphics gg, int x, int y, int w, int h, int col) {
-        gg.fill(x, y, x + w, y + 1, col);
-        gg.fill(x, y + h - 1, x + w, y + h, col);
-        gg.fill(x, y, x + 1, y + h, col);
-        gg.fill(x + w - 1, y, x + w, y + h, col);
+    private static void drawBorder(IGraphicsContext gg, int x, int y, int w, int h, int col) {
+        gg.drawRectOutline(x, y, w, h, col);
     }
 }

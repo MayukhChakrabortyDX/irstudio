@@ -1,7 +1,8 @@
 package com.irtrackstudio.adapters.gui;
 
+import com.irtrackstudio.adapters.graphics.NeoForgeGraphicsContext;
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.gui.IFont;
-import irstudio.core.adapters.gui.IGuiGraphics;
 import irstudio.core.adapters.gui.IGuiWidget;
 import irstudio.core.adapters.gui.IScreen;
 import irstudio.core.adapters.gui.IScreenHost;
@@ -40,12 +41,12 @@ public final class NeoForgeScreenBridge extends Screen implements IScreenHost {
 
     @Override
     public void renderBackground(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
-        delegate.renderBackground(new NeoForgeGuiGraphics(gg), mouseX, mouseY, partialTick);
+        delegate.renderBackground(new NeoForgeGraphicsContext(gg), mouseX, mouseY, partialTick);
     }
 
     @Override
     public void render(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
-        delegate.render(new NeoForgeGuiGraphics(gg), mouseX, mouseY, partialTick);
+        delegate.render(new NeoForgeGraphicsContext(gg), mouseX, mouseY, partialTick);
     }
 
     @Override
@@ -130,8 +131,8 @@ public final class NeoForgeScreenBridge extends Screen implements IScreenHost {
     }
 
     @Override
-    public void renderWidgets(IGuiGraphics gg, int mouseX, int mouseY, float partialTick) {
-        super.render(NeoForgeGuiGraphics.unwrap(gg), mouseX, mouseY, partialTick);
+    public void renderWidgets(IGraphicsContext gg, int mouseX, int mouseY, float partialTick) {
+        super.render(NeoForgeGraphicsContext.unwrap(gg), mouseX, mouseY, partialTick);
     }
 
     @Override

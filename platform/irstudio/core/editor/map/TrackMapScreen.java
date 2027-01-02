@@ -32,7 +32,7 @@ import cam72cam.mod.MinecraftClient;
 import cam72cam.mod.text.PlayerMessage;
 import irstudio.core.adapters.gui.IFont;
 import irstudio.core.adapters.gui.IGuiAdapter;
-import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.gui.IGuiWidget;
 import irstudio.core.adapters.gui.IScreen;
 import irstudio.core.adapters.gui.IScreenHost;
@@ -534,7 +534,7 @@ public class TrackMapScreen implements IScreen {
     }
 
     @Override
-    public void renderBackground(IGuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+    public void renderBackground(IGraphicsContext gg, int mouseX, int mouseY, float partialTick) {
         // Disable MC 1.21.1's Gaussian blur and dark wash so the map stays razor-sharp.
     }
 
@@ -784,7 +784,7 @@ public class TrackMapScreen implements IScreen {
     }
 
     @Override
-    public void render(IGuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+    public void render(IGraphicsContext gg, int mouseX, int mouseY, float partialTick) {
         this.lastMouseX = mouseX;
         this.lastMouseY = mouseY;
         gg.fill(0, 0, this.width, this.height, COLOR_BG);

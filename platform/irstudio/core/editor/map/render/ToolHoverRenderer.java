@@ -7,7 +7,7 @@ import irstudio.core.editor.map.TrackMapScreen;
 import irstudio.core.editor.map.math.TrackSnapEngine;
 
 import irstudio.core.adapters.gui.IFont;
-import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.editor.MeasureGuideStore;
@@ -55,7 +55,7 @@ public final class ToolHoverRenderer {
     }
 
     public HoverResult renderHoverCues(
-            IGuiGraphics gg, IFont font, TrackGraphSession session,
+            IGraphicsContext gg, IFont font, TrackGraphSession session,
             int screenWidth, int mapTop, int mapBottom,
             double rawWX, double rawWZ, double baseY,
             IVec3d hoverWorld, IVec3d rawWorld,
@@ -206,7 +206,7 @@ public final class ToolHoverRenderer {
     }
 
     private List<IVec3d> renderPenHover(
-            IGuiGraphics gg, IFont font, TrackGraphSession session,
+            IGraphicsContext gg, IFont font, TrackGraphSession session,
             int screenWidth, int mapTop, int mapBottom,
             double rawWX, double rawWZ, double baseY,
             IVec3d hoverWorld, double hoverWX, double hoverWZ, IVec3d rawWorld,
@@ -343,7 +343,7 @@ public final class ToolHoverRenderer {
     }
 
     private List<IVec3d> renderPenModePreview(
-            IGuiGraphics gg, IFont font, TrackGraphSession session, TrackNode sel,
+            IGraphicsContext gg, IFont font, TrackGraphSession session, TrackNode sel,
             int screenWidth, int mapTop, int mapBottom,
             double rawWX, double rawWZ, double baseY, IVec3d hoverWorld,
             double gauge, double gaugeScale, boolean showDimensions

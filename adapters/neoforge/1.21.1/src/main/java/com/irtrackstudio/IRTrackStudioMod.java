@@ -10,6 +10,7 @@ import cam72cam.mod.input.Keyboard.KeyCode;
 import cam72cam.mod.net.Packet;
 import cam72cam.mod.net.PacketDirection;
 import cam72cam.mod.text.PlayerMessage;
+import com.irtrackstudio.adapters.graphics.NeoForgeGraphicsAdapter;
 import com.irtrackstudio.adapters.gui.NeoForgeGuiAdapter;
 import com.irtrackstudio.adapters.math.NeoForgeMathAdapter;
 import irstudio.core.editor.MapRegionCache;
@@ -51,6 +52,7 @@ public class IRTrackStudioMod extends ModCore.Mod {
                 TrackGraphSession.init(NeoForgeMathAdapter.INSTANCE);
                 MeasureGuideStore.init(NeoForgeMathAdapter.INSTANCE);
                 StudioGuiScale.init(NeoForgeGuiAdapter.INSTANCE);
+                MapRegionCache.init(NeoForgeGraphicsAdapter.INSTANCE);
                 registerEdgeKey("irtrackstudio.key.open_map", KeyCode.M, IRTrackStudioMod::onOpenMapPressed);
                 registerEdgeKey("irtrackstudio.key.confirm", KeyCode.RETURN, IRTrackStudioMod::onConfirmPressed);
                 registerEdgeKey("irtrackstudio.key.cancel", KeyCode.BACK, IRTrackStudioMod::onCancelPressed);

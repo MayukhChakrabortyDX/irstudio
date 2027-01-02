@@ -6,7 +6,7 @@ import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackPresets;
 import irstudio.core.adapters.gui.IFont;
-import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.gui.IButton;
 import irstudio.core.adapters.gui.IEditBox;
 import irstudio.core.adapters.gui.GuiKey;
@@ -263,7 +263,7 @@ public final class PresetsPopoverUi {
         }
     }
 
-    public void renderCard(IGuiGraphics gg, IFont font) {
+    public void renderCard(IGraphicsContext gg, IFont font) {
         if (!open) {
             return;
         }

@@ -6,7 +6,7 @@ import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
 import irstudio.core.adapters.gui.IFont;
-import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.gui.IButton;
 import irstudio.core.adapters.gui.IEditBox;
 import irstudio.core.adapters.gui.GuiKey;
@@ -213,7 +213,7 @@ public final class MultiNodeInspectorUi {
         }
     }
 
-    public void renderCard(IGuiGraphics gg, IFont font, TrackGraphSession session) {
+    public void renderCard(IGraphicsContext gg, IFont font, TrackGraphSession session) {
         StudioGuiChrome.drawMcPanel(gg, x0, y0, w, h);
 
         double insMinX = Double.POSITIVE_INFINITY, insMaxX = Double.NEGATIVE_INFINITY;

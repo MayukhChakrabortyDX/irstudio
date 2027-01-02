@@ -2,8 +2,8 @@ package irstudio.core.editor.map.render;
 
 import irstudio.core.editor.map.MapCamera;
 
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.gui.IFont;
-import irstudio.core.adapters.gui.IGuiGraphics;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 
@@ -18,58 +18,15 @@ public final class MapDraw2D {
         this.math = math;
     }
 
-    public void drawLine(IGuiGraphics gg, double x0, double y0, double x1, double y1, int color, int thickness) {
-        int a = (color >>> 24) & 0xFF;
-        if (a == 0) {
-            return;
-        }
-        double dx = x1 - x0;
-        double dy = y1 - y0;
-        double len = Math.hypot(dx, dy);
-        float half = Math.max(0.5f, thickness * 0.5f);
-
-        if (len < 1e-3) {
-            float fx = (float) x0;
-            float fy = (float) y0;
-            gg.fillQuad(
-                    fx - half, fy - half,
-                    fx - half, fy + half,
-                    fx + half, fy + half,
-                    fx + half, fy - half,
-                    color);
-            return;
-        }
-        float nx = (float) (-dy / len) * half;
-        float ny = (float) (dx / len) * half;
-        float fx0 = (float) x0;
-        float fy0 = (float) y0;
-        float fx1 = (float) x1;
-        float fy1 = (float) y1;
-        gg.fillQuad(
-                fx0 + nx, fy0 + ny,
-                fx1 + nx, fy1 + ny,
-                fx1 - nx, fy1 - ny,
-                fx0 - nx, fy0 - ny,
-                color);
+    public void drawLine(IGraphicsContext gg, double x0, double y0, double x1, double y1, int color, int thickness) {
+        gg.drawLine(x0, y0, x1, y1, color, thickness);
     }
 
-    public void drawDashedLine(IGuiGraphics gg, double x0, double y0, double x1, double y1, int color, int thickness, double dashPx, double gapPx) {
-        double dx = x1 - x0;
-        double dy = y1 - y0;
-        double len = Math.hypot(dx, dy);
-        if (len < 1e-3) {
-            return;
-        }
-        double ux = dx / len;
-        double uy = dy / len;
-        double step = dashPx + gapPx;
-        for (double d = 0.0; d < len; d += step) {
-            double end = Math.min(len, d + dashPx);
-            drawLine(gg, x0 + ux * d, y0 + uy * d, x0 + ux * end, y0 + uy * end, color, thickness);
-        }
+    public void drawDashedLine(IGraphicsContext gg, double x0, double y0, double x1, double y1, int color, int thickness, double dashPx, double gapPx) {
+        gg.drawDashedLine(x0, y0, x1, y1, color, thickness, dashPx, gapPx);
     }
 
-    public void drawPoly(IGuiGraphics gg, List<IVec3d> pts, int color, int thickness) {
+    public void drawPoly(IGraphicsContext gg, List<IVec3d> pts, int color, int thickness) {
         for (int i = 0; i < pts.size() - 1; i++) {
             IVec3d a = pts.get(i);
             IVec3d b = pts.get(i + 1);
@@ -82,7 +39,7 @@ public final class MapDraw2D {
         }
     }
 
-    public void drawTangentArrow(IGuiGraphics gg, IVec3d pos, float yaw, int color) {
+    public void drawTangentArrow(IGraphicsContext gg, IVec3d pos, float yaw, int color) {
         IVec3d dir = math.fromYaw(1.0, yaw);
         double sx = camera.worldToScreenX(pos.x(), pos.z());
         double sy = camera.worldToScreenY(pos.x(), pos.z());
@@ -104,7 +61,7 @@ public final class MapDraw2D {
         drawLine(gg, ex, ey, ex - dx * 5.0 - px * 3.5, ey - dy * 5.0 - py * 3.5, color, 1);
     }
 
-    public void drawDimensionPill(IGuiGraphics gg, IFont font, IVec3d worldPos, String text, int textColor) {
+    public void drawDimensionPill(IGraphicsContext gg, IFont font, IVec3d worldPos, String text, int textColor) {
         int sx = (int) Math.round(camera.worldToScreenX(worldPos.x(), worldPos.z()));
         int sy = (int) Math.round(camera.worldToScreenY(worldPos.x(), worldPos.z()));
         int tw = font.width(text);
@@ -115,7 +72,7 @@ public final class MapDraw2D {
         gg.drawString(font, text, sx - tw / 2, sy - 4, textColor, false);
     }
 
-    public void drawGuideLockBadge(IGuiGraphics gg, IVec3d pos) {
+    public void drawGuideLockBadge(IGraphicsContext gg, IVec3d pos) {
         int sx = (int) Math.round(camera.worldToScreenX(pos.x(), pos.z()));
         int sy = (int) Math.round(camera.worldToScreenY(pos.x(), pos.z()));
         int r = 5;

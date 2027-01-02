@@ -7,7 +7,7 @@ import irstudio.core.editor.map.math.TrackSnapEngine;
 
 import irstudio.core.adapters.gui.GuiKey;
 import irstudio.core.adapters.gui.IFont;
-import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.graph.GraphCompiler;
@@ -283,7 +283,7 @@ public final class KeyHandleRotateController {
         return true;
     }
 
-    public void renderDial(IGuiGraphics gg, IFont font, TrackGraphSession session, TrackSnapEngine.HandleGuideSnap activeHandleSnap) {
+    public void renderDial(IGraphicsContext gg, IFont font, TrackGraphSession session, TrackSnapEngine.HandleGuideSnap activeHandleSnap) {
         if (!active) {
             return;
         }

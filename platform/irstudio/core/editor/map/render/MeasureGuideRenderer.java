@@ -4,7 +4,7 @@ import irstudio.core.editor.map.math.GuideSnapEngine;
 import irstudio.core.editor.map.MapCamera;
 
 import irstudio.core.adapters.gui.IFont;
-import irstudio.core.adapters.gui.IGuiGraphics;
+import irstudio.core.adapters.graphics.IGraphicsContext;
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.editor.MeasureGuideStore;
@@ -22,7 +22,7 @@ public final class MeasureGuideRenderer {
     }
 
     public void drawPlacedGuides(
-            IGuiGraphics gg, IFont font, IVec3d hoverWorld,
+            IGraphicsContext gg, IFont font, IVec3d hoverWorld,
             GuideSnapEngine.ProtractorArmSnap previewArm,
             GuideSnapEngine.EdgeArcCenterPreview edgeCenterPreview,
             boolean showPreview,
@@ -87,7 +87,7 @@ public final class MeasureGuideRenderer {
         }
     }
 
-    private void drawEdgeArcCenterPreview(IGuiGraphics gg, IFont font, IVec3d edgeStart, Float trackYaw,
+    private void drawEdgeArcCenterPreview(IGraphicsContext gg, IFont font, IVec3d edgeStart, Float trackYaw,
                                           IVec3d pendingEdgeArcRefCenter, GuideSnapEngine.EdgeArcCenterPreview cp) {
         IVec3d c = cp.center();
         double rad = cp.radius();
@@ -185,7 +185,7 @@ public final class MeasureGuideRenderer {
         gg.fill(icx - 3, icy - 3, icx + 4, icy + 4, col);
     }
 
-    private void drawMeasureRuler(IGuiGraphics gg, IFont font, IVec3d a, IVec3d b, boolean selected, boolean preview) {
+    private void drawMeasureRuler(IGraphicsContext gg, IFont font, IVec3d a, IVec3d b, boolean selected, boolean preview) {
         double ax = camera.worldToScreenX(a.x(), a.z());
         double ay = camera.worldToScreenY(a.x(), a.z());
         double bx = camera.worldToScreenX(b.x(), b.z());
@@ -252,7 +252,7 @@ public final class MeasureGuideRenderer {
         gg.fill(ibx - 3, iby - 3, ibx + 4, iby + 4, mainCol);
     }
 
-    private void drawMeasureProtractor(IGuiGraphics gg, IFont font, IVec3d center, double radius,
+    private void drawMeasureProtractor(IGraphicsContext gg, IFont font, IVec3d center, double radius,
                                        float baseYaw, float rayYaw, boolean selected, boolean preview, boolean edgeArc) {
         double cx = camera.worldToScreenX(center.x(), center.z());
         double cy = camera.worldToScreenY(center.x(), center.z());

@@ -1,5 +1,7 @@
 package irstudio.core.adapters.gui;
 
+import irstudio.core.adapters.graphics.IGraphicsContext;
+
 /**
  * Platform-agnostic screen lifecycle interface mirroring modern Minecraft {@code Screen}.
  */
@@ -12,9 +14,9 @@ public interface IScreen {
 
     void init(IScreenHost host, int width, int height);
 
-    void render(IGuiGraphics gg, int mouseX, int mouseY, float partialTick);
+    void render(IGraphicsContext gg, int mouseX, int mouseY, float partialTick);
 
-    default void renderBackground(IGuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+    default void renderBackground(IGraphicsContext gg, int mouseX, int mouseY, float partialTick) {
     }
 
     default boolean mouseClicked(double mouseX, double mouseY, int button) {

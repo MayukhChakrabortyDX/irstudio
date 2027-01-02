@@ -1,5 +1,7 @@
 package irstudio.core.adapters.gui;
 
+import irstudio.core.adapters.graphics.IGraphicsContext;
+
 /**
  * Platform host interface implemented by the native screen bridge backing an {@link IScreen}.
  */
@@ -14,7 +16,7 @@ public interface IScreenHost {
 
     <T extends IGuiWidget> T addRenderableWidget(T widget);
 
-    void renderWidgets(IGuiGraphics gg, int mouseX, int mouseY, float partialTick);
+    void renderWidgets(IGraphicsContext gg, int mouseX, int mouseY, float partialTick);
 
     boolean superMouseClicked(double mouseX, double mouseY, int button);
 
