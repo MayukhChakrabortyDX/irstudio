@@ -70,6 +70,10 @@ mixin {
 repositories {
     mavenCentral()
     maven {
+        name = 'NeoForge Maven'
+        url = 'https://maven.neoforged.net/releases'
+    }
+    maven {
         name = 'TeamOpenIndustry Maven'
         url = 'https://teamopenindustry.cc/maven'
     }
