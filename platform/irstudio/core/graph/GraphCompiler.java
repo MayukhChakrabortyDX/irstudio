@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -41,19 +42,172 @@ public final class GraphCompiler {
     private GraphCompiler() {
     }
 
-    private record PortKey(int nodeId, int side) {
+    private static final class PortKey {
+        private final int nodeId;
+        private final int side;
+
+        private PortKey(int nodeId, int side) {
+            this.nodeId = nodeId;
+            this.side = side;
+        }
+
+        private int nodeId() {
+            return nodeId;
+        }
+
+        private int side() {
+            return side;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof PortKey)) return false;
+            PortKey that = (PortKey) o;
+            return nodeId == that.nodeId && side == that.side;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(nodeId, side);
+        }
+
+        @Override
+        public String toString() {
+            return "PortKey[nodeId=" + nodeId + ", side=" + side + "]";
+        }
     }
 
-    private record CubicGeom(IVec3d p0, IVec3d p1, IVec3d p2, IVec3d p3, float startYaw, float endYawBack) {
+    private static final class CubicGeom {
+        private final IVec3d p0;
+        private final IVec3d p1;
+        private final IVec3d p2;
+        private final IVec3d p3;
+        private final float startYaw;
+        private final float endYawBack;
+
+        private CubicGeom(IVec3d p0, IVec3d p1, IVec3d p2, IVec3d p3, float startYaw, float endYawBack) {
+            this.p0 = p0;
+            this.p1 = p1;
+            this.p2 = p2;
+            this.p3 = p3;
+            this.startYaw = startYaw;
+            this.endYawBack = endYawBack;
+        }
+
+        private IVec3d p0() {
+            return p0;
+        }
+
+        private IVec3d p1() {
+            return p1;
+        }
+
+        private IVec3d p2() {
+            return p2;
+        }
+
+        private IVec3d p3() {
+            return p3;
+        }
+
+        private float startYaw() {
+            return startYaw;
+        }
+
+        private float endYawBack() {
+            return endYawBack;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof CubicGeom)) return false;
+            CubicGeom that = (CubicGeom) o;
+            return Float.compare(that.startYaw, startYaw) == 0
+                    && Float.compare(that.endYawBack, endYawBack) == 0
+                    && Objects.equals(p0, that.p0)
+                    && Objects.equals(p1, that.p1)
+                    && Objects.equals(p2, that.p2)
+                    && Objects.equals(p3, that.p3);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(p0, p1, p2, p3, startYaw, endYawBack);
+        }
+
+        @Override
+        public String toString() {
+            return "CubicGeom[p0=" + p0
+                    + ", p1=" + p1
+                    + ", p2=" + p2
+                    + ", p3=" + p3
+                    + ", startYaw=" + startYaw
+                    + ", endYawBack=" + endYawBack + "]";
+        }
     }
 
-    private record TurnoutPlan(
-            PortKey portKey,
-            TrackNode root,
-            float fwdYaw,
-            TrackEdge mainEdge,
-            TrackEdge divEdge
-    ) {
+    private static final class TurnoutPlan {
+        private final PortKey portKey;
+        private final TrackNode root;
+        private final float fwdYaw;
+        private final TrackEdge mainEdge;
+        private final TrackEdge divEdge;
+
+        private TurnoutPlan(PortKey portKey, TrackNode root, float fwdYaw, TrackEdge mainEdge, TrackEdge divEdge) {
+            this.portKey = portKey;
+            this.root = root;
+            this.fwdYaw = fwdYaw;
+            this.mainEdge = mainEdge;
+            this.divEdge = divEdge;
+        }
+
+        private PortKey portKey() {
+            return portKey;
+        }
+
+        private TrackNode root() {
+            return root;
+        }
+
+        private float fwdYaw() {
+            return fwdYaw;
+        }
+
+        private TrackEdge mainEdge() {
+            return mainEdge;
+        }
+
+        private TrackEdge divEdge() {
+            return divEdge;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof TurnoutPlan)) return false;
+            TurnoutPlan that = (TurnoutPlan) o;
+            return Float.compare(that.fwdYaw, fwdYaw) == 0
+                    && Objects.equals(portKey, that.portKey)
+                    && Objects.equals(root, that.root)
+                    && Objects.equals(mainEdge, that.mainEdge)
+                    && Objects.equals(divEdge, that.divEdge);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(portKey, root, fwdYaw, mainEdge, divEdge);
+        }
+
+        @Override
+        public String toString() {
+            return "TurnoutPlan[portKey=" + portKey
+                    + ", root=" + root
+                    + ", fwdYaw=" + fwdYaw
+                    + ", mainEdge=" + mainEdge
+                    + ", divEdge=" + divEdge + "]";
+        }
     }
 
     /**

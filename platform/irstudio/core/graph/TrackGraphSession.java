@@ -60,30 +60,483 @@ public class TrackGraphSession {
     private final ArrayDeque<SessionSnapshot> undoStack = new ArrayDeque<>();
     private final ArrayDeque<SessionSnapshot> redoStack = new ArrayDeque<>();
 
-    private record NodeSnap(int id, IVec3d pos, float yaw, TrackNode.NodeKind kind, boolean yawManuallySet) {
+    private static final class NodeSnap {
+        private final int id;
+        private final IVec3d pos;
+        private final float yaw;
+        private final TrackNode.NodeKind kind;
+        private final boolean yawManuallySet;
+
+        private NodeSnap(int id, IVec3d pos, float yaw, TrackNode.NodeKind kind, boolean yawManuallySet) {
+            this.id = id;
+            this.pos = pos;
+            this.yaw = yaw;
+            this.kind = kind;
+            this.yawManuallySet = yawManuallySet;
+        }
+
+        private int id() {
+            return id;
+        }
+
+        private IVec3d pos() {
+            return pos;
+        }
+
+        private float yaw() {
+            return yaw;
+        }
+
+        private TrackNode.NodeKind kind() {
+            return kind;
+        }
+
+        private boolean yawManuallySet() {
+            return yawManuallySet;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof NodeSnap)) return false;
+            NodeSnap that = (NodeSnap) o;
+            return id == that.id
+                    && Float.compare(that.yaw, yaw) == 0
+                    && yawManuallySet == that.yawManuallySet
+                    && Objects.equals(pos, that.pos)
+                    && Objects.equals(kind, that.kind);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(id, pos, yaw, kind, yawManuallySet);
+        }
+
+        @Override
+        public String toString() {
+            return "NodeSnap[id=" + id
+                    + ", pos=" + pos
+                    + ", yaw=" + yaw
+                    + ", kind=" + kind
+                    + ", yawManuallySet=" + yawManuallySet + "]";
+        }
     }
 
-    private record EdgeSnap(int id, int nodeAId, int nodeBId, double handleLenA, double handleLenB,
-                            TrackEdge.EdgeKind kind, boolean isSwitchMain, int portA, int portB) {
+    private static final class EdgeSnap {
+        private final int id;
+        private final int nodeAId;
+        private final int nodeBId;
+        private final double handleLenA;
+        private final double handleLenB;
+        private final TrackEdge.EdgeKind kind;
+        private final boolean isSwitchMain;
+        private final int portA;
+        private final int portB;
+
+        private EdgeSnap(int id, int nodeAId, int nodeBId, double handleLenA, double handleLenB,
+                         TrackEdge.EdgeKind kind, boolean isSwitchMain, int portA, int portB) {
+            this.id = id;
+            this.nodeAId = nodeAId;
+            this.nodeBId = nodeBId;
+            this.handleLenA = handleLenA;
+            this.handleLenB = handleLenB;
+            this.kind = kind;
+            this.isSwitchMain = isSwitchMain;
+            this.portA = portA;
+            this.portB = portB;
+        }
+
+        private int id() {
+            return id;
+        }
+
+        private int nodeAId() {
+            return nodeAId;
+        }
+
+        private int nodeBId() {
+            return nodeBId;
+        }
+
+        private double handleLenA() {
+            return handleLenA;
+        }
+
+        private double handleLenB() {
+            return handleLenB;
+        }
+
+        private TrackEdge.EdgeKind kind() {
+            return kind;
+        }
+
+        private boolean isSwitchMain() {
+            return isSwitchMain;
+        }
+
+        private int portA() {
+            return portA;
+        }
+
+        private int portB() {
+            return portB;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof EdgeSnap)) return false;
+            EdgeSnap that = (EdgeSnap) o;
+            return id == that.id
+                    && nodeAId == that.nodeAId
+                    && nodeBId == that.nodeBId
+                    && Double.compare(that.handleLenA, handleLenA) == 0
+                    && Double.compare(that.handleLenB, handleLenB) == 0
+                    && isSwitchMain == that.isSwitchMain
+                    && portA == that.portA
+                    && portB == that.portB
+                    && Objects.equals(kind, that.kind);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(id, nodeAId, nodeBId, handleLenA, handleLenB, kind, isSwitchMain, portA, portB);
+        }
+
+        @Override
+        public String toString() {
+            return "EdgeSnap[id=" + id
+                    + ", nodeAId=" + nodeAId
+                    + ", nodeBId=" + nodeBId
+                    + ", handleLenA=" + handleLenA
+                    + ", handleLenB=" + handleLenB
+                    + ", kind=" + kind
+                    + ", isSwitchMain=" + isSwitchMain
+                    + ", portA=" + portA
+                    + ", portB=" + portB + "]";
+        }
     }
 
-    private record SessionSnapshot(List<NodeSnap> nodes, List<EdgeSnap> edges,
-                                   int nextNodeId, int nextEdgeId,
-                                   Integer selectedNodeId, List<Integer> selectedNodeIds,
-                                   boolean branchingFromSwitch) {
+    private static final class SessionSnapshot {
+        private final List<NodeSnap> nodes;
+        private final List<EdgeSnap> edges;
+        private final int nextNodeId;
+        private final int nextEdgeId;
+        private final Integer selectedNodeId;
+        private final List<Integer> selectedNodeIds;
+        private final boolean branchingFromSwitch;
+
+        private SessionSnapshot(List<NodeSnap> nodes, List<EdgeSnap> edges,
+                                int nextNodeId, int nextEdgeId,
+                                Integer selectedNodeId, List<Integer> selectedNodeIds,
+                                boolean branchingFromSwitch) {
+            this.nodes = nodes;
+            this.edges = edges;
+            this.nextNodeId = nextNodeId;
+            this.nextEdgeId = nextEdgeId;
+            this.selectedNodeId = selectedNodeId;
+            this.selectedNodeIds = selectedNodeIds;
+            this.branchingFromSwitch = branchingFromSwitch;
+        }
+
+        private List<NodeSnap> nodes() {
+            return nodes;
+        }
+
+        private List<EdgeSnap> edges() {
+            return edges;
+        }
+
+        private int nextNodeId() {
+            return nextNodeId;
+        }
+
+        private int nextEdgeId() {
+            return nextEdgeId;
+        }
+
+        private Integer selectedNodeId() {
+            return selectedNodeId;
+        }
+
+        private List<Integer> selectedNodeIds() {
+            return selectedNodeIds;
+        }
+
+        private boolean branchingFromSwitch() {
+            return branchingFromSwitch;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof SessionSnapshot)) return false;
+            SessionSnapshot that = (SessionSnapshot) o;
+            return nextNodeId == that.nextNodeId
+                    && nextEdgeId == that.nextEdgeId
+                    && branchingFromSwitch == that.branchingFromSwitch
+                    && Objects.equals(nodes, that.nodes)
+                    && Objects.equals(edges, that.edges)
+                    && Objects.equals(selectedNodeId, that.selectedNodeId)
+                    && Objects.equals(selectedNodeIds, that.selectedNodeIds);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(nodes, edges, nextNodeId, nextEdgeId, selectedNodeId, selectedNodeIds, branchingFromSwitch);
+        }
+
+        @Override
+        public String toString() {
+            return "SessionSnapshot[nodes=" + nodes
+                    + ", edges=" + edges
+                    + ", nextNodeId=" + nextNodeId
+                    + ", nextEdgeId=" + nextEdgeId
+                    + ", selectedNodeId=" + selectedNodeId
+                    + ", selectedNodeIds=" + selectedNodeIds
+                    + ", branchingFromSwitch=" + branchingFromSwitch + "]";
+        }
     }
 
-    private record ClipboardNode(int origId, IVec3d relPos, float yaw, TrackNode.NodeKind kind, boolean yawManuallySet) {
+    private static final class ClipboardNode {
+        private final int origId;
+        private final IVec3d relPos;
+        private final float yaw;
+        private final TrackNode.NodeKind kind;
+        private final boolean yawManuallySet;
+
+        private ClipboardNode(int origId, IVec3d relPos, float yaw, TrackNode.NodeKind kind, boolean yawManuallySet) {
+            this.origId = origId;
+            this.relPos = relPos;
+            this.yaw = yaw;
+            this.kind = kind;
+            this.yawManuallySet = yawManuallySet;
+        }
+
+        private int origId() {
+            return origId;
+        }
+
+        private IVec3d relPos() {
+            return relPos;
+        }
+
+        private float yaw() {
+            return yaw;
+        }
+
+        private TrackNode.NodeKind kind() {
+            return kind;
+        }
+
+        private boolean yawManuallySet() {
+            return yawManuallySet;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof ClipboardNode)) return false;
+            ClipboardNode that = (ClipboardNode) o;
+            return origId == that.origId
+                    && Float.compare(that.yaw, yaw) == 0
+                    && yawManuallySet == that.yawManuallySet
+                    && Objects.equals(relPos, that.relPos)
+                    && Objects.equals(kind, that.kind);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(origId, relPos, yaw, kind, yawManuallySet);
+        }
+
+        @Override
+        public String toString() {
+            return "ClipboardNode[origId=" + origId
+                    + ", relPos=" + relPos
+                    + ", yaw=" + yaw
+                    + ", kind=" + kind
+                    + ", yawManuallySet=" + yawManuallySet + "]";
+        }
     }
 
-    private record ClipboardEdge(int origA, int origB, double handleLenA, double handleLenB,
-                                 TrackEdge.EdgeKind kind, boolean isSwitchMain, int portA, int portB) {
+    private static final class ClipboardEdge {
+        private final int origA;
+        private final int origB;
+        private final double handleLenA;
+        private final double handleLenB;
+        private final TrackEdge.EdgeKind kind;
+        private final boolean isSwitchMain;
+        private final int portA;
+        private final int portB;
+
+        private ClipboardEdge(int origA, int origB, double handleLenA, double handleLenB,
+                              TrackEdge.EdgeKind kind, boolean isSwitchMain, int portA, int portB) {
+            this.origA = origA;
+            this.origB = origB;
+            this.handleLenA = handleLenA;
+            this.handleLenB = handleLenB;
+            this.kind = kind;
+            this.isSwitchMain = isSwitchMain;
+            this.portA = portA;
+            this.portB = portB;
+        }
+
+        private int origA() {
+            return origA;
+        }
+
+        private int origB() {
+            return origB;
+        }
+
+        private double handleLenA() {
+            return handleLenA;
+        }
+
+        private double handleLenB() {
+            return handleLenB;
+        }
+
+        private TrackEdge.EdgeKind kind() {
+            return kind;
+        }
+
+        private boolean isSwitchMain() {
+            return isSwitchMain;
+        }
+
+        private int portA() {
+            return portA;
+        }
+
+        private int portB() {
+            return portB;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof ClipboardEdge)) return false;
+            ClipboardEdge that = (ClipboardEdge) o;
+            return origA == that.origA
+                    && origB == that.origB
+                    && Double.compare(that.handleLenA, handleLenA) == 0
+                    && Double.compare(that.handleLenB, handleLenB) == 0
+                    && isSwitchMain == that.isSwitchMain
+                    && portA == that.portA
+                    && portB == that.portB
+                    && Objects.equals(kind, that.kind);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(origA, origB, handleLenA, handleLenB, kind, isSwitchMain, portA, portB);
+        }
+
+        @Override
+        public String toString() {
+            return "ClipboardEdge[origA=" + origA
+                    + ", origB=" + origB
+                    + ", handleLenA=" + handleLenA
+                    + ", handleLenB=" + handleLenB
+                    + ", kind=" + kind
+                    + ", isSwitchMain=" + isSwitchMain
+                    + ", portA=" + portA
+                    + ", portB=" + portB + "]";
+        }
     }
 
-    private record GraphClipboard(List<ClipboardNode> nodes, List<ClipboardEdge> edges, IVec3d originCentroid) {
+    private static final class GraphClipboard {
+        private final List<ClipboardNode> nodes;
+        private final List<ClipboardEdge> edges;
+        private final IVec3d originCentroid;
+
+        private GraphClipboard(List<ClipboardNode> nodes, List<ClipboardEdge> edges, IVec3d originCentroid) {
+            this.nodes = nodes;
+            this.edges = edges;
+            this.originCentroid = originCentroid;
+        }
+
+        private List<ClipboardNode> nodes() {
+            return nodes;
+        }
+
+        private List<ClipboardEdge> edges() {
+            return edges;
+        }
+
+        private IVec3d originCentroid() {
+            return originCentroid;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof GraphClipboard)) return false;
+            GraphClipboard that = (GraphClipboard) o;
+            return Objects.equals(nodes, that.nodes)
+                    && Objects.equals(edges, that.edges)
+                    && Objects.equals(originCentroid, that.originCentroid);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(nodes, edges, originCentroid);
+        }
+
+        @Override
+        public String toString() {
+            return "GraphClipboard[nodes=" + nodes
+                    + ", edges=" + edges
+                    + ", originCentroid=" + originCentroid + "]";
+        }
     }
 
-    public record PasteResult(int nodesPasted, int edgesPasted, boolean edgeLimitHit) {
+    public static final class PasteResult {
+        private final int nodesPasted;
+        private final int edgesPasted;
+        private final boolean edgeLimitHit;
+
+        public PasteResult(int nodesPasted, int edgesPasted, boolean edgeLimitHit) {
+            this.nodesPasted = nodesPasted;
+            this.edgesPasted = edgesPasted;
+            this.edgeLimitHit = edgeLimitHit;
+        }
+
+        public int nodesPasted() {
+            return nodesPasted;
+        }
+
+        public int edgesPasted() {
+            return edgesPasted;
+        }
+
+        public boolean edgeLimitHit() {
+            return edgeLimitHit;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof PasteResult)) return false;
+            PasteResult that = (PasteResult) o;
+            return nodesPasted == that.nodesPasted
+                    && edgesPasted == that.edgesPasted
+                    && edgeLimitHit == that.edgeLimitHit;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(nodesPasted, edgesPasted, edgeLimitHit);
+        }
+
+        @Override
+        public String toString() {
+            return "PasteResult[nodesPasted=" + nodesPasted
+                    + ", edgesPasted=" + edgesPasted
+                    + ", edgeLimitHit=" + edgeLimitHit + "]";
+        }
     }
 
     private static GraphClipboard clipboard = null;
@@ -156,14 +609,172 @@ public class TrackGraphSession {
         return this.gradeMode;
     }
 
-    public record ArcSolution(float endYaw, double handleLen, double radius, double sweepDeg, IVec3d center) {
+    public static final class ArcSolution {
+        private final float endYaw;
+        private final double handleLen;
+        private final double radius;
+        private final double sweepDeg;
+        private final IVec3d center;
+
+        public ArcSolution(float endYaw, double handleLen, double radius, double sweepDeg, IVec3d center) {
+            this.endYaw = endYaw;
+            this.handleLen = handleLen;
+            this.radius = radius;
+            this.sweepDeg = sweepDeg;
+            this.center = center;
+        }
+
+        public float endYaw() {
+            return endYaw;
+        }
+
+        public double handleLen() {
+            return handleLen;
+        }
+
+        public double radius() {
+            return radius;
+        }
+
+        public double sweepDeg() {
+            return sweepDeg;
+        }
+
+        public IVec3d center() {
+            return center;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof ArcSolution)) return false;
+            ArcSolution that = (ArcSolution) o;
+            return Float.compare(that.endYaw, endYaw) == 0
+                    && Double.compare(that.handleLen, handleLen) == 0
+                    && Double.compare(that.radius, radius) == 0
+                    && Double.compare(that.sweepDeg, sweepDeg) == 0
+                    && Objects.equals(center, that.center);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(endYaw, handleLen, radius, sweepDeg, center);
+        }
+
+        @Override
+        public String toString() {
+            return "ArcSolution[endYaw=" + endYaw
+                    + ", handleLen=" + handleLen
+                    + ", radius=" + radius
+                    + ", sweepDeg=" + sweepDeg
+                    + ", center=" + center + "]";
+        }
     }
 
-    public record ThreePointArcSolution(
-            IVec3d center, double radius, double sweepDeg,
-            float startYaw, float midYaw, float endYaw,
-            IVec3d midPos, double singleHandleLen, double splitHandleLen, boolean needsSplit
-    ) {
+    public static final class ThreePointArcSolution {
+        private final IVec3d center;
+        private final double radius;
+        private final double sweepDeg;
+        private final float startYaw;
+        private final float midYaw;
+        private final float endYaw;
+        private final IVec3d midPos;
+        private final double singleHandleLen;
+        private final double splitHandleLen;
+        private final boolean needsSplit;
+
+        public ThreePointArcSolution(
+                IVec3d center, double radius, double sweepDeg,
+                float startYaw, float midYaw, float endYaw,
+                IVec3d midPos, double singleHandleLen, double splitHandleLen, boolean needsSplit
+        ) {
+            this.center = center;
+            this.radius = radius;
+            this.sweepDeg = sweepDeg;
+            this.startYaw = startYaw;
+            this.midYaw = midYaw;
+            this.endYaw = endYaw;
+            this.midPos = midPos;
+            this.singleHandleLen = singleHandleLen;
+            this.splitHandleLen = splitHandleLen;
+            this.needsSplit = needsSplit;
+        }
+
+        public IVec3d center() {
+            return center;
+        }
+
+        public double radius() {
+            return radius;
+        }
+
+        public double sweepDeg() {
+            return sweepDeg;
+        }
+
+        public float startYaw() {
+            return startYaw;
+        }
+
+        public float midYaw() {
+            return midYaw;
+        }
+
+        public float endYaw() {
+            return endYaw;
+        }
+
+        public IVec3d midPos() {
+            return midPos;
+        }
+
+        public double singleHandleLen() {
+            return singleHandleLen;
+        }
+
+        public double splitHandleLen() {
+            return splitHandleLen;
+        }
+
+        public boolean needsSplit() {
+            return needsSplit;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof ThreePointArcSolution)) return false;
+            ThreePointArcSolution that = (ThreePointArcSolution) o;
+            return Double.compare(that.radius, radius) == 0
+                    && Double.compare(that.sweepDeg, sweepDeg) == 0
+                    && Float.compare(that.startYaw, startYaw) == 0
+                    && Float.compare(that.midYaw, midYaw) == 0
+                    && Float.compare(that.endYaw, endYaw) == 0
+                    && Double.compare(that.singleHandleLen, singleHandleLen) == 0
+                    && Double.compare(that.splitHandleLen, splitHandleLen) == 0
+                    && needsSplit == that.needsSplit
+                    && Objects.equals(center, that.center)
+                    && Objects.equals(midPos, that.midPos);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(center, radius, sweepDeg, startYaw, midYaw, endYaw, midPos, singleHandleLen, splitHandleLen, needsSplit);
+        }
+
+        @Override
+        public String toString() {
+            return "ThreePointArcSolution[center=" + center
+                    + ", radius=" + radius
+                    + ", sweepDeg=" + sweepDeg
+                    + ", startYaw=" + startYaw
+                    + ", midYaw=" + midYaw
+                    + ", endYaw=" + endYaw
+                    + ", midPos=" + midPos
+                    + ", singleHandleLen=" + singleHandleLen
+                    + ", splitHandleLen=" + splitHandleLen
+                    + ", needsSplit=" + needsSplit + "]";
+        }
     }
 
     private static double ccwDelta(double from, double to) {
@@ -332,13 +943,150 @@ public class TrackGraphSession {
         return instance;
     }
 
-    public record EdgeHit(TrackEdge edge, IVec3d projectedPos, float edgeYaw) {
+    public static final class EdgeHit {
+        private final TrackEdge edge;
+        private final IVec3d projectedPos;
+        private final float edgeYaw;
+
+        public EdgeHit(TrackEdge edge, IVec3d projectedPos, float edgeYaw) {
+            this.edge = edge;
+            this.projectedPos = projectedPos;
+            this.edgeYaw = edgeYaw;
+        }
+
+        public TrackEdge edge() {
+            return edge;
+        }
+
+        public IVec3d projectedPos() {
+            return projectedPos;
+        }
+
+        public float edgeYaw() {
+            return edgeYaw;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof EdgeHit)) return false;
+            EdgeHit that = (EdgeHit) o;
+            return Float.compare(that.edgeYaw, edgeYaw) == 0
+                    && Objects.equals(edge, that.edge)
+                    && Objects.equals(projectedPos, that.projectedPos);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(edge, projectedPos, edgeYaw);
+        }
+
+        @Override
+        public String toString() {
+            return "EdgeHit[edge=" + edge
+                    + ", projectedPos=" + projectedPos
+                    + ", edgeYaw=" + edgeYaw + "]";
+        }
     }
 
-    public record CurveHit(TrackEdge edge, double t, IVec3d projectedPos, float tangentYaw) {
+    public static final class CurveHit {
+        private final TrackEdge edge;
+        private final double t;
+        private final IVec3d projectedPos;
+        private final float tangentYaw;
+
+        public CurveHit(TrackEdge edge, double t, IVec3d projectedPos, float tangentYaw) {
+            this.edge = edge;
+            this.t = t;
+            this.projectedPos = projectedPos;
+            this.tangentYaw = tangentYaw;
+        }
+
+        public TrackEdge edge() {
+            return edge;
+        }
+
+        public double t() {
+            return t;
+        }
+
+        public IVec3d projectedPos() {
+            return projectedPos;
+        }
+
+        public float tangentYaw() {
+            return tangentYaw;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof CurveHit)) return false;
+            CurveHit that = (CurveHit) o;
+            return Double.compare(that.t, t) == 0
+                    && Float.compare(that.tangentYaw, tangentYaw) == 0
+                    && Objects.equals(edge, that.edge)
+                    && Objects.equals(projectedPos, that.projectedPos);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(edge, t, projectedPos, tangentYaw);
+        }
+
+        @Override
+        public String toString() {
+            return "CurveHit[edge=" + edge
+                    + ", t=" + t
+                    + ", projectedPos=" + projectedPos
+                    + ", tangentYaw=" + tangentYaw + "]";
+        }
     }
 
-    public record HandleHit(TrackEdge edge, boolean isStart, IVec3d handlePos) {
+    public static final class HandleHit {
+        private final TrackEdge edge;
+        private final boolean isStart;
+        private final IVec3d handlePos;
+
+        public HandleHit(TrackEdge edge, boolean isStart, IVec3d handlePos) {
+            this.edge = edge;
+            this.isStart = isStart;
+            this.handlePos = handlePos;
+        }
+
+        public TrackEdge edge() {
+            return edge;
+        }
+
+        public boolean isStart() {
+            return isStart;
+        }
+
+        public IVec3d handlePos() {
+            return handlePos;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof HandleHit)) return false;
+            HandleHit that = (HandleHit) o;
+            return isStart == that.isStart
+                    && Objects.equals(edge, that.edge)
+                    && Objects.equals(handlePos, that.handlePos);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(edge, isStart, handlePos);
+        }
+
+        @Override
+        public String toString() {
+            return "HandleHit[edge=" + edge
+                    + ", isStart=" + isStart
+                    + ", handlePos=" + handlePos + "]";
+        }
     }
 
     public IRailSettings getBaseSettings() {
@@ -2414,10 +3162,87 @@ public class TrackGraphSession {
         return true;
     }
 
-    public record StraightenResult(boolean ok, int segmentsStraightened, String message) {
+    public static final class StraightenResult {
+        private final boolean ok;
+        private final int segmentsStraightened;
+        private final String message;
+
+        public StraightenResult(boolean ok, int segmentsStraightened, String message) {
+            this.ok = ok;
+            this.segmentsStraightened = segmentsStraightened;
+            this.message = message;
+        }
+
+        public boolean ok() {
+            return ok;
+        }
+
+        public int segmentsStraightened() {
+            return segmentsStraightened;
+        }
+
+        public String message() {
+            return message;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof StraightenResult)) return false;
+            StraightenResult that = (StraightenResult) o;
+            return ok == that.ok
+                    && segmentsStraightened == that.segmentsStraightened
+                    && Objects.equals(message, that.message);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(ok, segmentsStraightened, message);
+        }
+
+        @Override
+        public String toString() {
+            return "StraightenResult[ok=" + ok
+                    + ", segmentsStraightened=" + segmentsStraightened
+                    + ", message=" + message + "]";
+        }
     }
 
-    private record PathResult(List<Integer> nodes, List<TrackEdge> edges) {
+    private static final class PathResult {
+        private final List<Integer> nodes;
+        private final List<TrackEdge> edges;
+
+        private PathResult(List<Integer> nodes, List<TrackEdge> edges) {
+            this.nodes = nodes;
+            this.edges = edges;
+        }
+
+        private List<Integer> nodes() {
+            return nodes;
+        }
+
+        private List<TrackEdge> edges() {
+            return edges;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof PathResult)) return false;
+            PathResult that = (PathResult) o;
+            return Objects.equals(nodes, that.nodes)
+                    && Objects.equals(edges, that.edges);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(nodes, edges);
+        }
+
+        @Override
+        public String toString() {
+            return "PathResult[nodes=" + nodes + ", edges=" + edges + "]";
+        }
     }
 
     private PathResult findPathBetween(int startId, int endId, Set<Integer> allowedNodes) {
