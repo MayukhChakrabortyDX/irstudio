@@ -135,39 +135,45 @@ public final class ToolHoverRenderer {
             if (screen.guideTool.draggingGuide != null) {
                 MeasureGuideStore store = MeasureGuideStore.get();
                 switch (screen.guideTool.draggingGuide.kind()) {
-                    case RULER_A -> {
+                    case RULER_A: {
                         MeasureGuideStore.MeasureRuler r = store.getRuler(screen.guideTool.draggingGuide.id());
                         if (r != null) {
                             guidePreviewWorld = guideSnap.snapGuidePoint(session, rawWX, rawWZ, r.a.y(),
                                     new TrackNode(-1, r.b, 0f, TrackNode.NodeKind.ENDPOINT), screen.guideTool.draggingGuide, true, gridStep);
                         }
+                        break;
                     }
-                    case RULER_B -> {
+                    case RULER_B: {
                         MeasureGuideStore.MeasureRuler r = store.getRuler(screen.guideTool.draggingGuide.id());
                         if (r != null) {
                             guidePreviewWorld = guideSnap.snapGuidePoint(session, rawWX, rawWZ, r.b.y(),
                                     new TrackNode(-1, r.a, 0f, TrackNode.NodeKind.ENDPOINT), screen.guideTool.draggingGuide, true, gridStep);
                         }
+                        break;
                     }
-                    case PROTRACTOR_CENTER -> {
+                    case PROTRACTOR_CENTER: {
                         MeasureGuideStore.MeasureProtractor p = store.getProtractor(screen.guideTool.draggingGuide.id());
                         if (p != null && !p.lockBase && !p.lockRay) {
                             guidePreviewWorld = guideSnap.snapProtractorCenterPoint(session, rawWX, rawWZ, p.center.y(), screen.guideTool.draggingGuide, true, gridStep);
                         }
+                        break;
                     }
-                    case PROTRACTOR_BASE -> {
+                    case PROTRACTOR_BASE: {
                         MeasureGuideStore.MeasureProtractor p = store.getProtractor(screen.guideTool.draggingGuide.id());
                         if (p != null) {
                             guideSnap.snapProtractorArm(session, p.center, rawWX, rawWZ, null, screen.guideTool.draggingGuide, true);
                         }
+                        break;
                     }
-                    case PROTRACTOR_RAY -> {
+                    case PROTRACTOR_RAY: {
                         MeasureGuideStore.MeasureProtractor p = store.getProtractor(screen.guideTool.draggingGuide.id());
                         if (p != null) {
                             guideSnap.snapProtractorArm(session, p.center, rawWX, rawWZ, p.baseYaw, screen.guideTool.draggingGuide, true);
                         }
+                        break;
                     }
-                    default -> {
+                    default: {
+                        break;
                     }
                 }
             } else if (screen.toolMode == TrackMapScreen.ToolMode.RULER) {
@@ -351,7 +357,7 @@ public final class ToolHoverRenderer {
             double gauge, double gaugeScale, boolean showDimensions
     ) {
         switch (screen.penMode) {
-            case STRAIGHT -> {
+            case STRAIGHT: {
                 IVec3d target = screen.penTool.computeStraightTarget(sel, rawWX, rawWZ, baseY, session);
                 if (sel.pos.distanceTo(target) >= 1.0) {
                     List<IVec3d> previewPts = Collections.unmodifiableList(Arrays.asList(sel.pos, target));
@@ -371,8 +377,9 @@ public final class ToolHoverRenderer {
                     }
                     return previewPts;
                 }
+                break;
             }
-            case ARC -> {
+            case ARC: {
                 if (sel.pos.distanceTo(hoverWorld) >= 1.2) {
                     int portA = TrackGraphSession.portForDirection(math, sel.yaw, hoverWorld.subtract(sel.pos));
                     float depYawA = (portA >= 0) ? sel.yaw : TrackNode.normalizeYaw(sel.yaw + 180f);
@@ -412,8 +419,9 @@ public final class ToolHoverRenderer {
                         return chordPts;
                     }
                 }
+                break;
             }
-            case CURVE -> {
+            case CURVE: {
                 if (sel.pos.distanceTo(hoverWorld) >= 1.2) {
                     float depYawA;
                     if (sel.kind != TrackNode.NodeKind.SWITCH_ROOT && !sel.yawManuallySet && session.countEdgesForNode(sel.id) == 0) {
@@ -442,8 +450,9 @@ public final class ToolHoverRenderer {
                     }
                     return previewPts;
                 }
+                break;
             }
-            case S_CURVE -> {
+            case S_CURVE: {
                 if (sel.pos.distanceTo(hoverWorld) >= 1.5) {
                     TrackCurveMath.SCurveParams sp = curveMath.computeSCurveParams(sel, hoverWorld, session);
                     List<IVec3d> previewPts = curveMath.sampleCubic(session, sel.pos, sp.depYaw(), hoverWorld,
@@ -459,6 +468,7 @@ public final class ToolHoverRenderer {
                     }
                     return previewPts;
                 }
+                break;
             }
         }
         return null;

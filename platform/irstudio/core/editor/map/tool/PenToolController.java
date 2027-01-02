@@ -177,7 +177,7 @@ public final class PenToolController {
                 : 0f;
 
         switch (screen.penMode) {
-            case STRAIGHT -> {
+            case STRAIGHT: {
                 int beforeE = session.getEdgeCount();
                 Set<Integer> beforeIds = (penSingleStructure && penAnchor != null) ? captureNodeIds(session) : null;
                 IVec3d target = (penAnchor != null)
@@ -188,8 +188,9 @@ public final class PenToolController {
                 if (penSingleStructure && penAnchor != null && session.getEdgeCount() > beforeE) {
                     finishSinglePenStructure(collectCreatedStructureIds(session, penAnchor.id, beforeIds));
                 }
+                break;
             }
-            case ARC -> {
+            case ARC: {
                 if (penAnchor == null) {
                     float startYaw = TrackCurveMath.inferGuideStartYaw(guides, snappedPos, defaultYaw);
                     session.addStartNode(snappedPos, startYaw, true);
@@ -205,8 +206,9 @@ public final class PenToolController {
                         finishSinglePenStructure(collectCreatedStructureIds(session, penAnchor.id, beforeIds));
                     }
                 }
+                break;
             }
-            case CURVE -> {
+            case CURVE: {
                 penDraggingCurve = true;
                 penDragIsNewStart = (penAnchor == null);
                 penCurveTargetPos = snappedPos;
@@ -215,8 +217,9 @@ public final class PenToolController {
                 penCurveDragYaw = (penAnchor != null)
                         ? math.toYaw(snappedPos.subtract(penAnchor.pos))
                         : defaultYaw;
+                break;
             }
-            case S_CURVE -> {
+            case S_CURVE: {
                 int beforeE = session.getEdgeCount();
                 Set<Integer> beforeIds = (penSingleStructure && penAnchor != null) ? captureNodeIds(session) : null;
                 if (penAnchor == null) {
@@ -235,6 +238,7 @@ public final class PenToolController {
                 if (penSingleStructure && penAnchor != null && session.getEdgeCount() > beforeE) {
                     finishSinglePenStructure(collectCreatedStructureIds(session, penAnchor.id, beforeIds));
                 }
+                break;
             }
         }
         return true;

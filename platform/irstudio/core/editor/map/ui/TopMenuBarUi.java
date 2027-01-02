@@ -232,11 +232,13 @@ public final class TopMenuBarUi {
         gradeButton = screen.gui().createButton(screen.gradeLabel(), 0, 0, trackW, menuItemH, b -> {
             TrackGraphSession.GradeMode next = TrackGraphSession.get().cycleGradeMode();
             b.setMessage(screen.gradeLabel());
-            String hint = switch (next) {
-                case OFF -> "Terrain Grading: OFF";
-                case SLOPE_1_1 -> "Terrain Grading: 1:1 (45° Slopes & Valleys)";
-                case SLOPE_1_2 -> "Terrain Grading: 1:2 (Gentle Slopes & Valleys)";
-            };
+            String hint;
+            switch (next) {
+                case OFF: hint = "Terrain Grading: OFF"; break;
+                case SLOPE_1_1: hint = "Terrain Grading: 1:1 (45° Slopes & Valleys)"; break;
+                case SLOPE_1_2: hint = "Terrain Grading: 1:2 (Gentle Slopes & Valleys)"; break;
+                default: hint = ""; break;
+            }
             screen.showToast(hint);
         });
         addMenuWidget(trackMenuWidgets, gradeButton);
@@ -294,20 +296,24 @@ public final class TopMenuBarUi {
         if (snapMenuBtn != null) snapMenuBtn.setMessage(isSnap ? "Snap ▴" : "Snap ▾");
         if (trackMenuBtn != null) trackMenuBtn.setMessage(isTrack ? "Track ▴" : "Track ▾");
 
-        List<IButton> activeList = switch (target) {
-            case EDIT -> editMenuWidgets;
-            case VIEW -> viewMenuWidgets;
-            case SNAP -> snapMenuWidgets;
-            case TRACK -> trackMenuWidgets;
-            case NONE -> Collections.emptyList();
-        };
-        IButton trigger = switch (target) {
-            case EDIT -> editMenuBtn;
-            case VIEW -> viewMenuBtn;
-            case SNAP -> snapMenuBtn;
-            case TRACK -> trackMenuBtn;
-            case NONE -> null;
-        };
+        List<IButton> activeList;
+        switch (target) {
+            case EDIT: activeList = editMenuWidgets; break;
+            case VIEW: activeList = viewMenuWidgets; break;
+            case SNAP: activeList = snapMenuWidgets; break;
+            case TRACK: activeList = trackMenuWidgets; break;
+            case NONE:
+            default: activeList = Collections.emptyList(); break;
+        }
+        IButton trigger;
+        switch (target) {
+            case EDIT: trigger = editMenuBtn; break;
+            case VIEW: trigger = viewMenuBtn; break;
+            case SNAP: trigger = snapMenuBtn; break;
+            case TRACK: trigger = trackMenuBtn; break;
+            case NONE:
+            default: trigger = null; break;
+        }
         if (trigger != null && !activeList.isEmpty()) {
             int pad = 5;
             int itemW = activeList.get(0).getWidth();

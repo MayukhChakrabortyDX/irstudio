@@ -13,12 +13,12 @@ public enum MathRotation {
         if (facing == null) {
             return NONE;
         }
-        return switch (facing) {
-            case NORTH -> NONE;
-            case EAST -> CLOCKWISE_90;
-            case SOUTH -> CLOCKWISE_180;
-            case WEST -> COUNTERCLOCKWISE_90;
-            default -> NONE;
-        };
+        switch (facing) {
+            case NORTH: return NONE;
+            case EAST: return CLOCKWISE_90;
+            case SOUTH: return CLOCKWISE_180;
+            case WEST: return COUNTERCLOCKWISE_90;
+            default: return NONE;
+        }
     }
 }

@@ -522,19 +522,22 @@ public final class GraphCompiler {
         double dy1;
         double dy2;
         switch (mode) {
-            case NEITHER -> {
+            case NEITHER: {
                 dy1 = (total > 1e-6) ? (d1 / total) * dy : dy / 3.0;
                 dy2 = (total > 1e-6) ? -(d3 / total) * dy : -dy / 3.0;
+                break;
             }
-            case NEAR -> {
+            case NEAR: {
                 dy1 = 0.0;
                 dy2 = (d2 + d3 > 1e-6) ? -(d3 / (d2 + d3)) * dy : 0.0;
+                break;
             }
-            case FAR -> {
+            case FAR: {
                 dy1 = (d1 + d2 > 1e-6) ? (d1 / (d1 + d2)) * dy : 0.0;
                 dy2 = 0.0;
+                break;
             }
-            case BOTH -> {
+            case BOTH: {
                 boolean forward = (e != null && e.nodeAId == from.id);
                 int portFrom = (e != null) ? (forward ? e.portA : e.portB) : 1;
                 int portTo = (e != null) ? (forward ? e.portB : e.portA) : -1;
@@ -550,10 +553,12 @@ public final class GraphCompiler {
                 if ((-dy2) * dy < 0.0) {
                     dy2 = 0.0;
                 }
+                break;
             }
-            default -> {
+            default: {
                 dy1 = 0.0;
                 dy2 = 0.0;
+                break;
             }
         }
 

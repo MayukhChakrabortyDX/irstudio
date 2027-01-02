@@ -33,7 +33,7 @@ public final class ElevationProfileController {
             for (ElevationProfileModel.ProfileBtn btn : m.profButtons) {
                 if (StudioGuiChrome.isInsideRect(mx, my, btn.x0(), btn.y0(), btn.w(), btn.h())) {
                     switch (btn.id()) {
-                        case "flat" -> {
+                        case "flat": {
                             if (!m.profNodes.isEmpty()) {
                                 double targetY = m.profNodes.get(0).trackY();
                                 for (ElevationProfileModel.ProfileNodeMarker mk : m.profNodes) {
@@ -52,8 +52,9 @@ public final class ElevationProfileController {
                                     showToast.accept(String.format("Chain already flat at Y %.1f", targetY));
                                 }
                             }
+                        break;
                         }
-                        case "surf" -> {
+                        case "surf": {
                             if (!m.profNodes.isEmpty()) {
                                 Map<Integer, Double> updates = new LinkedHashMap<>();
                                 for (ElevationProfileModel.ProfileNodeMarker mk : m.profNodes) {
@@ -65,8 +66,9 @@ public final class ElevationProfileController {
                                     showToast.accept("Nodes already at surface");
                                 }
                             }
+                        break;
                         }
-                        case "smooth" -> {
+                        case "smooth": {
                             if (m.profNodes.size() >= 3 && m.profTotalLen > 1e-4) {
                                 double y0 = m.profNodes.get(0).trackY();
                                 double y1 = m.profNodes.get(m.profNodes.size() - 1).trackY();
@@ -84,6 +86,7 @@ public final class ElevationProfileController {
                                     showToast.accept(String.format("Grade already smooth (%+.1f%%)", gradePct));
                                 }
                             }
+                            break;
                         }
                     }
                     return true;

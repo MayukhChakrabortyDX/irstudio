@@ -362,11 +362,13 @@ public final class SingleNodeInspectorUi {
 
     public void renderCard(IGraphicsContext gg, IFont font, TrackGraphSession session, TrackNode inspNode) {
         StudioGuiChrome.drawMcPanel(gg, x0, y0, w, h);
-        String kindStr = switch (inspNode.kind) {
-            case SWITCH_ROOT -> "SWITCH";
-            case WAYPOINT -> "WAYPOINT";
-            case ENDPOINT -> "ENDPOINT";
-        };
+        String kindStr;
+        switch (inspNode.kind) {
+            case SWITCH_ROOT: kindStr = "SWITCH"; break;
+            case WAYPOINT: kindStr = "WAYPOINT"; break;
+            case ENDPOINT: kindStr = "ENDPOINT"; break;
+            default: kindStr = ""; break;
+        }
         int kindCol = inspNode.kind == TrackNode.NodeKind.SWITCH_ROOT ? COLOR_NODE_SWITCH : 0xFF55FFFF;
         String eLbl = "Edges:" + session.countEdgesForNode(inspNode.id);
         gg.drawString(font, "NODE #" + inspNode.id + " · " + kindStr, x0 + 8, y0 + 7, kindCol, false);

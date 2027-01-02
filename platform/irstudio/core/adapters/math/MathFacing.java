@@ -27,38 +27,42 @@ public enum MathFacing {
     }
 
     public MathFacing getOpposite() {
-        return switch (this) {
-            case DOWN -> UP;
-            case UP -> DOWN;
-            case NORTH -> SOUTH;
-            case SOUTH -> NORTH;
-            case WEST -> EAST;
-            case EAST -> WEST;
-        };
+        switch (this) {
+            case DOWN: return UP;
+            case UP: return DOWN;
+            case NORTH: return SOUTH;
+            case SOUTH: return NORTH;
+            case WEST: return EAST;
+            case EAST: return WEST;
+            default: return this;
+        }
     }
 
     public MathFacing rotate(MathRotation rotation) {
         if (rotation == null || this == UP || this == DOWN) {
             return this;
         }
-        return switch (rotation) {
-            case NONE -> this;
-            case CLOCKWISE_90 -> switch (this) {
-                case NORTH -> EAST;
-                case EAST -> SOUTH;
-                case SOUTH -> WEST;
-                case WEST -> NORTH;
-                default -> this;
-            };
-            case CLOCKWISE_180 -> getOpposite();
-            case COUNTERCLOCKWISE_90 -> switch (this) {
-                case NORTH -> WEST;
-                case WEST -> SOUTH;
-                case SOUTH -> EAST;
-                case EAST -> NORTH;
-                default -> this;
-            };
-        };
+        switch (rotation) {
+            case NONE: return this;
+            case CLOCKWISE_90:
+                switch (this) {
+                    case NORTH: return EAST;
+                    case EAST: return SOUTH;
+                    case SOUTH: return WEST;
+                    case WEST: return NORTH;
+                    default: return this;
+                }
+            case CLOCKWISE_180: return getOpposite();
+            case COUNTERCLOCKWISE_90:
+                switch (this) {
+                    case NORTH: return WEST;
+                    case WEST: return SOUTH;
+                    case SOUTH: return EAST;
+                    case EAST: return NORTH;
+                    default: return this;
+                }
+            default: return this;
+        }
     }
 
     public float getAngle() {

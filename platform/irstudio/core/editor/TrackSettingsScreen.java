@@ -305,7 +305,7 @@ public class TrackSettingsScreen implements IScreen {
         String q = searchQuery.trim().toLowerCase(Locale.ROOT);
         List<Object> out = new ArrayList<>();
         switch (activeCategory) {
-            case TRACK -> {
+            case TRACK: {
                 for (IRailDefinition d : allTracks) {
                     String name = (d.name() != null && !d.name().isEmpty()) ? d.name() : d.id();
                     String pack = d.packName() != null ? d.packName() : "";
@@ -316,22 +316,26 @@ public class TrackSettingsScreen implements IScreen {
                         out.add(d);
                     }
                 }
+                break;
             }
-            case RAIL_BED, BED_FILL -> {
+            case RAIL_BED:
+            case BED_FILL: {
                 for (IRailBedItem st : allBeds) {
                     String name = st.isEmpty() ? "None" : st.displayName();
                     if (q.isEmpty() || name.toLowerCase(Locale.ROOT).contains(q)) {
                         out.add(st);
                     }
                 }
+                break;
             }
-            case GAUGE -> {
+            case GAUGE: {
                 for (IRailGauge g : allGauges) {
                     String lbl = g.name() + " " + String.format("%.3fm", g.value());
                     if (q.isEmpty() || lbl.toLowerCase(Locale.ROOT).contains(q)) {
                         out.add(g);
                     }
                 }
+                break;
             }
         }
         return out;
@@ -354,12 +358,14 @@ public class TrackSettingsScreen implements IScreen {
             int tw = this.font.width(toastText);
             gg.drawString(this.font, toastText, panelX + PANEL_W - tw - 10, panelY + 9, 0xFF66FFAA, false);
         } else {
-            String catTitle = switch (activeCategory) {
-                case TRACK -> "Select Track Model";
-                case RAIL_BED -> "Select Rail Bed";
-                case BED_FILL -> "Select Bed Fill";
-                case GAUGE -> "Select Track Gauge";
-            };
+            String catTitle;
+            switch (activeCategory) {
+                case TRACK: catTitle = "Select Track Model"; break;
+                case RAIL_BED: catTitle = "Select Rail Bed"; break;
+                case BED_FILL: catTitle = "Select Bed Fill"; break;
+                case GAUGE: catTitle = "Select Track Gauge"; break;
+                default: catTitle = ""; break;
+            }
             int tw = this.font.width(catTitle);
             gg.drawString(this.font, catTitle, panelX + PANEL_W - tw - 10, panelY + 9, 0xFFD0D8E0, false);
         }

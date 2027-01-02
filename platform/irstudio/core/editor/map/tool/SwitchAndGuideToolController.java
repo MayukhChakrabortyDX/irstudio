@@ -197,19 +197,21 @@ public final class SwitchAndGuideToolController {
         double gridStep = screen.gridStep();
         MeasureGuideStore store = MeasureGuideStore.get();
         switch (draggingGuide.kind()) {
-            case RULER_A -> {
+            case RULER_A: {
                 MeasureGuideStore.MeasureRuler r = store.getRuler(draggingGuide.id());
                 if (r != null && !r.lockA) {
                     r.a = guideSnap.snapGuidePoint(session, rawWX, rawWZ, r.a.y(), new TrackNode(-1, r.b, 0f, TrackNode.NodeKind.ENDPOINT), draggingGuide, false, gridStep);
                 }
+                break;
             }
-            case RULER_B -> {
+            case RULER_B: {
                 MeasureGuideStore.MeasureRuler r = store.getRuler(draggingGuide.id());
                 if (r != null && !r.lockB) {
                     r.b = guideSnap.snapGuidePoint(session, rawWX, rawWZ, r.b.y(), new TrackNode(-1, r.a, 0f, TrackNode.NodeKind.ENDPOINT), draggingGuide, false, gridStep);
                 }
+                break;
             }
-            case RULER_BODY -> {
+            case RULER_BODY: {
                 MeasureGuideStore.MeasureRuler r = store.getRuler(draggingGuide.id());
                 if (r != null && !r.lockA && !r.lockB && guideDragLastWorld != null) {
                     double ddx = rawWX - guideDragLastWorld.x();
@@ -217,8 +219,9 @@ public final class SwitchAndGuideToolController {
                     r.a = r.a.add(ddx, 0.0, ddz);
                     r.b = r.b.add(ddx, 0.0, ddz);
                 }
+                break;
             }
-            case PROTRACTOR_CENTER -> {
+            case PROTRACTOR_CENTER: {
                 MeasureGuideStore.MeasureProtractor p = store.getProtractor(draggingGuide.id());
                 if (p != null) {
                     if (p.lockBase && p.lockRay) {
@@ -261,22 +264,25 @@ public final class SwitchAndGuideToolController {
                         p.center = guideSnap.snapProtractorCenterPoint(session, rawWX, rawWZ, p.center.y(), draggingGuide, false, gridStep);
                     }
                 }
+                break;
             }
-            case PROTRACTOR_BASE -> {
+            case PROTRACTOR_BASE: {
                 MeasureGuideStore.MeasureProtractor p = store.getProtractor(draggingGuide.id());
                 if (p != null && !p.lockBase) {
                     GuideSnapEngine.ProtractorArmSnap arm = guideSnap.snapProtractorArm(session, p.center, rawWX, rawWZ, null, draggingGuide, false);
                     p.baseYaw = arm.yaw();
                     p.radius = Math.max(3.0, arm.radius());
                 }
+                break;
             }
-            case PROTRACTOR_RAY -> {
+            case PROTRACTOR_RAY: {
                 MeasureGuideStore.MeasureProtractor p = store.getProtractor(draggingGuide.id());
                 if (p != null && !p.lockRay) {
                     GuideSnapEngine.ProtractorArmSnap arm = guideSnap.snapProtractorArm(session, p.center, rawWX, rawWZ, p.baseYaw, draggingGuide, false);
                     p.rayYaw = arm.yaw();
                     p.radius = Math.max(3.0, arm.radius());
                 }
+                break;
             }
         }
         guideDragLastWorld = math.vec3d(rawWX, y, rawWZ);

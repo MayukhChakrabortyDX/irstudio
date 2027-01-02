@@ -399,12 +399,12 @@ public class TrackMapScreen implements IScreen {
     }
 
     public IVec3d screenDeltaToWorld(double screenDx, double screenDz) {
-        return switch (camera.quarterTurns()) {
-            case 1 -> math.vec3d(-screenDz, 0.0, screenDx);
-            case 2 -> math.vec3d(-screenDx, 0.0, -screenDz);
-            case 3 -> math.vec3d(screenDz, 0.0, -screenDx);
-            default -> math.vec3d(screenDx, 0.0, screenDz);
-        };
+        switch (camera.quarterTurns()) {
+            case 1: return math.vec3d(-screenDz, 0.0, screenDx);
+            case 2: return math.vec3d(-screenDx, 0.0, -screenDz);
+            case 3: return math.vec3d(screenDz, 0.0, -screenDx);
+            default: return math.vec3d(screenDx, 0.0, screenDz);
+        }
     }
 
     public void resetPendingGuidePlacement() {
@@ -436,12 +436,14 @@ public class TrackMapScreen implements IScreen {
         this.penMode = mode;
         penTool.resetDrawingState();
         syncPenModeWidgets();
-        String hint = switch (mode) {
-            case STRAIGHT -> "Pen: Line (straight — Alt for free angle)";
-            case ARC -> "Pen: Arc (circular arc — press R to rotate start yaw)";
-            case CURVE -> "Pen: Curve (click & drag to pull Bézier handle)";
-            case S_CURVE -> "Pen: S-Curve (parallel offset transition)";
-        };
+        String hint;
+        switch (mode) {
+            case STRAIGHT: hint = "Pen: Line (straight — Alt for free angle)"; break;
+            case ARC: hint = "Pen: Arc (circular arc — press R to rotate start yaw)"; break;
+            case CURVE: hint = "Pen: Curve (click & drag to pull Bézier handle)"; break;
+            case S_CURVE: hint = "Pen: S-Curve (parallel offset transition)"; break;
+            default: hint = ""; break;
+        }
         showToast(hint);
     }
 
@@ -581,11 +583,13 @@ public class TrackMapScreen implements IScreen {
     public void cycleMapViewMode() {
         MapRegionCache.MapViewMode next = MapRegionCache.get().cycleViewMode();
         topMenuBarUi.setMapModeLabel("Map: " + next.label);
-        String hint = switch (next) {
-            case TOPO -> "Map: Topo (Hillshade + 5m/10m Contours + Water Depth)";
-            case CUT_FILL -> "Map: Cut/Fill Heatmap (vs Track Y)";
-            case FLAT -> "Map: Flat Satellite";
-        };
+        String hint;
+        switch (next) {
+            case TOPO: hint = "Map: Topo (Hillshade + 5m/10m Contours + Water Depth)"; break;
+            case CUT_FILL: hint = "Map: Cut/Fill Heatmap (vs Track Y)"; break;
+            case FLAT: hint = "Map: Flat Satellite"; break;
+            default: hint = ""; break;
+        }
         showToast(hint);
     }
 
@@ -620,27 +624,30 @@ public class TrackMapScreen implements IScreen {
     }
 
     public String elevationModeLabel() {
-        return switch (elevationMode) {
-            case SURFACE -> "Elevation: Surface";
-            case CHAIN -> "Elevation: Chain";
-            case FIXED -> String.format("Elevation: Fix %.0f", getEffectiveFixedY());
-        };
+        switch (elevationMode) {
+            case SURFACE: return "Elevation: Surface";
+            case CHAIN: return "Elevation: Chain";
+            case FIXED: return String.format("Elevation: Fix %.0f", getEffectiveFixedY());
+            default: return "";
+        }
     }
 
     private String shortElevationSummary() {
-        return switch (elevationMode) {
-            case SURFACE -> "Y:Surf";
-            case CHAIN -> "Y:Chain";
-            case FIXED -> String.format("Y:%.0f", getEffectiveFixedY());
-        };
+        switch (elevationMode) {
+            case SURFACE: return "Y:Surf";
+            case CHAIN: return "Y:Chain";
+            case FIXED: return String.format("Y:%.0f", getEffectiveFixedY());
+            default: return "";
+        }
     }
 
     public String gradeLabel() {
-        return switch (TrackGraphSession.get().getGradeMode()) {
-            case OFF -> "Grading: OFF";
-            case SLOPE_1_1 -> "Grading: 1:1";
-            case SLOPE_1_2 -> "Grading: 1:2";
-        };
+        switch (TrackGraphSession.get().getGradeMode()) {
+            case OFF: return "Grading: OFF";
+            case SLOPE_1_1: return "Grading: 1:1";
+            case SLOPE_1_2: return "Grading: 1:2";
+            default: return "Grading: OFF";
+        }
     }
 
     public String uiScaleMenuLabel() {
@@ -663,25 +670,32 @@ public class TrackMapScreen implements IScreen {
 
     public void cycleElevationMode() {
         TrackGraphSession session = TrackGraphSession.get();
-        elevationMode = switch (elevationMode) {
-            case SURFACE -> ElevationMode.CHAIN;
-            case CHAIN -> {
+        switch (elevationMode) {
+            case SURFACE:
+                elevationMode = ElevationMode.CHAIN;
+                break;
+            case CHAIN: {
                 TrackNode sel = session.getNode(session.getSelectedNodeId());
                 if (sel != null) {
                     fixedTrackY = sel.pos.y();
                 } else if (!Double.isFinite(fixedTrackY)) {
                     fixedTrackY = sampleSurfaceTrackY(camera.centerX(), camera.centerZ());
                 }
-                yield ElevationMode.FIXED;
+                elevationMode = ElevationMode.FIXED;
+                break;
             }
-            case FIXED -> ElevationMode.SURFACE;
-        };
+            case FIXED:
+                elevationMode = ElevationMode.SURFACE;
+                break;
+        }
         topMenuBarUi.setElevationLabel(elevationModeLabel());
-        String hint = switch (elevationMode) {
-            case SURFACE -> "Elevation: Surface (free-flowing terrain height)";
-            case CHAIN -> "Elevation: Chain (new chains start on surface, stay flat)";
-            case FIXED -> String.format("Elevation: Fixed at Y %.1f (Shift+Lock levels all)", getEffectiveFixedY());
-        };
+        String hint;
+        switch (elevationMode) {
+            case SURFACE: hint = "Elevation: Surface (free-flowing terrain height)"; break;
+            case CHAIN: hint = "Elevation: Chain (new chains start on surface, stay flat)"; break;
+            case FIXED: hint = String.format("Elevation: Fixed at Y %.1f (Shift+Lock levels all)", getEffectiveFixedY()); break;
+            default: hint = ""; break;
+        }
         showToast(hint);
     }
 
@@ -1055,13 +1069,14 @@ public class TrackMapScreen implements IScreen {
         }
 
         if (button == 0) {
-            return switch (toolMode) {
-                case SELECT -> selectTool.handleLeftClick(session, guideTool, mx, my, rawWX, rawWZ, y, rawWorld, pickRadius);
-                case PEN -> penTool.handleLeftClick(session, selectTool, rawWX, rawWZ, y, rawWorld, pickRadius);
-                case SWITCH -> guideTool.handleSwitchClick(session, rawWorld, pickRadius);
-                case RULER -> guideTool.handleRulerClick(session, rawWX, rawWZ, y);
-                case PROTRACTOR -> guideTool.handleProtractorClick(session, rawWX, rawWZ, y);
-            };
+            switch (toolMode) {
+                case SELECT: return selectTool.handleLeftClick(session, guideTool, mx, my, rawWX, rawWZ, y, rawWorld, pickRadius);
+                case PEN: return penTool.handleLeftClick(session, selectTool, rawWX, rawWZ, y, rawWorld, pickRadius);
+                case SWITCH: return guideTool.handleSwitchClick(session, rawWorld, pickRadius);
+                case RULER: return guideTool.handleRulerClick(session, rawWX, rawWZ, y);
+                case PROTRACTOR: return guideTool.handleProtractorClick(session, rawWX, rawWZ, y);
+                default: break;
+            }
         }
 
         return host.superMouseClicked(mx, my, button);
@@ -1255,22 +1270,26 @@ public class TrackMapScreen implements IScreen {
     }
 
     public double resolvePlacementY(double wx, double wz, TrackGraphSession session) {
-        return switch (elevationMode) {
-            case FIXED -> getEffectiveFixedY();
-            case CHAIN -> {
+        switch (elevationMode) {
+            case FIXED:
+                return getEffectiveFixedY();
+            case CHAIN: {
                 TrackNode sel = session.getNode(session.getSelectedNodeId());
-                yield (sel != null) ? sel.pos.y() : sampleSurfaceTrackY(wx, wz);
+                return (sel != null) ? sel.pos.y() : sampleSurfaceTrackY(wx, wz);
             }
-            case SURFACE -> sampleSurfaceTrackY(wx, wz);
-        };
+            case SURFACE:
+            default:
+                return sampleSurfaceTrackY(wx, wz);
+        }
     }
 
     public double resolveNodeDragY(TrackNode node, double rawWX, double rawWZ) {
-        return switch (elevationMode) {
-            case FIXED -> getEffectiveFixedY();
-            case CHAIN -> node.pos.y();
-            case SURFACE -> sampleSurfaceTrackY(rawWX, rawWZ);
-        };
+        switch (elevationMode) {
+            case FIXED: return getEffectiveFixedY();
+            case CHAIN: return node.pos.y();
+            case SURFACE:
+            default: return sampleSurfaceTrackY(rawWX, rawWZ);
+        }
     }
 
     public double snap(double value) {
