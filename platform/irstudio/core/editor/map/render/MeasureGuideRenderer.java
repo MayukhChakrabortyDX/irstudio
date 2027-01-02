@@ -1,4 +1,7 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.render;
+
+import irstudio.core.editor.map.math.GuideSnapEngine;
+import irstudio.core.editor.map.MapCamera;
 
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
@@ -7,18 +10,18 @@ import irstudio.core.graph.TrackNode;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
-final class MeasureGuideRenderer {
+public final class MeasureGuideRenderer {
     private final IMathAdapter math;
     private final MapCamera camera;
     private final MapDraw2D draw2d;
 
-    MeasureGuideRenderer(IMathAdapter math, MapCamera camera, MapDraw2D draw2d) {
+    public MeasureGuideRenderer(IMathAdapter math, MapCamera camera, MapDraw2D draw2d) {
         this.math = math;
         this.camera = camera;
         this.draw2d = draw2d;
     }
 
-    void drawPlacedGuides(
+    public void drawPlacedGuides(
             GuiGraphics gg, Font font, IVec3d hoverWorld,
             GuideSnapEngine.ProtractorArmSnap previewArm,
             GuideSnapEngine.EdgeArcCenterPreview edgeCenterPreview,

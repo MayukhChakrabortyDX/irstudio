@@ -1,4 +1,6 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.math;
+
+import irstudio.core.editor.map.MapCamera;
 
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
@@ -9,28 +11,28 @@ import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
 import net.minecraft.client.gui.screens.Screen;
 
-final class TrackSnapEngine {
-    record HandleGuideSnap(float yaw, String badge, IVec3d guideSegA, IVec3d guideSegB) {
+public final class TrackSnapEngine {
+    public record HandleGuideSnap(float yaw, String badge, IVec3d guideSegA, IVec3d guideSegB) {
     }
 
     private final IMathAdapter math;
     private final MapCamera camera;
 
-    Double alignGuideX = null;
-    Double alignGuideZ = null;
-    IVec3d alignSourceX = null;
-    IVec3d alignSourceZ = null;
-    IVec3d guideSnapPoint = null;
-    String guideSnapLabel = null;
-    IVec3d guideAngleRayOrigin = null;
-    Float guideAngleRayYaw = null;
+    public Double alignGuideX = null;
+    public Double alignGuideZ = null;
+    public IVec3d alignSourceX = null;
+    public IVec3d alignSourceZ = null;
+    public IVec3d guideSnapPoint = null;
+    public String guideSnapLabel = null;
+    public IVec3d guideAngleRayOrigin = null;
+    public Float guideAngleRayYaw = null;
 
-    TrackSnapEngine(IMathAdapter math, MapCamera camera) {
+    public TrackSnapEngine(IMathAdapter math, MapCamera camera) {
         this.math = math;
         this.camera = camera;
     }
 
-    void clearGuides() {
+    public void clearGuides() {
         alignGuideX = null;
         alignGuideZ = null;
         alignSourceX = null;
@@ -41,7 +43,7 @@ final class TrackSnapEngine {
         guideAngleRayYaw = null;
     }
 
-    static double snap(double value, double gridStep) {
+    public static double snap(double value, double gridStep) {
         if (gridStep <= 0.0) {
             return value;
         }
@@ -54,15 +56,15 @@ final class TrackSnapEngine {
         return Math.round(value / gridStep) * gridStep + 0.5;
     }
 
-    IVec3d applySnaps(TrackGraphSession session, double rawWX, double rawWZ, double y, int excludeNodeId, TrackNode angleAnchor, double gridStep) {
+    public IVec3d applySnaps(TrackGraphSession session, double rawWX, double rawWZ, double y, int excludeNodeId, TrackNode angleAnchor, double gridStep) {
         return applySnaps(session, rawWX, rawWZ, y, excludeNodeId, angleAnchor, false, null, null, gridStep);
     }
 
-    IVec3d applySnaps(TrackGraphSession session, double rawWX, double rawWZ, double y, int excludeNodeId, TrackNode angleAnchor, boolean recordGuides, double gridStep) {
+    public IVec3d applySnaps(TrackGraphSession session, double rawWX, double rawWZ, double y, int excludeNodeId, TrackNode angleAnchor, boolean recordGuides, double gridStep) {
         return applySnaps(session, rawWX, rawWZ, y, excludeNodeId, angleAnchor, recordGuides, null, null, gridStep);
     }
 
-    IVec3d applySnaps(
+    public IVec3d applySnaps(
             TrackGraphSession session, double rawWX, double rawWZ, double y,
             int excludeNodeId, TrackNode angleAnchor, boolean recordGuides,
             MeasureGuideStore.HandleHit excludeGuide, IVec3d extraAlignAnchor, double gridStep
@@ -213,11 +215,11 @@ final class TrackSnapEngine {
         return math.vec3d(sx, y, sz);
     }
 
-    HandleGuideSnap snapHandleBearing(double nodeX, double nodeZ, double rawWX, double rawWZ) {
+    public HandleGuideSnap snapHandleBearing(double nodeX, double nodeZ, double rawWX, double rawWZ) {
         return snapHandleBearing(nodeX, nodeZ, rawWX, rawWZ, true);
     }
 
-    HandleGuideSnap snapHandleBearing(double nodeX, double nodeZ, double rawWX, double rawWZ, boolean allowPointAim) {
+    public HandleGuideSnap snapHandleBearing(double nodeX, double nodeZ, double rawWX, double rawWZ, boolean allowPointAim) {
         if (Screen.hasAltDown()) {
             return null;
         }

@@ -1,4 +1,6 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.ui;
+
+import irstudio.core.editor.map.TrackMapScreen;
 
 import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackGraphSession;
@@ -14,7 +16,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 
-final class PresetsPopoverUi {
+public final class PresetsPopoverUi {
     private final TrackMapScreen screen;
     private boolean open = false;
     private int presetRadius = 16;
@@ -23,19 +25,19 @@ final class PresetsPopoverUi {
     private int popX0, popY0, popW, popH;
     private int popRLabelX, popRLabelY, popMUnitX, popDivY, popSec1Y, popSec2Y;
 
-    PresetsPopoverUi(TrackMapScreen screen) {
+    public PresetsPopoverUi(TrackMapScreen screen) {
         this.screen = screen;
     }
 
-    boolean isOpen() {
+    public boolean isOpen() {
         return open;
     }
 
-    boolean isPointInside(double mx, double my) {
+    public boolean isPointInside(double mx, double my) {
         return open && StudioGuiChrome.isInsideRect(mx, my, popX0, popY0, popW, popH);
     }
 
-    void init(int screenWidth, int screenHeight, int bottomBarH, int btnH, Font font) {
+    public void init(int screenWidth, int screenHeight, int bottomBarH, int btnH, Font font) {
         presetWidgets.clear();
         popW = 296;
         popH = 114;
@@ -205,7 +207,7 @@ final class PresetsPopoverUi {
         screen.addUiWidget(btn);
     }
 
-    void setOpen(boolean open) {
+    public void setOpen(boolean open) {
         this.open = open;
         for (Button btn : presetWidgets) {
             btn.visible = open;
@@ -224,13 +226,13 @@ final class PresetsPopoverUi {
         screen.onPresetsToggled(open);
     }
 
-    void unfocus() {
+    public void unfocus() {
         if (radiusInput != null && radiusInput.isFocused()) {
             radiusInput.setFocused(false);
         }
     }
 
-    Boolean handleFocusedKey(int keyCode) {
+    public Boolean handleFocusedKey(int keyCode) {
         if (radiusInput != null && radiusInput.isFocused()) {
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
                 applyRadiusInput();
@@ -246,7 +248,7 @@ final class PresetsPopoverUi {
         return null;
     }
 
-    void applyRadiusInput() {
+    public void applyRadiusInput() {
         if (radiusInput == null) {
             return;
         }
@@ -263,7 +265,7 @@ final class PresetsPopoverUi {
         }
     }
 
-    void renderCard(GuiGraphics gg, Font font) {
+    public void renderCard(GuiGraphics gg, Font font) {
         if (!open) {
             return;
         }

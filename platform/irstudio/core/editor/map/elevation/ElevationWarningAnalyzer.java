@@ -1,4 +1,6 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.elevation;
+
+import irstudio.core.editor.map.math.MapGeometryCache;
 
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.graph.TrackEdge;
@@ -9,11 +11,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-final class ElevationWarningAnalyzer {
+public final class ElevationWarningAnalyzer {
     private ElevationWarningAnalyzer() {
     }
 
-    static ElevationWarningScreen.Info analyze(TrackGraphSession session, MapGeometryCache geomCache) {
+    public static ElevationWarningScreen.Info analyze(TrackGraphSession session, MapGeometryCache geomCache) {
         double minY = Double.POSITIVE_INFINITY;
         double maxY = Double.NEGATIVE_INFINITY;
         TrackNode firstNode = null;

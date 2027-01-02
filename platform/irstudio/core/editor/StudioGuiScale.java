@@ -1,6 +1,6 @@
 package irstudio.core.editor;
 
-import irstudio.core.editor.map.ElevationWarningScreen;
+import irstudio.core.editor.map.elevation.ElevationWarningScreen;
 import irstudio.core.editor.map.TrackMapScreen;
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;

@@ -1,4 +1,6 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.ui;
+
+import irstudio.core.editor.map.TrackMapScreen;
 
 import irstudio.core.editor.MapRegionCache;
 import irstudio.core.editor.MeasureGuideStore;
@@ -15,7 +17,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-final class TopMenuBarUi {
+public final class TopMenuBarUi {
     private static final int COLOR_BAR = 0xE8242424;
 
     private final TrackMapScreen screen;
@@ -52,40 +54,40 @@ final class TopMenuBarUi {
     private Button gradeButton;
     private Button styleBtn;
 
-    TopMenuBarUi(TrackMapScreen screen) {
+    public TopMenuBarUi(TrackMapScreen screen) {
         this.screen = screen;
     }
 
-    TrackMapScreen.TopMenu openMenu() {
+    public TrackMapScreen.TopMenu openMenu() {
         return openTopMenu;
     }
 
-    boolean isPointInsideMenu(double mx, double my) {
+    public boolean isPointInsideMenu(double mx, double my) {
         return openTopMenu != TrackMapScreen.TopMenu.NONE
                 && StudioGuiChrome.isInsideRect(mx, my, menuPopX0, menuPopY0, menuPopW, menuPopH);
     }
 
-    boolean overlapsLeftInspector(int inspRightEdge) {
+    public boolean overlapsLeftInspector(int inspRightEdge) {
         return openTopMenu != TrackMapScreen.TopMenu.NONE && menuPopX0 < inspRightEdge + 4;
     }
 
-    void setMapModeLabel(String text) {
+    public void setMapModeLabel(String text) {
         if (mapModeBtn != null) mapModeBtn.setMessage(Component.literal(text));
     }
 
-    void setGridLabel(String text) {
+    public void setGridLabel(String text) {
         if (gridButton != null) gridButton.setMessage(Component.literal(text));
     }
 
-    void setElevationLabel(String text) {
+    public void setElevationLabel(String text) {
         if (flatYButton != null) flatYButton.setMessage(Component.literal(text));
     }
 
-    void setUiScaleLabel(String text) {
+    public void setUiScaleLabel(String text) {
         if (uiScaleButton != null) uiScaleButton.setMessage(Component.literal(text));
     }
 
-    void initTopBar(int screenWidth, Font font) {
+    public void initTopBar(int screenWidth, Font font) {
         editMenuWidgets.clear();
         viewMenuWidgets.clear();
         snapMenuWidgets.clear();
@@ -155,7 +157,7 @@ final class TopMenuBarUi {
                 .bounds(buildX, ty, wBuild, h).build());
     }
 
-    void initDropdowns(int screenWidth, int topBarH) {
+    public void initDropdowns(int screenWidth, int topBarH) {
         int menuItemH = 18;
         int editW = 158;
         int viewW = 160;
@@ -265,11 +267,11 @@ final class TopMenuBarUi {
         screen.addUiWidget(btn);
     }
 
-    void toggleMenu(TrackMapScreen.TopMenu menu, int screenWidth, int topBarH) {
+    public void toggleMenu(TrackMapScreen.TopMenu menu, int screenWidth, int topBarH) {
         setOpenMenu(openTopMenu == menu ? TrackMapScreen.TopMenu.NONE : menu, screenWidth, topBarH);
     }
 
-    void setOpenMenu(TrackMapScreen.TopMenu menu, int screenWidth, int topBarH) {
+    public void setOpenMenu(TrackMapScreen.TopMenu menu, int screenWidth, int topBarH) {
         TrackMapScreen.TopMenu target = (menu != null) ? menu : TrackMapScreen.TopMenu.NONE;
         this.openTopMenu = target;
         if (target != TrackMapScreen.TopMenu.NONE) {
@@ -348,7 +350,7 @@ final class TopMenuBarUi {
         screen.syncInspectorWidgets(session);
     }
 
-    void syncDropdownState(TrackGraphSession session) {
+    public void syncDropdownState(TrackGraphSession session) {
         MeasureGuideStore guideStore = MeasureGuideStore.get();
         boolean isEditMenuOpen = (openTopMenu == TrackMapScreen.TopMenu.EDIT);
         if (undoBtn != null) undoBtn.active = isEditMenuOpen && session.canUndo();
@@ -359,7 +361,7 @@ final class TopMenuBarUi {
         if (clearAllGuidesBtn != null) clearAllGuidesBtn.active = isEditMenuOpen && !guideStore.isEmpty();
     }
 
-    void renderTopBar(GuiGraphics gg, Font font, int screenWidth, int topBarH,
+    public void renderTopBar(GuiGraphics gg, Font font, int screenWidth, int topBarH,
                       String rotLabel, String gridLabel, String elevSummary) {
         gg.fill(0, 0, screenWidth, topBarH, COLOR_BAR);
         gg.fill(0, 0, screenWidth, 1, 0xFF4A4A4A);
@@ -392,7 +394,7 @@ final class TopMenuBarUi {
         }
     }
 
-    void renderDropdownPanel(GuiGraphics gg, Font font) {
+    public void renderDropdownPanel(GuiGraphics gg, Font font) {
         if (openTopMenu != TrackMapScreen.TopMenu.NONE) {
             StudioGuiChrome.drawMcPanel(gg, menuPopX0, menuPopY0, menuPopW, menuPopH);
             if (openTopMenu == TrackMapScreen.TopMenu.EDIT && editMenuDivY > 0) {

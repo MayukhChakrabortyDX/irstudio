@@ -1,4 +1,9 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.tool;
+
+import irstudio.core.editor.map.MapCamera;
+import irstudio.core.editor.map.math.TrackCurveMath;
+import irstudio.core.editor.map.TrackMapScreen;
+import irstudio.core.editor.map.math.TrackSnapEngine;
 
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
@@ -17,7 +22,7 @@ import java.util.Set;
  * Handles Pen-mode interactions: Line, Arc (tangent / 3-point), Curve (drag handle),
  * and S-Curve placement plus single-structure completion.
  */
-final class PenToolController {
+public final class PenToolController {
     private final TrackMapScreen screen;
     private final IMathAdapter math;
     private final MapCamera camera;
@@ -25,17 +30,17 @@ final class PenToolController {
     private final TrackCurveMath curveMath;
     private final TrackSnapEngine trackSnap;
 
-    IVec3d penArcEndPos = null;
-    boolean penDraggingCurve = false;
-    boolean penDragIsNewStart = false;
-    IVec3d penCurveTargetPos = null;
-    float penCurveDragYaw = 0f;
-    double penCurveDragHandleLen = 0.0;
-    boolean penCurveDragged = false;
-    double penStartCustomHandleLen = 0.0;
-    boolean penSingleStructure = true;
+    public IVec3d penArcEndPos = null;
+    public boolean penDraggingCurve = false;
+    public boolean penDragIsNewStart = false;
+    public IVec3d penCurveTargetPos = null;
+    public float penCurveDragYaw = 0f;
+    public double penCurveDragHandleLen = 0.0;
+    public boolean penCurveDragged = false;
+    public double penStartCustomHandleLen = 0.0;
+    public boolean penSingleStructure = true;
 
-    PenToolController(
+    public PenToolController(
             TrackMapScreen screen,
             IMathAdapter math,
             MapCamera camera,
@@ -51,7 +56,7 @@ final class PenToolController {
         this.trackSnap = trackSnap;
     }
 
-    void resetDrawingState() {
+    public void resetDrawingState() {
         this.penArcEndPos = null;
         this.penDraggingCurve = false;
         this.penDragIsNewStart = false;
@@ -60,11 +65,11 @@ final class PenToolController {
         this.penCurveDragged = false;
     }
 
-    void clearStartCustomHandleLen() {
+    public void clearStartCustomHandleLen() {
         this.penStartCustomHandleLen = 0.0;
     }
 
-    boolean handleEscape() {
+    public boolean handleEscape() {
         if (penArcEndPos != null || penDraggingCurve) {
             resetDrawingState();
             return true;
@@ -72,7 +77,7 @@ final class PenToolController {
         return false;
     }
 
-    void toggleSingleStructure() {
+    public void toggleSingleStructure() {
         penSingleStructure = !penSingleStructure;
         screen.syncPenModeWidgets();
         screen.showToast(penSingleStructure
@@ -80,7 +85,7 @@ final class PenToolController {
                 : "Pen: Continuous Chain");
     }
 
-    IVec3d computeStraightTarget(TrackNode sel, double rawWX, double rawWZ, double baseY, TrackGraphSession session) {
+    public IVec3d computeStraightTarget(TrackNode sel, double rawWX, double rawWZ, double baseY, TrackGraphSession session) {
         boolean lockAxis = !Screen.hasAltDown()
                 && (sel.kind == TrackNode.NodeKind.SWITCH_ROOT || sel.yawManuallySet || session.countEdgesForNode(sel.id) > 0);
         if (lockAxis) {
@@ -94,7 +99,7 @@ final class PenToolController {
         return trackSnap.applySnaps(session, rawWX, rawWZ, baseY, sel.id, sel, screen.gridStep());
     }
 
-    boolean handleLeftClick(
+    public boolean handleLeftClick(
             TrackGraphSession session,
             SelectToolController selectTool,
             double rawWX,
@@ -231,7 +236,7 @@ final class PenToolController {
         return true;
     }
 
-    boolean handleLeftDrag(double mx, double my) {
+    public boolean handleLeftDrag(double mx, double my) {
         if (!penDraggingCurve || penCurveTargetPos == null) {
             return false;
         }
@@ -251,7 +256,7 @@ final class PenToolController {
         return true;
     }
 
-    boolean handleLeftRelease(TrackGraphSession session) {
+    public boolean handleLeftRelease(TrackGraphSession session) {
         if (!penDraggingCurve) {
             return false;
         }
@@ -287,7 +292,7 @@ final class PenToolController {
         return true;
     }
 
-    void handleRightClick(TrackGraphSession session) {
+    public void handleRightClick(TrackGraphSession session) {
         if (penArcEndPos != null || penDraggingCurve) {
             resetDrawingState();
         } else {

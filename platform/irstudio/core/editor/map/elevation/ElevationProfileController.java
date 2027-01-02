@@ -1,4 +1,4 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.elevation;
 
 import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackGraphSession;
@@ -9,9 +9,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Consumer;
 
-final class ElevationProfileController {
+public final class ElevationProfileController {
     @FunctionalInterface
-    interface SurfaceYSampler {
+    public interface SurfaceYSampler {
         double sample(double wx, double wz);
     }
 
@@ -19,13 +19,13 @@ final class ElevationProfileController {
     private final Consumer<String> showToast;
     private final SurfaceYSampler surfaceYSampler;
 
-    ElevationProfileController(ElevationProfileModel model, Consumer<String> showToast, SurfaceYSampler surfaceYSampler) {
+    public ElevationProfileController(ElevationProfileModel model, Consumer<String> showToast, SurfaceYSampler surfaceYSampler) {
         this.m = model;
         this.showToast = showToast;
         this.surfaceYSampler = surfaceYSampler;
     }
 
-    boolean handleClick(double mx, double my, int button) {
+    public boolean handleClick(double mx, double my, int button) {
         TrackGraphSession session = TrackGraphSession.get();
         if (button == 0) {
             for (ElevationProfileModel.ProfileBtn btn : m.profButtons) {
@@ -134,7 +134,7 @@ final class ElevationProfileController {
         return true;
     }
 
-    boolean handleDrag(double my, int button) {
+    public boolean handleDrag(double my, int button) {
         if (m.profDraggingNodeId == null || button != 0) {
             return false;
         }
@@ -173,7 +173,7 @@ final class ElevationProfileController {
         return true;
     }
 
-    boolean handleRelease(int button) {
+    public boolean handleRelease(int button) {
         if (button != 0 || m.profDraggingNodeId == null) {
             return false;
         }
@@ -187,7 +187,7 @@ final class ElevationProfileController {
         return true;
     }
 
-    boolean handleScroll(double mx, double my, double scrollY) {
+    public boolean handleScroll(double mx, double my, double scrollY) {
         if (!m.isPointInside(mx, my)) {
             return false;
         }

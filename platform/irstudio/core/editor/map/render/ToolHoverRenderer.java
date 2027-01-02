@@ -1,4 +1,10 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.render;
+
+import irstudio.core.editor.map.math.GuideSnapEngine;
+import irstudio.core.editor.map.MapCamera;
+import irstudio.core.editor.map.math.TrackCurveMath;
+import irstudio.core.editor.map.TrackMapScreen;
+import irstudio.core.editor.map.math.TrackSnapEngine;
 
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
@@ -11,14 +17,14 @@ import net.minecraft.client.gui.GuiGraphics;
 
 import java.util.List;
 
-final class ToolHoverRenderer {
+public final class ToolHoverRenderer {
     private static final int COLOR_RUBBER_BAND = 0xDDFFE066;
     private static final int COLOR_NODE_SELECTED = 0xFF1AD9FF;
     private static final int COLOR_NODE_SWITCH = 0xFFFF40D9;
     private static final int COLOR_HANDLE = 0xFFFFAA22;
     private static final int COLOR_WELD = 0xFF44FF88;
 
-    record HoverResult(
+    public record HoverResult(
             List<IVec3d> activeProfilePts,
             IVec3d guidePreviewWorld,
             GuideSnapEngine.ProtractorArmSnap guidePreviewArm,
@@ -35,7 +41,7 @@ final class ToolHoverRenderer {
     private final GuideSnapEngine guideSnap;
     private final TrackLayerRenderer trackLayerRenderer;
 
-    ToolHoverRenderer(TrackMapScreen screen, IMathAdapter math, MapCamera camera, MapDraw2D draw2d,
+    public ToolHoverRenderer(TrackMapScreen screen, IMathAdapter math, MapCamera camera, MapDraw2D draw2d,
                       TrackCurveMath curveMath, TrackSnapEngine trackSnap, GuideSnapEngine guideSnap,
                       TrackLayerRenderer trackLayerRenderer) {
         this.screen = screen;
@@ -48,7 +54,7 @@ final class ToolHoverRenderer {
         this.trackLayerRenderer = trackLayerRenderer;
     }
 
-    HoverResult renderHoverCues(
+    public HoverResult renderHoverCues(
             GuiGraphics gg, Font font, TrackGraphSession session,
             int screenWidth, int mapTop, int mapBottom,
             double rawWX, double rawWZ, double baseY,

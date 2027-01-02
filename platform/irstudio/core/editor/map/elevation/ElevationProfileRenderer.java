@@ -1,4 +1,7 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.elevation;
+
+import irstudio.core.editor.map.MapCamera;
+import irstudio.core.editor.map.math.MapGeometryCache;
 
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
@@ -15,20 +18,20 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 
-final class ElevationProfileRenderer {
+public final class ElevationProfileRenderer {
     private final IMathAdapter math;
     private final MapCamera camera;
     private final MapGeometryCache geomCache;
     private final ElevationProfileModel m;
 
-    ElevationProfileRenderer(IMathAdapter math, MapCamera camera, MapGeometryCache geomCache, ElevationProfileModel model) {
+    public ElevationProfileRenderer(IMathAdapter math, MapCamera camera, MapGeometryCache geomCache, ElevationProfileModel model) {
         this.math = math;
         this.camera = camera;
         this.geomCache = geomCache;
         this.m = model;
     }
 
-    void buildAndDraw(
+    public void buildAndDraw(
             GuiGraphics gg,
             Font font,
             int screenWidth,

@@ -1,4 +1,6 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.tool;
+
+import irstudio.core.editor.map.TrackMapScreen;
 
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.editor.MeasureGuideStore;
@@ -8,14 +10,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import org.lwjgl.glfw.GLFW;
 
-final class MapKeyboardController {
+public final class MapKeyboardController {
     private final TrackMapScreen screen;
 
-    MapKeyboardController(TrackMapScreen screen) {
+    public MapKeyboardController(TrackMapScreen screen) {
         this.screen = screen;
     }
 
-    boolean keyReleased(int keyCode) {
+    public boolean keyReleased(int keyCode) {
         if (keyCode == GLFW.GLFW_KEY_SPACE) {
             screen.setSpaceHeld(false);
             return true;
@@ -23,7 +25,7 @@ final class MapKeyboardController {
         return false;
     }
 
-    boolean keyPressed(int keyCode, TrackGraphSession session) {
+    public boolean keyPressed(int keyCode, TrackGraphSession session) {
         if (Screen.hasControlDown()) {
             if (keyCode == GLFW.GLFW_KEY_Z) {
                 if (Screen.hasShiftDown()) {

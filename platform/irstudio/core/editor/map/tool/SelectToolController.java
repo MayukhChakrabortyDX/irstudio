@@ -1,4 +1,9 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.tool;
+
+import irstudio.core.editor.map.MapCamera;
+import irstudio.core.editor.map.render.NodeSelectionRenderer;
+import irstudio.core.editor.map.TrackMapScreen;
+import irstudio.core.editor.map.math.TrackSnapEngine;
 
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
@@ -16,33 +21,33 @@ import java.util.Map;
  * Handles Select-mode interactions: node drag & weld, Bézier handle drag,
  * box selection, group drag, corner scale drag, and right-click map actions.
  */
-final class SelectToolController {
+public final class SelectToolController {
     private final TrackMapScreen screen;
     private final IMathAdapter math;
     private final MapCamera camera;
     private final TrackSnapEngine trackSnap;
     private final NodeSelectionRenderer nodeSelectionRenderer;
 
-    Integer draggingNodeId = null;
+    public Integer draggingNodeId = null;
     private boolean draggingNodeWasSelected = false;
     private boolean draggingNodeMoved = false;
     private boolean draggingNodeUndoPushed = false;
     private double nodeDragStartMouseX = 0.0;
     private double nodeDragStartMouseY = 0.0;
-    TrackNode weldTarget = null;
+    public TrackNode weldTarget = null;
 
-    TrackGraphSession.HandleHit draggingHandle = null;
+    public TrackGraphSession.HandleHit draggingHandle = null;
 
-    boolean isBoxSelecting = false;
-    double boxStartX;
-    double boxStartY;
-    double boxCurrX;
-    double boxCurrY;
+    public boolean isBoxSelecting = false;
+    public double boxStartX;
+    public double boxStartY;
+    public double boxCurrX;
+    public double boxCurrY;
     private boolean boxAdditive = false;
 
-    boolean isGroupDragging = false;
+    public boolean isGroupDragging = false;
     private IVec3d groupDragOriginWorld = null;
-    IVec3d groupDragLastDelta;
+    public IVec3d groupDragLastDelta;
     private int groupDragClickedNodeId = -1;
     private TrackEdge groupDragClickedEdge = null;
     private boolean groupDragFromEmptyBox = false;
@@ -58,16 +63,16 @@ final class SelectToolController {
     private int lastClickedEdgeId = -1;
     private long lastEdgeClickTimeMs = 0L;
 
-    int draggingScaleCorner = -1;
+    public int draggingScaleCorner = -1;
     private Map<Integer, IVec3d> scaleOrigPositions = null;
     private Map<Integer, double[]> scaleOrigHandles = null;
-    IVec3d scaleCornerAnchorWorld = null;
-    IVec3d scaleCenterWorld = null;
+    public IVec3d scaleCornerAnchorWorld = null;
+    public IVec3d scaleCenterWorld = null;
     private IVec3d scaleStartMouseWorld = null;
-    double scaleLastFactor = 1.0;
+    public double scaleLastFactor = 1.0;
     private boolean scaleUndoPushed = false;
 
-    SelectToolController(
+    public SelectToolController(
             TrackMapScreen screen,
             IMathAdapter math,
             MapCamera camera,
@@ -82,20 +87,20 @@ final class SelectToolController {
         this.groupDragLastDelta = math.vec3dZero();
     }
 
-    void startHandleDrag(TrackGraphSession session, TrackGraphSession.HandleHit hit) {
+    public void startHandleDrag(TrackGraphSession session, TrackGraphSession.HandleHit hit) {
         session.pushUndoSnapshot();
         this.draggingHandle = hit;
     }
 
-    void clearHandleDrag() {
+    public void clearHandleDrag() {
         this.draggingHandle = null;
     }
 
-    boolean isInteracting() {
+    public boolean isInteracting() {
         return isBoxSelecting || isGroupDragging || draggingNodeId != null || draggingHandle != null;
     }
 
-    void resetGroupDragState() {
+    public void resetGroupDragState() {
         this.isGroupDragging = false;
         this.groupDragOrigPositions = null;
         this.groupDragOriginWorld = null;
@@ -108,7 +113,7 @@ final class SelectToolController {
         this.groupDragHadMulti = false;
     }
 
-    void resetScaleDragState() {
+    public void resetScaleDragState() {
         this.draggingScaleCorner = -1;
         this.scaleOrigPositions = null;
         this.scaleOrigHandles = null;
@@ -119,7 +124,7 @@ final class SelectToolController {
         this.scaleUndoPushed = false;
     }
 
-    void resetAll() {
+    public void resetAll() {
         this.draggingHandle = null;
         this.draggingNodeId = null;
         this.weldTarget = null;
@@ -128,7 +133,7 @@ final class SelectToolController {
         resetScaleDragState();
     }
 
-    boolean cancelScaleDragIfActive(TrackGraphSession session) {
+    public boolean cancelScaleDragIfActive(TrackGraphSession session) {
         if (draggingScaleCorner == -1) {
             return false;
         }
@@ -139,7 +144,7 @@ final class SelectToolController {
         return true;
     }
 
-    boolean cancelBoxOrGroupDragIfActive(TrackGraphSession session) {
+    public boolean cancelBoxOrGroupDragIfActive(TrackGraphSession session) {
         if (isBoxSelecting) {
             isBoxSelecting = false;
             return true;
@@ -154,7 +159,7 @@ final class SelectToolController {
         return false;
     }
 
-    boolean handleLeftClick(
+    public boolean handleLeftClick(
             TrackGraphSession session,
             SwitchAndGuideToolController guideTool,
             double mx,
@@ -316,7 +321,7 @@ final class SelectToolController {
         return true;
     }
 
-    boolean handleLeftDrag(TrackGraphSession session, double mx, double my) {
+    public boolean handleLeftDrag(TrackGraphSession session, double mx, double my) {
         if (draggingScaleCorner != -1) {
             IVec3d currWorld = math.vec3d(camera.screenToWorldX(mx, my), scaleCenterWorld.y(), camera.screenToWorldZ(mx, my));
             IVec3d anchor = Screen.hasAltDown() ? scaleCenterWorld : scaleCornerAnchorWorld;
@@ -422,7 +427,7 @@ final class SelectToolController {
         return false;
     }
 
-    boolean handleLeftRelease(TrackGraphSession session) {
+    public boolean handleLeftRelease(TrackGraphSession session) {
         if (draggingScaleCorner != -1) {
             if (scaleUndoPushed) {
                 screen.showToast(String.format("Scaled selection ×%.2f", scaleLastFactor));
@@ -497,7 +502,7 @@ final class SelectToolController {
         return false;
     }
 
-    void handleRightClickOnMap(TrackGraphSession session, double mx, double my) {
+    public void handleRightClickOnMap(TrackGraphSession session, double mx, double my) {
         double rawWX = camera.screenToWorldX(mx, my);
         double rawWZ = camera.screenToWorldZ(mx, my);
         double y = screen.resolvePlacementY(rawWX, rawWZ, session);

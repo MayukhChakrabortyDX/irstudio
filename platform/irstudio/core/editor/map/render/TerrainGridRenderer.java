@@ -1,4 +1,6 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.render;
+
+import irstudio.core.editor.map.MapCamera;
 
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
@@ -18,7 +20,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 
-final class TerrainGridRenderer {
+public final class TerrainGridRenderer {
     private static final int COLOR_GRID_BLOCK = 0x22FFFFFF;
     private static final int COLOR_GRID_CHUNK = 0x5588AACC;
 
@@ -26,13 +28,13 @@ final class TerrainGridRenderer {
     private final MapCamera camera;
     private final MapDraw2D draw2d;
 
-    TerrainGridRenderer(IMathAdapter math, MapCamera camera, MapDraw2D draw2d) {
+    public TerrainGridRenderer(IMathAdapter math, MapCamera camera, MapDraw2D draw2d) {
         this.math = math;
         this.camera = camera;
         this.draw2d = draw2d;
     }
 
-    void drawTerrainTiles(GuiGraphics gg, MapRegionCache regionCache, int refTrackY,
+    public void drawTerrainTiles(GuiGraphics gg, MapRegionCache regionCache, int refTrackY,
                           double viewMinX, double viewMaxX, double viewMinZ, double viewMaxZ) {
         regionCache.setReferenceY(refTrackY);
         regionCache.pumpViewport(viewMinX, viewMaxX, viewMinZ, viewMaxZ, 8);
@@ -77,7 +79,7 @@ final class TerrainGridRenderer {
         RenderSystem.enableCull();
     }
 
-    void drawAdaptiveGrid(GuiGraphics gg, int screenWidth, int mapTop, int mapBottom,
+    public void drawAdaptiveGrid(GuiGraphics gg, int screenWidth, int mapTop, int mapBottom,
                           double viewMinX, double viewMaxX, double viewMinZ, double viewMaxZ) {
         int minWX = (int) Math.floor(viewMinX) - 1;
         int maxWX = (int) Math.ceil(viewMaxX) + 1;
@@ -134,7 +136,7 @@ final class TerrainGridRenderer {
         }
     }
 
-    void drawRulers(GuiGraphics gg, Font font, int screenWidth, int mapTop, int mapBottom, int rulerSize,
+    public void drawRulers(GuiGraphics gg, Font font, int screenWidth, int mapTop, int mapBottom, int rulerSize,
                     double viewMinX, double viewMaxX, double viewMinZ, double viewMaxZ,
                     double hoverWX, double hoverWZ, TrackGraphSession session) {
         boolean xIsHoriz = camera.isXHorizontal();
@@ -251,7 +253,7 @@ final class TerrainGridRenderer {
         return String.valueOf(v);
     }
 
-    void drawCompass(GuiGraphics gg, Font font, int screenWidth, int mapTop, int mapBottom,
+    public void drawCompass(GuiGraphics gg, Font font, int screenWidth, int mapTop, int mapBottom,
                      boolean showDimensions, int rulerSize) {
         int midX = screenWidth / 2;
         int midY = (mapTop + mapBottom) / 2;
@@ -270,7 +272,7 @@ final class TerrainGridRenderer {
         gg.drawString(font, dir, cx - tw / 2, cy - 3, col, false);
     }
 
-    void drawCutFillLegend(GuiGraphics gg, Font font, int screenWidth, int mapBottom, int refY,
+    public void drawCutFillLegend(GuiGraphics gg, Font font, int screenWidth, int mapBottom, int refY,
                            boolean guideCardVisible, int guideCardY0) {
         String txt = "Ref Y:" + (refY - 1) + "  CUT  LVL  FILL";
         int w = font.width(txt) + 34;
@@ -294,7 +296,7 @@ final class TerrainGridRenderer {
         gg.drawString(font, "FILL", cx, y0 + 3, 0xFF88CCFF, false);
     }
 
-    void drawScaleBar(GuiGraphics gg, Font font, int botTop, int bottomToolsX0, double gauge) {
+    public void drawScaleBar(GuiGraphics gg, Font font, int botTop, int bottomToolsX0, double gauge) {
         int maxW = bottomToolsX0 - 14;
         if (maxW < 60) {
             return;
@@ -335,7 +337,7 @@ final class TerrainGridRenderer {
         gg.drawString(font, label, bx, by + 6, 0xFFD8D8D8, false);
     }
 
-    void drawPlayerMarker(GuiGraphics gg, Font font) {
+    public void drawPlayerMarker(GuiGraphics gg, Font font) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
             return;

@@ -1,4 +1,6 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.ui;
+
+import irstudio.core.editor.map.TrackMapScreen;
 
 import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackGraphSession;
@@ -14,7 +16,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 
-final class MultiNodeInspectorUi {
+public final class MultiNodeInspectorUi {
     private final TrackMapScreen screen;
     private final List<Button> widgets = new ArrayList<>();
     private Button pasteBtn;
@@ -26,20 +28,20 @@ final class MultiNodeInspectorUi {
     private int x0, y0, w, h;
     private int div1Y, sec1Y, div2Y, sec2Y;
 
-    MultiNodeInspectorUi(TrackMapScreen screen) {
+    public MultiNodeInspectorUi(TrackMapScreen screen) {
         this.screen = screen;
     }
 
-    boolean isPointInside(double mx, double my) {
+    public boolean isPointInside(double mx, double my) {
         return StudioGuiChrome.isInsideRect(mx, my, x0, y0, w, h);
     }
 
-    void invalidateY() {
+    public void invalidateY() {
         lastMultiY = Double.NaN;
         lastMultiCount = -1;
     }
 
-    void init(int screenWidth, int topBarH, int rulerSize, Font font) {
+    public void init(int screenWidth, int topBarH, int rulerSize, Font font) {
         widgets.clear();
         w = 224;
         h = 167;
@@ -131,11 +133,11 @@ final class MultiNodeInspectorUi {
         screen.addUiWidget(btn);
     }
 
-    void unfocus() {
+    public void unfocus() {
         if (multiYInput != null && multiYInput.isFocused()) multiYInput.setFocused(false);
     }
 
-    Boolean handleFocusedKey(int keyCode) {
+    public Boolean handleFocusedKey(int keyCode) {
         if (multiYInput != null && multiYInput.isFocused()) {
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
                 applyYInput();
@@ -190,7 +192,7 @@ final class MultiNodeInspectorUi {
         }
     }
 
-    void sync(TrackGraphSession session, boolean multi) {
+    public void sync(TrackGraphSession session, boolean multi) {
         for (Button btn : widgets) {
             btn.visible = multi;
             btn.active = multi;
@@ -226,7 +228,7 @@ final class MultiNodeInspectorUi {
         }
     }
 
-    void renderCard(GuiGraphics gg, Font font, TrackGraphSession session) {
+    public void renderCard(GuiGraphics gg, Font font, TrackGraphSession session) {
         StudioGuiChrome.drawMcPanel(gg, x0, y0, w, h);
 
         double insMinX = Double.POSITIVE_INFINITY, insMaxX = Double.NEGATIVE_INFINITY;

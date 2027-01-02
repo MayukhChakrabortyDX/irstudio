@@ -1,4 +1,6 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.math;
+
+import irstudio.core.editor.map.MapCamera;
 
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
@@ -7,24 +9,24 @@ import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
 import net.minecraft.client.gui.screens.Screen;
 
-final class GuideSnapEngine {
-    record ProtractorArmSnap(double radius, float yaw) {
+public final class GuideSnapEngine {
+    public record ProtractorArmSnap(double radius, float yaw) {
     }
 
-    record EdgeArcCenterPreview(IVec3d center, double radius, float baseYaw, boolean tangentLocked) {
+    public record EdgeArcCenterPreview(IVec3d center, double radius, float baseYaw, boolean tangentLocked) {
     }
 
     private final IMathAdapter math;
     private final MapCamera camera;
     private final TrackSnapEngine trackSnap;
 
-    GuideSnapEngine(IMathAdapter math, MapCamera camera, TrackSnapEngine trackSnap) {
+    public GuideSnapEngine(IMathAdapter math, MapCamera camera, TrackSnapEngine trackSnap) {
         this.math = math;
         this.camera = camera;
         this.trackSnap = trackSnap;
     }
 
-    EdgeArcCenterPreview computeEdgeArcCenter(TrackGraphSession session, IVec3d edgeStart, Float trackYaw, double rawWX, double rawWZ, boolean preview, double gridStep) {
+    public EdgeArcCenterPreview computeEdgeArcCenter(TrackGraphSession session, IVec3d edgeStart, Float trackYaw, double rawWX, double rawWZ, boolean preview, double gridStep) {
         if (trackYaw != null && !Screen.hasAltDown()) {
             float normalYaw = TrackNode.normalizeYaw(trackYaw + 90f);
             IVec3d nDir = math.fromYaw(1.0, normalYaw);
@@ -49,7 +51,7 @@ final class GuideSnapEngine {
         return new EdgeArcCenterPreview(c, rad, baseYaw, false);
     }
 
-    IVec3d snapGuidePoint(
+    public IVec3d snapGuidePoint(
             TrackGraphSession session, double rawWX, double rawWZ, double y,
             TrackNode angleAnchor, MeasureGuideStore.HandleHit excludeGuide, boolean recordGuides, double gridStep
     ) {
@@ -112,7 +114,7 @@ final class GuideSnapEngine {
                 angleAnchor != null ? angleAnchor.pos : null, gridStep);
     }
 
-    IVec3d snapProtractorCenterPoint(
+    public IVec3d snapProtractorCenterPoint(
             TrackGraphSession session, double rawWX, double rawWZ, double y,
             MeasureGuideStore.HandleHit excludeGuide, boolean recordGuides, double gridStep
     ) {
@@ -175,7 +177,7 @@ final class GuideSnapEngine {
         return trackSnap.applySnaps(session, rawWX, rawWZ, y, -1, null, recordGuides, excludeGuide, null, gridStep);
     }
 
-    ProtractorArmSnap snapProtractorArm(
+    public ProtractorArmSnap snapProtractorArm(
             TrackGraphSession session, IVec3d center, double rawWX, double rawWZ,
             Float baseYaw, MeasureGuideStore.HandleHit excludeGuide, boolean recordGuides
     ) {

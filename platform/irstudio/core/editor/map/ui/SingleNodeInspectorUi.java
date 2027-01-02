@@ -1,4 +1,6 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.ui;
+
+import irstudio.core.editor.map.TrackMapScreen;
 
 import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackEdge;
@@ -15,7 +17,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 
-final class SingleNodeInspectorUi {
+public final class SingleNodeInspectorUi {
     private static final int COLOR_NODE_SWITCH = 0xFFFF40D9;
 
     private final TrackMapScreen screen;
@@ -36,24 +38,24 @@ final class SingleNodeInspectorUi {
     private int x0, y0, w, h;
     private int div1Y, sec1Y, div2Y, sec2Y;
 
-    SingleNodeInspectorUi(TrackMapScreen screen) {
+    public SingleNodeInspectorUi(TrackMapScreen screen) {
         this.screen = screen;
     }
 
-    int rightEdge() {
+    public int rightEdge() {
         return x0 + w;
     }
 
-    boolean isPointInside(double mx, double my) {
+    public boolean isPointInside(double mx, double my) {
         return StudioGuiChrome.isInsideRect(mx, my, x0, y0, w, h);
     }
 
-    void invalidateY() {
+    public void invalidateY() {
         lastY = Double.NaN;
         lastNodeId = -1;
     }
 
-    void init(int topBarH, int rulerSize, Font font) {
+    public void init(int topBarH, int rulerSize, Font font) {
         widgets.clear();
         w = 224;
         h = 186;
@@ -158,13 +160,13 @@ final class SingleNodeInspectorUi {
         screen.addUiWidget(btn);
     }
 
-    void unfocus() {
+    public void unfocus() {
         if (yawInput != null && yawInput.isFocused()) yawInput.setFocused(false);
         if (yInput != null && yInput.isFocused()) yInput.setFocused(false);
         if (handleInput != null && handleInput.isFocused()) handleInput.setFocused(false);
     }
 
-    Boolean handleFocusedKey(int keyCode) {
+    public Boolean handleFocusedKey(int keyCode) {
         if (yawInput != null && yawInput.isFocused()) {
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
                 applyYawInput();
@@ -289,7 +291,7 @@ final class SingleNodeInspectorUi {
         }
     }
 
-    void sync(TrackGraphSession session, TrackNode sel, boolean single) {
+    public void sync(TrackGraphSession session, TrackNode sel, boolean single) {
         for (Button btn : widgets) {
             btn.visible = single;
             btn.active = single;
@@ -376,7 +378,7 @@ final class SingleNodeInspectorUi {
         }
     }
 
-    void renderCard(GuiGraphics gg, Font font, TrackGraphSession session, TrackNode inspNode) {
+    public void renderCard(GuiGraphics gg, Font font, TrackGraphSession session, TrackNode inspNode) {
         StudioGuiChrome.drawMcPanel(gg, x0, y0, w, h);
         String kindStr = switch (inspNode.kind) {
             case SWITCH_ROOT -> "SWITCH";

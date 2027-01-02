@@ -1,4 +1,7 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.ui;
+
+import irstudio.core.editor.map.render.TerrainGridRenderer;
+import irstudio.core.editor.map.TrackMapScreen;
 
 import irstudio.core.editor.StudioGuiChrome;
 import irstudio.core.graph.TrackGraphSession;
@@ -10,7 +13,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-final class BottomToolBarUi {
+public final class BottomToolBarUi {
     private static final int COLOR_BAR = 0xE8242424;
 
     private final TrackMapScreen screen;
@@ -38,25 +41,25 @@ final class BottomToolBarUi {
     private Button angleEdgeBtn;
     private int angleBarX0, angleBarY0, angleBarW, angleBarH;
 
-    BottomToolBarUi(TrackMapScreen screen) {
+    public BottomToolBarUi(TrackMapScreen screen) {
         this.screen = screen;
     }
 
-    boolean isPointInsidePenBar(double mx, double my, boolean visible) {
+    public boolean isPointInsidePenBar(double mx, double my, boolean visible) {
         return visible && StudioGuiChrome.isInsideRect(mx, my, penBarX0, penBarY0, penBarW, penBarH);
     }
 
-    boolean isPointInsideAngleBar(double mx, double my, boolean visible) {
+    public boolean isPointInsideAngleBar(double mx, double my, boolean visible) {
         return visible && StudioGuiChrome.isInsideRect(mx, my, angleBarX0, angleBarY0, angleBarW, angleBarH);
     }
 
-    void setPresetsButtonOpen(boolean open) {
+    public void setPresetsButtonOpen(boolean open) {
         if (presetsBtn != null) {
             presetsBtn.setMessage(Component.literal(open ? "Presets ▴" : "Presets ▾"));
         }
     }
 
-    void init(int screenWidth, int screenHeight, int bottomBarH, Font font, boolean presetsOpen) {
+    public void init(int screenWidth, int screenHeight, int bottomBarH, Font font, boolean presetsOpen) {
         bottomBarDividers.clear();
         penModeWidgets.clear();
         angleModeWidgets.clear();
@@ -192,7 +195,7 @@ final class BottomToolBarUi {
         angleModeWidgets.add(angleEdgeBtn);
     }
 
-    void updateToolLabels(TrackMapScreen.ToolMode toolMode) {
+    public void updateToolLabels(TrackMapScreen.ToolMode toolMode) {
         if (selectBtn != null) {
             selectBtn.setMessage(Component.literal(toolMode == TrackMapScreen.ToolMode.SELECT ? "[V] Select" : "V Select"));
         }
@@ -210,7 +213,7 @@ final class BottomToolBarUi {
         }
     }
 
-    void syncPenModeWidgets(boolean visible, TrackMapScreen.PenMode penMode, boolean penSingleStructure) {
+    public void syncPenModeWidgets(boolean visible, TrackMapScreen.PenMode penMode, boolean penSingleStructure) {
         for (Button btn : penModeWidgets) {
             btn.visible = visible;
             btn.active = visible;
@@ -232,7 +235,7 @@ final class BottomToolBarUi {
         }
     }
 
-    void syncAngleModeWidgets(boolean visible, TrackMapScreen.AngleMode angleMode) {
+    public void syncAngleModeWidgets(boolean visible, TrackMapScreen.AngleMode angleMode) {
         for (Button btn : angleModeWidgets) {
             btn.visible = visible;
             btn.active = visible;
@@ -245,7 +248,7 @@ final class BottomToolBarUi {
         }
     }
 
-    void renderBottomBar(GuiGraphics gg, Font font, int screenWidth, int screenHeight, int bottomBarH,
+    public void renderBottomBar(GuiGraphics gg, Font font, int screenWidth, int screenHeight, int bottomBarH,
                          boolean showDimensions, double gauge, TerrainGridRenderer terrainGridRenderer,
                          boolean penBarVisible, boolean angleBarVisible) {
         int botTop = screenHeight - bottomBarH;

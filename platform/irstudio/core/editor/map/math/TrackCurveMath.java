@@ -1,4 +1,4 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.math;
 
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
@@ -11,25 +11,25 @@ import irstudio.core.graph.TrackNode;
 import java.util.ArrayList;
 import java.util.List;
 
-final class TrackCurveMath {
-    record CurveMetrics(double arcLength, double minRadius, IVec3d midPoint) {
+public final class TrackCurveMath {
+    public record CurveMetrics(double arcLength, double minRadius, IVec3d midPoint) {
     }
 
-    record SCurveParams(float depYaw, double handleLen, double lateralOffset) {
+    public record SCurveParams(float depYaw, double handleLen, double lateralOffset) {
     }
 
     private final IMathAdapter math;
 
-    TrackCurveMath(IMathAdapter math) {
+    public TrackCurveMath(IMathAdapter math) {
         this.math = math;
     }
 
-    static boolean sharesNode(TrackEdge a, TrackEdge b) {
+    public static boolean sharesNode(TrackEdge a, TrackEdge b) {
         return a.nodeAId == b.nodeAId || a.nodeAId == b.nodeBId
                 || a.nodeBId == b.nodeAId || a.nodeBId == b.nodeBId;
     }
 
-    IVec3d intersectXZ(IVec3d p1, IVec3d p2, IVec3d q1, IVec3d q2) {
+    public IVec3d intersectXZ(IVec3d p1, IVec3d p2, IVec3d q1, IVec3d q2) {
         double d1x = p2.x() - p1.x();
         double d1z = p2.z() - p1.z();
         double d2x = q2.x() - q1.x();
@@ -46,11 +46,11 @@ final class TrackCurveMath {
         return null;
     }
 
-    List<IVec3d> sampleCubic(TrackGraphSession session, TrackNode a, TrackNode b, double handleLenA, double handleLenB) {
+    public List<IVec3d> sampleCubic(TrackGraphSession session, TrackNode a, TrackNode b, double handleLenA, double handleLenB) {
         return sampleCubic(session, a.pos, a.yaw, b.pos, TrackNode.normalizeYaw(b.yaw + 180f), handleLenA, handleLenB);
     }
 
-    List<IVec3d> sampleCubic(TrackGraphSession session, IVec3d p0, float yawA, IVec3d p3, float yawBBack, double handleLenA, double handleLenB) {
+    public List<IVec3d> sampleCubic(TrackGraphSession session, IVec3d p0, float yawA, IVec3d p3, float yawBBack, double handleLenA, double handleLenB) {
         double dist = p3.subtract(p0).length();
         double[] defH = GraphCompiler.defaultHandles(math, p0, yawA, p3, yawBBack, session.getBaseSettings().curvosity);
         double hA = handleLenA > 0.1 ? handleLenA : defH[0];
@@ -67,7 +67,7 @@ final class TrackCurveMath {
         return pts;
     }
 
-    CurveMetrics computeMetrics(List<IVec3d> pts) {
+    public CurveMetrics computeMetrics(List<IVec3d> pts) {
         int n = pts.size();
         if (n < 2) {
             return new CurveMetrics(0.0, Double.POSITIVE_INFINITY, pts.isEmpty() ? math.vec3dZero() : pts.get(0));
@@ -119,7 +119,7 @@ final class TrackCurveMath {
         return new CurveMetrics(total, minR, mid);
     }
 
-    SCurveParams computeSCurveParams(TrackNode sel, IVec3d target, TrackGraphSession session) {
+    public SCurveParams computeSCurveParams(TrackNode sel, IVec3d target, TrackGraphSession session) {
         IVec3d d = target.subtract(sel.pos);
         float depYaw;
         if (sel.kind != TrackNode.NodeKind.SWITCH_ROOT && !sel.yawManuallySet && session.countEdgesForNode(sel.id) == 0) {
@@ -138,7 +138,7 @@ final class TrackCurveMath {
         return new SCurveParams(depYaw, h, Math.abs(lat));
     }
 
-    List<IVec3d> sampleThreePointArcPts(IVec3d startPos, IVec3d endPos, TrackGraphSession.ThreePointArcSolution sol, TrackGraphSession session) {
+    public List<IVec3d> sampleThreePointArcPts(IVec3d startPos, IVec3d endPos, TrackGraphSession.ThreePointArcSolution sol, TrackGraphSession session) {
         if (!sol.needsSplit()) {
             return sampleCubic(session, startPos, sol.startYaw(), endPos,
                     TrackNode.normalizeYaw(sol.endYaw() + 180f), sol.singleHandleLen(), sol.singleHandleLen());
@@ -155,7 +155,7 @@ final class TrackCurveMath {
         return out;
     }
 
-    static float inferGuideStartYaw(MeasureGuideStore store, IVec3d pos, float fallbackYaw) {
+    public static float inferGuideStartYaw(MeasureGuideStore store, IVec3d pos, float fallbackYaw) {
         final double threshSq = 0.35 * 0.35;
         for (MeasureGuideStore.MeasureProtractor p : store.getProtractors()) {
             IVec3d bTip = p.baseTip();

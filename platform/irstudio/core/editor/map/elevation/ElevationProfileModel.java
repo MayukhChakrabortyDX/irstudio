@@ -1,4 +1,4 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.elevation;
 
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.editor.StudioGuiChrome;
@@ -13,8 +13,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-final class ElevationProfileModel {
-    record ProfileNodeMarker(
+public final class ElevationProfileModel {
+    public record ProfileNodeMarker(
             int nodeId,
             double s,
             double trackY,
@@ -28,37 +28,37 @@ final class ElevationProfileModel {
     ) {
     }
 
-    record ProfileBtn(int x0, int y0, int w, int h, String id, String label) {
+    public record ProfileBtn(int x0, int y0, int w, int h, String id, String label) {
     }
 
-    boolean profileVisible = false;
-    int profX0, profY0, profW, profH;
-    int profPlotX0, profPlotY0, profPlotW, profPlotH;
-    double profMinY = 0.0, profMaxY = 10.0;
-    double profTotalLen = 0.0;
-    boolean profInteractive = false;
-    List<Integer> profActiveNodeIds = Collections.emptyList();
-    List<ProfileNodeMarker> profNodes = Collections.emptyList();
-    List<IVec3d> profSamplesWorld = Collections.emptyList();
-    List<ProfileBtn> profButtons = Collections.emptyList();
-    Integer profDraggingNodeId = null;
-    boolean profDragUndoPushed = false;
-    double profDragMinY = 0.0, profDragMaxY = 10.0;
-    boolean profDragSnappedGround = false;
-    Integer profHoveredNodeId = null;
-    IVec3d profHoverWorldPos = null;
-    int profLastClickedNodeId = -1;
-    long profLastClickMs = 0L;
+    public boolean profileVisible = false;
+    public int profX0, profY0, profW, profH;
+    public int profPlotX0, profPlotY0, profPlotW, profPlotH;
+    public double profMinY = 0.0, profMaxY = 10.0;
+    public double profTotalLen = 0.0;
+    public boolean profInteractive = false;
+    public List<Integer> profActiveNodeIds = Collections.emptyList();
+    public List<ProfileNodeMarker> profNodes = Collections.emptyList();
+    public List<IVec3d> profSamplesWorld = Collections.emptyList();
+    public List<ProfileBtn> profButtons = Collections.emptyList();
+    public Integer profDraggingNodeId = null;
+    public boolean profDragUndoPushed = false;
+    public double profDragMinY = 0.0, profDragMaxY = 10.0;
+    public boolean profDragSnappedGround = false;
+    public Integer profHoveredNodeId = null;
+    public IVec3d profHoverWorldPos = null;
+    public int profLastClickedNodeId = -1;
+    public long profLastClickMs = 0L;
 
-    boolean isPointInside(double mx, double my) {
+    public boolean isPointInside(double mx, double my) {
         return profileVisible && StudioGuiChrome.isInsideRect(mx, my, profX0, profY0, profW, profH);
     }
 
-    void cancelDrag() {
+    public void cancelDrag() {
         profDraggingNodeId = null;
     }
 
-    void clear() {
+    public void clear() {
         profileVisible = false;
         profInteractive = false;
         profNodes = Collections.emptyList();
@@ -69,7 +69,7 @@ final class ElevationProfileModel {
         profHoverWorldPos = null;
     }
 
-    static List<Integer> traceProfileChain(TrackGraphSession session, int seedId, Set<Integer> allowed) {
+    public static List<Integer> traceProfileChain(TrackGraphSession session, int seedId, Set<Integer> allowed) {
         if (session.getNode(seedId) == null) {
             return Collections.emptyList();
         }

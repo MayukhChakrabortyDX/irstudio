@@ -1,4 +1,6 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.ui;
+
+import irstudio.core.editor.map.TrackMapScreen;
 
 import irstudio.core.editor.MeasureGuideStore;
 import irstudio.core.editor.StudioGuiChrome;
@@ -13,7 +15,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 
-final class GuideInspectorUi {
+public final class GuideInspectorUi {
     private final TrackMapScreen screen;
     private final List<Button> widgets = new ArrayList<>();
     private EditBox val1Input;
@@ -29,23 +31,23 @@ final class GuideInspectorUi {
     private double lastVal1 = Double.NaN;
     private double lastVal2 = Double.NaN;
 
-    GuideInspectorUi(TrackMapScreen screen) {
+    public GuideInspectorUi(TrackMapScreen screen) {
         this.screen = screen;
     }
 
-    int topY() {
+    public int topY() {
         return y0;
     }
 
-    boolean isVisible(boolean presetsOpen) {
+    public boolean isVisible(boolean presetsOpen) {
         return MeasureGuideStore.get().hasSelection() && !presetsOpen;
     }
 
-    boolean isPointInside(double mx, double my, boolean presetsOpen) {
+    public boolean isPointInside(double mx, double my, boolean presetsOpen) {
         return isVisible(presetsOpen) && StudioGuiChrome.isInsideRect(mx, my, x0, y0, w, h);
     }
 
-    void init(int screenWidth, int screenHeight, int bottomBarH, Font font) {
+    public void init(int screenWidth, int screenHeight, int bottomBarH, Font font) {
         widgets.clear();
         w = 224;
         h = 148;
@@ -130,12 +132,12 @@ final class GuideInspectorUi {
         screen.addUiWidget(btn);
     }
 
-    void unfocus() {
+    public void unfocus() {
         if (val1Input != null && val1Input.isFocused()) val1Input.setFocused(false);
         if (val2Input != null && val2Input.isFocused()) val2Input.setFocused(false);
     }
 
-    Boolean handleFocusedKey(int keyCode) {
+    public Boolean handleFocusedKey(int keyCode) {
         if (val1Input != null && val1Input.isFocused()) {
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
                 applyVal1Input();
@@ -337,7 +339,7 @@ final class GuideInspectorUi {
         }
     }
 
-    void sync(boolean showGuide) {
+    public void sync(boolean showGuide) {
         for (Button btn : widgets) {
             btn.visible = showGuide;
             btn.active = showGuide;
@@ -423,7 +425,7 @@ final class GuideInspectorUi {
         }
     }
 
-    void renderCard(GuiGraphics gg, Font font) {
+    public void renderCard(GuiGraphics gg, Font font) {
         StudioGuiChrome.drawMcPanel(gg, x0, y0, w, h);
         MeasureGuideStore.MeasureRuler selR = MeasureGuideStore.get().getSelectedRuler();
         MeasureGuideStore.MeasureProtractor selP = MeasureGuideStore.get().getSelectedProtractor();

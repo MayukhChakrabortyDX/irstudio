@@ -1,4 +1,7 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.render;
+
+import irstudio.core.editor.map.MapCamera;
+import irstudio.core.editor.map.math.TrackSnapEngine;
 
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
@@ -8,7 +11,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 
-final class NodeSelectionRenderer {
+public final class NodeSelectionRenderer {
     private static final int COLOR_NODE_NORMAL = 0xFF33E655;
     private static final int COLOR_NODE_SELECTED = 0xFF1AD9FF;
     private static final int COLOR_NODE_DRAG = 0xFFFFE61A;
@@ -20,19 +23,19 @@ final class NodeSelectionRenderer {
     private final MapDraw2D draw2d;
     private final SnapOverlayRenderer snapOverlayRenderer;
 
-    boolean hasSelBoxBounds = false;
-    int selBoxX0, selBoxY0, selBoxX1, selBoxY1;
-    double selRawMinSX, selRawMaxSX, selRawMinSY, selRawMaxSY;
-    int hoveredScaleCorner = -1;
+    public boolean hasSelBoxBounds = false;
+    public int selBoxX0, selBoxY0, selBoxX1, selBoxY1;
+    public double selRawMinSX, selRawMaxSX, selRawMinSY, selRawMaxSY;
+    public int hoveredScaleCorner = -1;
 
-    NodeSelectionRenderer(IMathAdapter math, MapCamera camera, MapDraw2D draw2d, SnapOverlayRenderer snapOverlayRenderer) {
+    public NodeSelectionRenderer(IMathAdapter math, MapCamera camera, MapDraw2D draw2d, SnapOverlayRenderer snapOverlayRenderer) {
         this.math = math;
         this.camera = camera;
         this.draw2d = draw2d;
         this.snapOverlayRenderer = snapOverlayRenderer;
     }
 
-    int hitTestScaleCorner(double mx, double my, boolean isSelectMode) {
+    public int hitTestScaleCorner(double mx, double my, boolean isSelectMode) {
         if (!hasSelBoxBounds || !isSelectMode) {
             return -1;
         }
@@ -45,7 +48,7 @@ final class NodeSelectionRenderer {
         return -1;
     }
 
-    void drawBezierHandles(GuiGraphics gg, TrackGraphSession session) {
+    public void drawBezierHandles(GuiGraphics gg, TrackGraphSession session) {
         for (TrackGraphSession.HandleHit h : session.getVisibleHandles()) {
             TrackNode anchor = session.getNode(h.isStart() ? h.edge().nodeAId : h.edge().nodeBId);
             if (anchor == null) {
@@ -65,7 +68,7 @@ final class NodeSelectionRenderer {
         }
     }
 
-    void drawHandleSightRay(GuiGraphics gg, Font font, TrackSnapEngine.HandleGuideSnap activeHandleSnap,
+    public void drawHandleSightRay(GuiGraphics gg, Font font, TrackSnapEngine.HandleGuideSnap activeHandleSnap,
                             IVec3d activeHandleOrigin, double activeHandleLen) {
         if (activeHandleSnap == null || activeHandleOrigin == null) {
             return;
@@ -102,7 +105,7 @@ final class NodeSelectionRenderer {
         gg.drawString(font, badge, tx, ty, 0xFF55FFFF, false);
     }
 
-    void drawNodesAndSelection(
+    public void drawNodesAndSelection(
             GuiGraphics gg, Font font, TrackGraphSession session,
             double cullMinX, double cullMaxX, double cullMinZ, double cullMaxZ,
             boolean showDimensions, boolean isMulti, boolean isSelectMode, boolean overDock,

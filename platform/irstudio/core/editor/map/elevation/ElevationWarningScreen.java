@@ -1,4 +1,6 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.elevation;
+
+import irstudio.core.editor.map.TrackMapScreen;
 
 import irstudio.core.adapters.math.IVec3d;
 import irstudio.core.editor.MapRegionCache;
@@ -33,7 +35,7 @@ public class ElevationWarningScreen extends Screen {
     private final Info info;
     private int cardX0, cardY0, cardW, cardH;
 
-    ElevationWarningScreen(TrackMapScreen parent, Info info) {
+    public ElevationWarningScreen(TrackMapScreen parent, Info info) {
         super(Component.literal("Confirm Build"));
         this.parent = parent;
         this.info = info;

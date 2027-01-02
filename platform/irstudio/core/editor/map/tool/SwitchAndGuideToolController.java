@@ -1,4 +1,8 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.tool;
+
+import irstudio.core.editor.map.math.GuideSnapEngine;
+import irstudio.core.editor.map.MapCamera;
+import irstudio.core.editor.map.TrackMapScreen;
 
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
@@ -10,23 +14,23 @@ import net.minecraft.client.gui.screens.Screen;
 /**
  * Handles Switch/Split clicks, Ruler & Protractor placement, and dragging placed measurement guides.
  */
-final class SwitchAndGuideToolController {
+public final class SwitchAndGuideToolController {
     private final TrackMapScreen screen;
     private final IMathAdapter math;
     private final MapCamera camera;
     private final GuideSnapEngine guideSnap;
 
-    IVec3d pendingRulerStart = null;
-    IVec3d pendingEdgeArcStart = null;
-    Float pendingEdgeArcTrackYaw = null;
-    IVec3d pendingEdgeArcRefCenter = null;
-    IVec3d pendingProtCenter = null;
-    Double pendingProtRadius = null;
-    Float pendingProtBaseYaw = null;
-    MeasureGuideStore.HandleHit draggingGuide = null;
+    public IVec3d pendingRulerStart = null;
+    public IVec3d pendingEdgeArcStart = null;
+    public Float pendingEdgeArcTrackYaw = null;
+    public IVec3d pendingEdgeArcRefCenter = null;
+    public IVec3d pendingProtCenter = null;
+    public Double pendingProtRadius = null;
+    public Float pendingProtBaseYaw = null;
+    public MeasureGuideStore.HandleHit draggingGuide = null;
     private IVec3d guideDragLastWorld = null;
 
-    SwitchAndGuideToolController(
+    public SwitchAndGuideToolController(
             TrackMapScreen screen,
             IMathAdapter math,
             MapCamera camera,
@@ -38,7 +42,7 @@ final class SwitchAndGuideToolController {
         this.guideSnap = guideSnap;
     }
 
-    void resetPendingPlacement() {
+    public void resetPendingPlacement() {
         this.pendingRulerStart = null;
         this.pendingEdgeArcStart = null;
         this.pendingEdgeArcTrackYaw = null;
@@ -50,11 +54,11 @@ final class SwitchAndGuideToolController {
         this.guideDragLastWorld = null;
     }
 
-    void clearPendingRuler() {
+    public void clearPendingRuler() {
         this.pendingRulerStart = null;
     }
 
-    void clearPendingProtractors() {
+    public void clearPendingProtractors() {
         this.pendingEdgeArcStart = null;
         this.pendingEdgeArcTrackYaw = null;
         this.pendingEdgeArcRefCenter = null;
@@ -63,7 +67,7 @@ final class SwitchAndGuideToolController {
         this.pendingProtBaseYaw = null;
     }
 
-    boolean handleEscape() {
+    public boolean handleEscape() {
         if (pendingRulerStart != null || pendingEdgeArcStart != null || pendingProtCenter != null) {
             resetPendingPlacement();
             return true;
@@ -71,12 +75,12 @@ final class SwitchAndGuideToolController {
         return false;
     }
 
-    void startGuideDrag(MeasureGuideStore.HandleHit hit, IVec3d rawWorld) {
+    public void startGuideDrag(MeasureGuideStore.HandleHit hit, IVec3d rawWorld) {
         this.draggingGuide = hit;
         this.guideDragLastWorld = rawWorld;
     }
 
-    boolean handleSwitchClick(TrackGraphSession session, IVec3d rawWorld, double pickRadius) {
+    public boolean handleSwitchClick(TrackGraphSession session, IVec3d rawWorld, double pickRadius) {
         TrackNode near = session.findNearestNode(rawWorld, pickRadius * 0.8);
         if (near != null) {
             if (near.kind != TrackNode.NodeKind.SWITCH_ROOT && session.countEdgesForNode(near.id) >= 2) {
@@ -104,7 +108,7 @@ final class SwitchAndGuideToolController {
         return true;
     }
 
-    boolean handleRulerClick(TrackGraphSession session, double rawWX, double rawWZ, double y) {
+    public boolean handleRulerClick(TrackGraphSession session, double rawWX, double rawWZ, double y) {
         TrackNode anchor = pendingRulerStart != null ? new TrackNode(-1, pendingRulerStart, 0f, TrackNode.NodeKind.ENDPOINT) : null;
         IVec3d pt = guideSnap.snapGuidePoint(session, rawWX, rawWZ, y, anchor, null, false, screen.gridStep());
         if (pendingRulerStart == null) {
@@ -120,7 +124,7 @@ final class SwitchAndGuideToolController {
         return true;
     }
 
-    boolean handleProtractorClick(TrackGraphSession session, double rawWX, double rawWZ, double y) {
+    public boolean handleProtractorClick(TrackGraphSession session, double rawWX, double rawWZ, double y) {
         double gridStep = screen.gridStep();
         if (screen.angleMode == TrackMapScreen.AngleMode.EDGE_ARC) {
             if (pendingEdgeArcStart == null && pendingProtCenter == null) {
@@ -184,7 +188,7 @@ final class SwitchAndGuideToolController {
         return true;
     }
 
-    boolean handleGuideDrag(TrackGraphSession session, double mx, double my) {
+    public boolean handleGuideDrag(TrackGraphSession session, double mx, double my) {
         if (draggingGuide == null) {
             return false;
         }
@@ -280,7 +284,7 @@ final class SwitchAndGuideToolController {
         return true;
     }
 
-    boolean handleGuideRelease() {
+    public boolean handleGuideRelease() {
         if (draggingGuide == null) {
             return false;
         }

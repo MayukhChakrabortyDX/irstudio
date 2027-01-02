@@ -1,4 +1,6 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.render;
+
+import irstudio.core.editor.map.MapCamera;
 
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
@@ -10,16 +12,16 @@ import org.joml.Matrix4f;
 
 import java.util.List;
 
-final class MapDraw2D {
+public final class MapDraw2D {
     private final MapCamera camera;
     private final IMathAdapter math;
 
-    MapDraw2D(MapCamera camera, IMathAdapter math) {
+    public MapDraw2D(MapCamera camera, IMathAdapter math) {
         this.camera = camera;
         this.math = math;
     }
 
-    void drawLine(GuiGraphics gg, double x0, double y0, double x1, double y1, int color, int thickness) {
+    public void drawLine(GuiGraphics gg, double x0, double y0, double x1, double y1, int color, int thickness) {
         int a = (color >>> 24) & 0xFF;
         if (a == 0) {
             return;
@@ -55,7 +57,7 @@ final class MapDraw2D {
         vc.addVertex(mat, fx0 - nx, fy0 - ny, 0f).setColor(r, g, b, a);
     }
 
-    void drawDashedLine(GuiGraphics gg, double x0, double y0, double x1, double y1, int color, int thickness, double dashPx, double gapPx) {
+    public void drawDashedLine(GuiGraphics gg, double x0, double y0, double x1, double y1, int color, int thickness, double dashPx, double gapPx) {
         double dx = x1 - x0;
         double dy = y1 - y0;
         double len = Math.hypot(dx, dy);
@@ -71,7 +73,7 @@ final class MapDraw2D {
         }
     }
 
-    void drawPoly(GuiGraphics gg, List<IVec3d> pts, int color, int thickness) {
+    public void drawPoly(GuiGraphics gg, List<IVec3d> pts, int color, int thickness) {
         for (int i = 0; i < pts.size() - 1; i++) {
             IVec3d a = pts.get(i);
             IVec3d b = pts.get(i + 1);
@@ -84,7 +86,7 @@ final class MapDraw2D {
         }
     }
 
-    void drawTangentArrow(GuiGraphics gg, IVec3d pos, float yaw, int color) {
+    public void drawTangentArrow(GuiGraphics gg, IVec3d pos, float yaw, int color) {
         IVec3d dir = math.fromYaw(1.0, yaw);
         double sx = camera.worldToScreenX(pos.x(), pos.z());
         double sy = camera.worldToScreenY(pos.x(), pos.z());
@@ -106,7 +108,7 @@ final class MapDraw2D {
         drawLine(gg, ex, ey, ex - dx * 5.0 - px * 3.5, ey - dy * 5.0 - py * 3.5, color, 1);
     }
 
-    void drawDimensionPill(GuiGraphics gg, Font font, IVec3d worldPos, String text, int textColor) {
+    public void drawDimensionPill(GuiGraphics gg, Font font, IVec3d worldPos, String text, int textColor) {
         int sx = (int) Math.round(camera.worldToScreenX(worldPos.x(), worldPos.z()));
         int sy = (int) Math.round(camera.worldToScreenY(worldPos.x(), worldPos.z()));
         int tw = font.width(text);
@@ -117,7 +119,7 @@ final class MapDraw2D {
         gg.drawString(font, text, sx - tw / 2, sy - 4, textColor, false);
     }
 
-    void drawGuideLockBadge(GuiGraphics gg, IVec3d pos) {
+    public void drawGuideLockBadge(GuiGraphics gg, IVec3d pos) {
         int sx = (int) Math.round(camera.worldToScreenX(pos.x(), pos.z()));
         int sy = (int) Math.round(camera.worldToScreenY(pos.x(), pos.z()));
         int r = 5;

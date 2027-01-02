@@ -1,4 +1,9 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.tool;
+
+import irstudio.core.editor.map.MapCamera;
+import irstudio.core.editor.map.render.MapDraw2D;
+import irstudio.core.editor.map.TrackMapScreen;
+import irstudio.core.editor.map.math.TrackSnapEngine;
 
 import com.mojang.blaze3d.platform.Window;
 import irstudio.core.adapters.math.IMathAdapter;
@@ -14,7 +19,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.Map;
 
-final class KeyHandleRotateController {
+public final class KeyHandleRotateController {
     private final TrackMapScreen screen;
     private final IMathAdapter math;
     private final MapCamera camera;
@@ -35,7 +40,7 @@ final class KeyHandleRotateController {
     private double lastMouseY = 0.0;
     private boolean cursorHidden = false;
 
-    KeyHandleRotateController(TrackMapScreen screen, IMathAdapter math, MapCamera camera, MapDraw2D draw2d, TrackSnapEngine trackSnap) {
+    public KeyHandleRotateController(TrackMapScreen screen, IMathAdapter math, MapCamera camera, MapDraw2D draw2d, TrackSnapEngine trackSnap) {
         this.screen = screen;
         this.math = math;
         this.camera = camera;
@@ -43,19 +48,19 @@ final class KeyHandleRotateController {
         this.trackSnap = trackSnap;
     }
 
-    boolean isActive() {
+    public boolean isActive() {
         return active;
     }
 
-    int nodeId() {
+    public int nodeId() {
         return nodeId;
     }
 
-    void resetCursorOnClose() {
+    public void resetCursorOnClose() {
         setCursorHidden(false);
     }
 
-    void syncLastMouse(double mx, double my) {
+    public void syncLastMouse(double mx, double my) {
         this.lastMouseX = mx;
         this.lastMouseY = my;
     }
@@ -86,7 +91,7 @@ final class KeyHandleRotateController {
         this.cursorHidden = hidden;
     }
 
-    void start(TrackGraphSession session, int screenWidth, int screenHeight, int topBarH, int bottomBarH, double mouseX, double mouseY) {
+    public void start(TrackGraphSession session, int screenWidth, int screenHeight, int topBarH, int bottomBarH, double mouseX, double mouseY) {
         if (session.getSelectedCount() != 1) {
             screen.showToast("Select a single node to rotate its handle (E)");
             return;
@@ -130,7 +135,7 @@ final class KeyHandleRotateController {
         }
     }
 
-    void confirm(int screenWidth, int screenHeight, int topBarH, int bottomBarH) {
+    public void confirm(int screenWidth, int screenHeight, int topBarH, int bottomBarH) {
         if (this.cursorHidden) {
             TrackNode n = TrackGraphSession.get().getNode(this.nodeId);
             if (n != null) {
@@ -155,7 +160,7 @@ final class KeyHandleRotateController {
         screen.onKeyRotateEnded();
     }
 
-    void update(TrackGraphSession session, double mouseX, double mouseY, boolean isPanning,
+    public void update(TrackGraphSession session, double mouseX, double mouseY, boolean isPanning,
                 int screenWidth, int screenHeight, int topBarH, int bottomBarH) {
         if (!active) {
             return;
@@ -223,7 +228,7 @@ final class KeyHandleRotateController {
         }
     }
 
-    void cancel(TrackGraphSession session, int screenWidth, int screenHeight, int topBarH, int bottomBarH) {
+    public void cancel(TrackGraphSession session, int screenWidth, int screenHeight, int topBarH, int bottomBarH) {
         if (nodeId >= 0) {
             session.setNodeYawRaw(nodeId, origYaw, origManual);
             session.restoreConnectedHandleLengths(origHandles);
@@ -232,7 +237,7 @@ final class KeyHandleRotateController {
         screen.showToast("Handle rotation cancelled");
     }
 
-    boolean handleMouseClick(double mx, double my, int button, int screenWidth, int screenHeight, int topBarH, int bottomBarH) {
+    public boolean handleMouseClick(double mx, double my, int button, int screenWidth, int screenHeight, int topBarH, int bottomBarH) {
         if (!active) {
             return false;
         }
@@ -251,7 +256,7 @@ final class KeyHandleRotateController {
         return true;
     }
 
-    boolean handleScroll(double scrollY) {
+    public boolean handleScroll(double scrollY) {
         if (!active) {
             return false;
         }
@@ -270,7 +275,7 @@ final class KeyHandleRotateController {
         return true;
     }
 
-    boolean handleKeyPressed(int keyCode, TrackGraphSession session, int screenWidth, int screenHeight, int topBarH, int bottomBarH) {
+    public boolean handleKeyPressed(int keyCode, TrackGraphSession session, int screenWidth, int screenHeight, int topBarH, int bottomBarH) {
         if (!active) {
             return false;
         }
@@ -289,7 +294,7 @@ final class KeyHandleRotateController {
         return true;
     }
 
-    void renderDial(GuiGraphics gg, Font font, TrackGraphSession session, TrackSnapEngine.HandleGuideSnap activeHandleSnap) {
+    public void renderDial(GuiGraphics gg, Font font, TrackGraphSession session, TrackSnapEngine.HandleGuideSnap activeHandleSnap) {
         if (!active) {
             return;
         }

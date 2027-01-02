@@ -1,4 +1,4 @@
-package irstudio.core.editor.map;
+package irstudio.core.editor.map.math;
 
 import irstudio.core.adapters.math.IMathAdapter;
 import irstudio.core.adapters.math.IVec3d;
@@ -12,12 +12,12 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-final class MapGeometryCache {
-    static final int COLOR_EDGE_STRAIGHT = 0xFFF2F6FA;
-    static final int COLOR_EDGE_CUSTOM = 0xFF3CE0FF;
-    static final int COLOR_EDGE_SWITCH = 0xFFFF55DC;
+public final class MapGeometryCache {
+    public static final int COLOR_EDGE_STRAIGHT = 0xFFF2F6FA;
+    public static final int COLOR_EDGE_CUSTOM = 0xFF3CE0FF;
+    public static final int COLOR_EDGE_SWITCH = 0xFFFF55DC;
 
-    record CachedEdge(
+    public record CachedEdge(
             TrackEdge edge,
             List<IVec3d> pts,
             List<IVec3d> leftRail,
@@ -38,20 +38,20 @@ final class MapGeometryCache {
     private final List<CachedEdge> cachedEdges = new ArrayList<>();
     private final List<IVec3d> cachedCrossings = new ArrayList<>();
 
-    MapGeometryCache(IMathAdapter math, TrackCurveMath curveMath) {
+    public MapGeometryCache(IMathAdapter math, TrackCurveMath curveMath) {
         this.math = math;
         this.curveMath = curveMath;
     }
 
-    List<CachedEdge> edges() {
+    public List<CachedEdge> edges() {
         return cachedEdges;
     }
 
-    List<IVec3d> crossings() {
+    public List<IVec3d> crossings() {
         return cachedCrossings;
     }
 
-    void ensure(TrackGraphSession session, double gauge) {
+    public void ensure(TrackGraphSession session, double gauge) {
         long ver = session.getGeometryVersion();
         if (ver == cachedGeomVersion && Math.abs(gauge - cachedGauge) < 1e-6) {
             return;
@@ -178,7 +178,7 @@ final class MapGeometryCache {
         }
     }
 
-    List<IVec3d> getEdgePointsOrdered(TrackGraphSession session, int fromId, int toId) {
+    public List<IVec3d> getEdgePointsOrdered(TrackGraphSession session, int fromId, int toId) {
         for (CachedEdge ce : cachedEdges) {
             if (ce.edge().nodeAId == fromId && ce.edge().nodeBId == toId) {
                 return ce.pts();
@@ -199,7 +199,7 @@ final class MapGeometryCache {
         return Collections.emptyList();
     }
 
-    double[] computeGraphBounds(TrackGraphSession session, double gauge) {
+    public double[] computeGraphBounds(TrackGraphSession session, double gauge) {
         ensure(session, gauge);
         double minX = Double.POSITIVE_INFINITY, maxX = Double.NEGATIVE_INFINITY;
         double minZ = Double.POSITIVE_INFINITY, maxZ = Double.NEGATIVE_INFINITY;

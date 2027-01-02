@@ -1,5 +1,33 @@
 package irstudio.core.editor.map;
 
+import irstudio.core.editor.map.ui.BottomToolBarUi;
+import irstudio.core.editor.map.elevation.ElevationProfileController;
+import irstudio.core.editor.map.elevation.ElevationProfileModel;
+import irstudio.core.editor.map.elevation.ElevationProfileRenderer;
+import irstudio.core.editor.map.elevation.ElevationWarningAnalyzer;
+import irstudio.core.editor.map.elevation.ElevationWarningScreen;
+import irstudio.core.editor.map.ui.GuideInspectorUi;
+import irstudio.core.editor.map.math.GuideSnapEngine;
+import irstudio.core.editor.map.tool.KeyHandleRotateController;
+import irstudio.core.editor.map.render.MapDraw2D;
+import irstudio.core.editor.map.math.MapGeometryCache;
+import irstudio.core.editor.map.tool.MapKeyboardController;
+import irstudio.core.editor.map.render.MeasureGuideRenderer;
+import irstudio.core.editor.map.ui.MultiNodeInspectorUi;
+import irstudio.core.editor.map.render.NodeSelectionRenderer;
+import irstudio.core.editor.map.tool.PenToolController;
+import irstudio.core.editor.map.ui.PresetsPopoverUi;
+import irstudio.core.editor.map.tool.SelectToolController;
+import irstudio.core.editor.map.ui.SingleNodeInspectorUi;
+import irstudio.core.editor.map.render.SnapOverlayRenderer;
+import irstudio.core.editor.map.tool.SwitchAndGuideToolController;
+import irstudio.core.editor.map.render.TerrainGridRenderer;
+import irstudio.core.editor.map.render.ToolHoverRenderer;
+import irstudio.core.editor.map.ui.TopMenuBarUi;
+import irstudio.core.editor.map.math.TrackCurveMath;
+import irstudio.core.editor.map.render.TrackLayerRenderer;
+import irstudio.core.editor.map.math.TrackSnapEngine;
+
 import cam72cam.mod.MinecraftClient;
 import cam72cam.mod.text.PlayerMessage;
 import irstudio.core.adapters.math.IMathAdapter;
@@ -31,7 +59,7 @@ import java.util.Objects;
  * - [S] Switch / Split: click straight edges for switches, click curves to split smoothly
  */
 public class TrackMapScreen extends Screen {
-    enum ToolMode {
+    public enum ToolMode {
         SELECT,
         PEN,
         SWITCH,
@@ -39,7 +67,7 @@ public class TrackMapScreen extends Screen {
         PROTRACTOR
     }
 
-    enum TopMenu {
+    public enum TopMenu {
         NONE,
         EDIT,
         VIEW,
@@ -47,7 +75,7 @@ public class TrackMapScreen extends Screen {
         TRACK
     }
 
-    enum PenMode {
+    public enum PenMode {
         STRAIGHT("Line"),
         ARC("Arc"),
         CURVE("Curve"),
@@ -60,22 +88,22 @@ public class TrackMapScreen extends Screen {
         }
     }
 
-    enum AngleMode {
+    public enum AngleMode {
         CENTER,
         EDGE_ARC
     }
 
     private final MapCamera camera = new MapCamera(Minecraft.getInstance().gameDirectory);
-    static final int TOP_BAR_H = 26;
+    public static final int TOP_BAR_H = 26;
     private static final int BOTTOM_BAR_H = 26;
     private static final int RULER_SIZE = 12;
     private static final double[] GRID_STEPS = {1.0, 0.5, 4.0, 8.0, 16.0, 0.0};
 
     private static final int COLOR_BG = 0xFF1F262E;
 
-    ToolMode toolMode = ToolMode.SELECT;
-    PenMode penMode = PenMode.STRAIGHT;
-    AngleMode angleMode = AngleMode.CENTER;
+    public ToolMode toolMode = ToolMode.SELECT;
+    public PenMode penMode = PenMode.STRAIGHT;
+    public AngleMode angleMode = AngleMode.CENTER;
 
     private enum ElevationMode {
         SURFACE, // Free-flowing: every new/dragged node follows local ground surface Y
@@ -133,9 +161,9 @@ public class TrackMapScreen extends Screen {
     private final MapKeyboardController keyboardController;
     private final TopMenuBarUi topMenuBarUi;
     private final BottomToolBarUi bottomToolBarUi;
-    final SelectToolController selectTool;
-    final PenToolController penTool;
-    final SwitchAndGuideToolController guideTool;
+    public final SelectToolController selectTool;
+    public final PenToolController penTool;
+    public final SwitchAndGuideToolController guideTool;
     private final ToolHoverRenderer toolHoverRenderer;
 
     public TrackMapScreen(IMathAdapter math) {
@@ -176,46 +204,46 @@ public class TrackMapScreen extends Screen {
         MapRegionCache.get().markLoadedChunksForRefresh();
     }
 
-    void togglePresets() {
+    public void togglePresets() {
         setPresetsOpen(!presetsUi.isOpen());
     }
 
-    void closePresetsIfOpen() {
+    public void closePresetsIfOpen() {
         if (presetsUi.isOpen()) {
             presetsUi.setOpen(false);
         }
     }
 
-    void clearPendingRulerStart() {
+    public void clearPendingRulerStart() {
         guideTool.clearPendingRuler();
     }
 
-    void clearPendingProtractors() {
+    public void clearPendingProtractors() {
         guideTool.clearPendingProtractors();
     }
 
-    void toggleDimensions() {
+    public void toggleDimensions() {
         showDimensions = !showDimensions;
     }
 
-    void setLastMousePos(double x, double y) {
+    public void setLastMousePos(double x, double y) {
         this.lastMouseX = x;
         this.lastMouseY = y;
     }
 
-    void setSpaceHeld(boolean held) {
+    public void setSpaceHeld(boolean held) {
         this.spaceHeld = held;
     }
 
-    boolean isPenTool() {
+    public boolean isPenTool() {
         return toolMode == ToolMode.PEN;
     }
 
-    boolean isProtractorTool() {
+    public boolean isProtractorTool() {
         return toolMode == ToolMode.PROTRACTOR;
     }
 
-    void onKeyRotateStarted() {
+    public void onKeyRotateStarted() {
         unfocusAllInputs();
         selectTool.clearHandleDrag();
         this.activeHandleSnap = null;
@@ -223,20 +251,20 @@ public class TrackMapScreen extends Screen {
         this.activeHandleLen = 0.0;
     }
 
-    void onKeyRotateEnded() {
+    public void onKeyRotateEnded() {
         this.activeHandleSnap = null;
         this.activeHandleOrigin = null;
         this.activeHandleLen = 0.0;
         singleInspUi.invalidateY();
     }
 
-    void setActiveHandleFeedback(TrackSnapEngine.HandleGuideSnap snap, IVec3d origin, double len) {
+    public void setActiveHandleFeedback(TrackSnapEngine.HandleGuideSnap snap, IVec3d origin, double len) {
         this.activeHandleSnap = snap;
         this.activeHandleOrigin = origin;
         this.activeHandleLen = len;
     }
 
-    void startPan(double mx, double my, int button) {
+    public void startPan(double mx, double my, int button) {
         this.isPanning = true;
         this.panButton = button;
         this.panMoved = false;
@@ -246,11 +274,11 @@ public class TrackMapScreen extends Screen {
         this.panLastZ = my;
     }
 
-    void startKeyRotate(TrackGraphSession session) {
+    public void startKeyRotate(TrackGraphSession session) {
         keyRotateController.start(session, this.width, this.height, TOP_BAR_H, BOTTOM_BAR_H, this.lastMouseX, this.lastMouseY);
     }
 
-    void handleEscape(TrackGraphSession session) {
+    public void handleEscape(TrackGraphSession session) {
         if (selectTool.cancelScaleDragIfActive(session)) {
             return;
         } else if (penTool.handleEscape()) {
@@ -272,23 +300,23 @@ public class TrackMapScreen extends Screen {
         }
     }
 
-    <T extends GuiEventListener & Renderable & NarratableEntry> T addUiWidget(T widget) {
+    public <T extends GuiEventListener & Renderable & NarratableEntry> T addUiWidget(T widget) {
         return addRenderableWidget(widget);
     }
 
-    MapCamera camera() {
+    public MapCamera camera() {
         return camera;
     }
 
-    double gridStep() {
+    public double gridStep() {
         return gridStep;
     }
 
-    void setSelectTool() {
+    public void setSelectTool() {
         setToolMode(ToolMode.SELECT);
     }
 
-    void onPresetsToggled(boolean open) {
+    public void onPresetsToggled(boolean open) {
         if (open && topMenuBarUi.openMenu() != TopMenu.NONE) {
             setOpenTopMenu(TopMenu.NONE);
         }
@@ -297,18 +325,18 @@ public class TrackMapScreen extends Screen {
         syncAngleModeWidgets();
     }
 
-    void onFixedYEdited(double clamped) {
+    public void onFixedYEdited(double clamped) {
         if (elevationMode == ElevationMode.FIXED) {
             fixedTrackY = clamped;
             topMenuBarUi.setElevationLabel(elevationModeLabel());
         }
     }
 
-    void invalidateSingleInspectorY() {
+    public void invalidateSingleInspectorY() {
         singleInspUi.invalidateY();
     }
 
-    void invalidateMultiInspectorY() {
+    public void invalidateMultiInspectorY() {
         multiInspUi.invalidateY();
     }
 
@@ -326,14 +354,14 @@ public class TrackMapScreen extends Screen {
         return camera.orientationLabel();
     }
 
-    void centerOnPlayer() {
+    public void centerOnPlayer() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
             camera.setCenter(mc.player.getX(), mc.player.getZ());
         }
     }
 
-    IVec3d screenDeltaToWorld(double screenDx, double screenDz) {
+    public IVec3d screenDeltaToWorld(double screenDx, double screenDz) {
         return switch (camera.quarterTurns()) {
             case 1 -> math.vec3d(-screenDz, 0.0, screenDx);
             case 2 -> math.vec3d(-screenDx, 0.0, -screenDz);
@@ -342,7 +370,7 @@ public class TrackMapScreen extends Screen {
         };
     }
 
-    void resetPendingGuidePlacement() {
+    public void resetPendingGuidePlacement() {
         guideTool.resetPendingPlacement();
     }
 
@@ -350,7 +378,7 @@ public class TrackMapScreen extends Screen {
         return toolMode == ToolMode.PROTRACTOR && !presetsUi.isOpen();
     }
 
-    void setAngleMode(AngleMode mode) {
+    public void setAngleMode(AngleMode mode) {
         this.angleMode = mode;
         resetPendingGuidePlacement();
         syncAngleModeWidgets();
@@ -367,7 +395,7 @@ public class TrackMapScreen extends Screen {
         return toolMode == ToolMode.PEN && !presetsUi.isOpen();
     }
 
-    void setPenMode(PenMode mode) {
+    public void setPenMode(PenMode mode) {
         this.penMode = mode;
         penTool.resetDrawingState();
         syncPenModeWidgets();
@@ -380,20 +408,20 @@ public class TrackMapScreen extends Screen {
         showToast(hint);
     }
 
-    void cyclePenMode() {
+    public void cyclePenMode() {
         PenMode[] vals = PenMode.values();
         setPenMode(vals[(penMode.ordinal() + 1) % vals.length]);
     }
 
-    void togglePenSingleStructure() {
+    public void togglePenSingleStructure() {
         penTool.toggleSingleStructure();
     }
 
-    void syncPenModeWidgets() {
+    public void syncPenModeWidgets() {
         bottomToolBarUi.syncPenModeWidgets(isPenBarVisible(), penMode, penTool.penSingleStructure);
     }
 
-    void setToolMode(ToolMode mode) {
+    public void setToolMode(ToolMode mode) {
         this.toolMode = mode;
         if (keyRotateController.isActive()) {
             keyRotateController.confirm(this.width, this.height, TOP_BAR_H, BOTTOM_BAR_H);
@@ -416,12 +444,12 @@ public class TrackMapScreen extends Screen {
         syncAngleModeWidgets();
     }
 
-    void showToast(String msg) {
+    public void showToast(String msg) {
         this.toastText = msg;
         this.toastExpireMs = System.currentTimeMillis() + 2500L;
     }
 
-    void copySelectionWithToast() {
+    public void copySelectionWithToast() {
         int n = TrackGraphSession.get().copySelected();
         if (n > 0) {
             showToast("Copied " + n + " node(s) — Ctrl+V to paste");
@@ -430,7 +458,7 @@ public class TrackMapScreen extends Screen {
         }
     }
 
-    void pasteClipboardAt(boolean atCursor) {
+    public void pasteClipboardAt(boolean atCursor) {
         TrackGraphSession session = TrackGraphSession.get();
         double tx;
         double tz;
@@ -452,7 +480,7 @@ public class TrackMapScreen extends Screen {
         }
     }
 
-    void duplicateSelectionWithToast() {
+    public void duplicateSelectionWithToast() {
         TrackGraphSession session = TrackGraphSession.get();
         IVec3d off = screenDeltaToWorld(4.0, 0.0);
         TrackGraphSession.PasteResult res = session.duplicateSelected(off.x(), off.z());
@@ -510,7 +538,7 @@ public class TrackMapScreen extends Screen {
         topMenuBarUi.initDropdowns(this.width, TOP_BAR_H);
     }
 
-    void cycleMapViewMode() {
+    public void cycleMapViewMode() {
         MapRegionCache.MapViewMode next = MapRegionCache.get().cycleViewMode();
         topMenuBarUi.setMapModeLabel("Map: " + next.label);
         String hint = switch (next) {
@@ -535,7 +563,7 @@ public class TrackMapScreen extends Screen {
         return (int) Math.floor(sampleSurfaceTrackY(camera.centerX(), camera.centerZ()));
     }
 
-    void cycleGridStep() {
+    public void cycleGridStep() {
         gridStepIndex = (gridStepIndex + 1) % GRID_STEPS.length;
         gridStep = GRID_STEPS[gridStepIndex];
         topMenuBarUi.setGridLabel(gridLabel());
@@ -551,7 +579,7 @@ public class TrackMapScreen extends Screen {
         return Double.isFinite(fixedTrackY) ? fixedTrackY : sampleSurfaceTrackY(camera.centerX(), camera.centerZ());
     }
 
-    String elevationModeLabel() {
+    public String elevationModeLabel() {
         return switch (elevationMode) {
             case SURFACE -> "Elevation: Surface";
             case CHAIN -> "Elevation: Chain";
@@ -567,7 +595,7 @@ public class TrackMapScreen extends Screen {
         };
     }
 
-    String gradeLabel() {
+    public String gradeLabel() {
         return switch (TrackGraphSession.get().getGradeMode()) {
             case OFF -> "Grading: OFF";
             case SLOPE_1_1 -> "Grading: 1:1";
@@ -575,14 +603,14 @@ public class TrackMapScreen extends Screen {
         };
     }
 
-    String uiScaleMenuLabel() {
+    public String uiScaleMenuLabel() {
         if (StudioGuiScale.getMode() == 0) {
             return "GUI Scale: Auto";
         }
         return "GUI Scale: " + StudioGuiScale.resolveEffectiveScale(Minecraft.getInstance()) + "x";
     }
 
-    void cycleStudioGuiScale() {
+    public void cycleStudioGuiScale() {
         Minecraft mc = Minecraft.getInstance();
         double oldScale = mc.getWindow().getGuiScale();
         StudioGuiScale.cycleMode(mc);
@@ -594,7 +622,7 @@ public class TrackMapScreen extends Screen {
         showToast(StudioGuiScale.toastLabel(mc));
     }
 
-    void cycleElevationMode() {
+    public void cycleElevationMode() {
         TrackGraphSession session = TrackGraphSession.get();
         elevationMode = switch (elevationMode) {
             case SURFACE -> ElevationMode.CHAIN;
@@ -618,7 +646,7 @@ public class TrackMapScreen extends Screen {
         showToast(hint);
     }
 
-    void lockFixedYAt(double targetY, boolean alsoLevelAll) {
+    public void lockFixedYAt(double targetY, boolean alsoLevelAll) {
         double clamped = Math.max(-64.0, Math.min(320.0, targetY));
         fixedTrackY = clamped;
         elevationMode = ElevationMode.FIXED;
@@ -633,7 +661,7 @@ public class TrackMapScreen extends Screen {
                 : String.format("Locked elevation at Y %.1f", clamped));
     }
 
-    void snapSelectedToGround() {
+    public void snapSelectedToGround() {
         TrackGraphSession session = TrackGraphSession.get();
         boolean ok = session.snapSelectedNodesToGround(this::sampleSurfaceTrackY);
         if (ok) {
@@ -648,7 +676,7 @@ public class TrackMapScreen extends Screen {
         }
     }
 
-    void snapAllToSurface() {
+    public void snapAllToSurface() {
         boolean ok = TrackGraphSession.get().snapAllNodesToGround(this::sampleSurfaceTrackY);
         if (ok) {
             singleInspUi.invalidateY();
@@ -672,7 +700,7 @@ public class TrackMapScreen extends Screen {
         return guideInspUi.isVisible(presetsUi.isOpen());
     }
 
-    void syncInspectorWidgets(TrackGraphSession session) {
+    public void syncInspectorWidgets(TrackGraphSession session) {
         boolean multi = session.hasMultiSelection();
         TrackNode sel = session.getNode(session.getSelectedNodeId());
         boolean single = !multi && sel != null && !topMenuOverlapsLeftInspector();
@@ -681,18 +709,18 @@ public class TrackMapScreen extends Screen {
         multiInspUi.sync(session, multi);
     }
 
-    String dimsLabel() {
+    public String dimsLabel() {
         return showDimensions ? "Dimensions: ON" : "Dimensions: OFF";
     }
 
-    double resolvePresetY(double cx, double cz) {
+    public double resolvePresetY(double cx, double cz) {
         if (elevationMode == ElevationMode.FIXED) {
             return getEffectiveFixedY();
         }
         return sampleSurfaceTrackY(cx, cz);
     }
 
-    String gridLabel() {
+    public String gridLabel() {
         if (gridStep <= 0.0) {
             return "Grid: OFF";
         }
@@ -702,7 +730,7 @@ public class TrackMapScreen extends Screen {
         return String.format("Grid: %.0fm", gridStep);
     }
 
-    void fitViewToGraph() {
+    public void fitViewToGraph() {
         TrackGraphSession session = TrackGraphSession.get();
         double gauge = session.getBaseSettings().gauge.value();
         double[] bounds = geomCache.computeGraphBounds(session, gauge);
@@ -1123,12 +1151,12 @@ public class TrackMapScreen extends Screen {
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
-    void straightenSelectedWithToast() {
+    public void straightenSelectedWithToast() {
         TrackGraphSession.StraightenResult res = TrackGraphSession.get().straightenSelectedPath();
         showToast(res.message());
     }
 
-    void commitAndClose() {
+    public void commitAndClose() {
         TrackGraphSession session = TrackGraphSession.get();
         if (session.getEdgeCount() == 0 || session.isCommitInFlight()) {
             return;
@@ -1158,7 +1186,7 @@ public class TrackMapScreen extends Screen {
         super.onClose();
     }
 
-    void executeCommitAndClose() {
+    public void executeCommitAndClose() {
         TrackGraphSession session = TrackGraphSession.get();
         if (session.getEdgeCount() == 0 || session.isCommitInFlight()) {
             StudioGuiScale.restoreVanillaScale(Minecraft.getInstance());
@@ -1175,7 +1203,7 @@ public class TrackMapScreen extends Screen {
         }
     }
 
-    void levelAllAndReturn(double targetY) {
+    public void levelAllAndReturn(double targetY) {
         TrackGraphSession.get().setAllNodesY(targetY);
         singleInspUi.invalidateY();
         multiInspUi.invalidateY();
@@ -1183,7 +1211,7 @@ public class TrackMapScreen extends Screen {
         Minecraft.getInstance().setScreen(this);
     }
 
-    double resolvePlacementY(double wx, double wz, TrackGraphSession session) {
+    public double resolvePlacementY(double wx, double wz, TrackGraphSession session) {
         return switch (elevationMode) {
             case FIXED -> getEffectiveFixedY();
             case CHAIN -> {
@@ -1194,7 +1222,7 @@ public class TrackMapScreen extends Screen {
         };
     }
 
-    double resolveNodeDragY(TrackNode node, double rawWX, double rawWZ) {
+    public double resolveNodeDragY(TrackNode node, double rawWX, double rawWZ) {
         return switch (elevationMode) {
             case FIXED -> getEffectiveFixedY();
             case CHAIN -> node.pos.y();
@@ -1202,7 +1230,7 @@ public class TrackMapScreen extends Screen {
         };
     }
 
-    double snap(double value) {
+    public double snap(double value) {
         return TrackSnapEngine.snap(value, gridStep);
     }
 
