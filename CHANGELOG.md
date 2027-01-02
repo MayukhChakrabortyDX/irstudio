@@ -8,6 +8,11 @@ All notable changes to **IR Track Studio** will be documented in this file.
 - **Minecraft 1.16.5 Forge Adapter** (`adapters/forge/1.16.5/`): Full Java 8 Forge 36.2.42 adapter reusing `platform/irstudio/core` with native Sponge Mixin support, Official Mojang Mappings, batched `MatrixStack`/`Tessellator` rendering, nested OpenGL scissor stack, `EditBox` hint overlays, and byte-measured UMC packet batching.
 - **CI & Release Workflows**: Added `build-1-16-5-forge` (Temurin JDK 8 + JDK 17) to `.github/workflows/build.yml` and `.github/workflows/release.yml`, and added 1.16.5 Forge requirements to release notes.
 
+## [0.1.4] - 2027-01-02
+
+### Added
+- **Minecraft 1.12.2 Forge Support** (`adapters/forge/1.12.2/`): Added full Minecraft 1.12.2 Forge (`14.23.5.2860`) adapter with MixinBooter support, reusing the shared `platform/irstudio/core` codebase (no additional gameplay features).
+
 ## [0.1.3] - 2026-12-31
 
 - **Improved the snapping and rotation mechanism**
