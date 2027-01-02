@@ -1,0 +1,126 @@
+name: Build (Forced - No Cache)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-1-21-1-neoforge:
+    name: Build (1.21.1 NeoForge 21.1.216)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: adapters/neoforge/1.21.1
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle (no cache)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+
+      - name: Build mod JAR (forced, no cache)
+        run: |
+          chmod +x gradlew
+          ./gradlew clean build --no-build-cache --refresh-dependencies
+
+      - name: Upload built JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: IRTrackStudio-1.21.1-neoforge-jar
+          path: |
+            adapters/neoforge/1.21.1/build/libs/*.jar
+            !adapters/neoforge/1.21.1/build/libs/*-sources.jar
+
+  build-1-12-2-forge:
+    name: Build (1.12.2 Forge 14.23.5.2860)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: adapters/forge/1.12.2
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 8
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle (no cache)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+
+      - name: Build mod JAR (forced, no cache)
+        run: |
+          chmod +x gradlew
+          ./gradlew clean build --no-build-cache --refresh-dependencies
+
+      - name: Upload built JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: IRTrackStudio-1.12.2-forge-jar
+          path: |
+            adapters/forge/1.12.2/build/libs/*.jar
+            !adapters/forge/1.12.2/build/libs/*-dev.jar
+            !adapters/forge/1.12.2/build/libs/*-sources.jar
+
+  build-1-16-5-forge:
+    name: Build (1.16.5 Forge 36.2.42)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: adapters/forge/1.16.5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 8
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle (no cache)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+
+      - name: Build mod JAR (forced, no cache)
+        run: |
+          chmod +x gradlew
+          ./gradlew clean build --no-build-cache --refresh-dependencies
+
+      - name: Upload built JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: IRTrackStudio-1.16.5-forge-jar
+          path: |
+            adapters/forge/1.16.5/build/libs/*.jar
+            !adapters/forge/1.16.5/build/libs/*-sources.jar
