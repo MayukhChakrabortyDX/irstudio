@@ -1,0 +1,88 @@
+plugins {
+    id 'java-library'
+    id 'com.gtnewhorizons.retrofuturagradle' version '1.4.9'
+}
+
+version = "${minecraft_version}-forge-${mod_version}"
+group = mod_group
+base.archivesName = 'IRTrackStudio'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(8)
+    }
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+sourceSets.main.java.srcDir '../../../platform'
+
+minecraft {
+    mcVersion = minecraft_version
+    mcpMappingChannel = mcp_channel
+    mcpMappingVersion = mcp_version
+    extraRunJvmArguments.addAll([
+        '-Dmixin.debug.export=true',
+        '-Dmixin.checks.interfaces=true'
+    ])
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'CleanroomMC Maven'
+        url = 'https://maven.cleanroommc.com'
+    }
+    maven {
+        name = 'TeamOpenIndustry Maven'
+        url = 'https://teamopenindustry.cc/maven'
+    }
+    maven {
+        name = 'GTNH Maven'
+        url = 'https://nexus.gtnewhorizons.com/repository/public/'
+    }
+}
+
+dependencies {
+    String mixinBooter = modUtils.enableMixins("zone.rong:mixinbooter:${mixinbooter_version}", "irtrackstudio.refmap.json")
+    api(mixinBooter) {
+        transitive = false
+    }
+    annotationProcessor("org.ow2.asm:asm-debug-all:5.2")
+    annotationProcessor("com.google.guava:guava:32.1.2-jre")
+    annotationProcessor("com.google.code.gson:gson:2.8.9")
+    annotationProcessor(mixinBooter) {
+        transitive = false
+    }
+
+    implementation rfg.deobf("cam72cam.universalmodcore:UniversalModCore:${umc_version}")
+    implementation rfg.deobf("trackapi:TrackAPI:${trackapi_version}")
+    implementation rfg.deobf("cam72cam.immersiverailroading:ImmersiveRailroading:${ir_version}")
+}
+
+processResources {
+    inputs.property 'version', mod_version
+    inputs.property 'mcversion', minecraft_version
+
+    filesMatching('mcmod.info') {
+        expand 'version': mod_version, 'mcversion': minecraft_version
+    }
+}
+
+jar {
+    manifest {
+        attributes([
+            "Specification-Title"     : mod_id,
+            "Specification-Vendor"    : "IRTrackStudio",
+            "Specification-Version"   : "1",
+            "Implementation-Title"    : project.name,
+            "Implementation-Version"  : mod_version,
+            "Implementation-Vendor"   : "IRTrackStudio",
+            "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+        ])
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "modid": "irtrackstudio",
+    "name": "IR Track Studio",
+    "description": "2D CAD track-planning and junction-building studio for Immersive Railroading — featuring vector curves, stub-free switches, interactive height-map editing, measurement guides, and cut-and-fill terrain grading.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "url": "",
+    "updateUrl": "",
+    "authorList": ["IRTrackStudio"],
+    "credits": "",
+    "logoFile": "logo.png",
+    "screenshots": [],
+    "useDependencyInformation": true,
+    "requiredMods": ["universalmodcore", "trackapi", "immersiverailroading"],
+    "dependencies": ["universalmodcore", "trackapi", "immersiverailroading"]
+  }
+]

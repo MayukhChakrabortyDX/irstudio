@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.irtrackstudio.mixin",
+  "refmap": "irtrackstudio.refmap.json",
+  "compatibilityLevel": "JAVA_8",
+  "mixins": [
+    "RailInfoMixin",
+    "BuilderIteratorMixin",
+    "BuilderSwitchMixin",
+    "TileRailBaseMixin"
+  ],
+  "client": [
+    "RailBaseModelMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
