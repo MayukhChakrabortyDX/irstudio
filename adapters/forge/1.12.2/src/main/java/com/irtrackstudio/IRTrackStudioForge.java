@@ -14,7 +14,7 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
 @Mod(
         modid = IRTrackStudioMod.MODID,
         name = "IR Track Studio",
-        version = "0.1.3",
+        useMetadata = true,
         dependencies = "required-after:universalmodcore@[1.3,);required-after:trackapi@[1.1,);required-after:immersiverailroading@[1.11,);required-after:mixinbooter"
 )
 public class IRTrackStudioForge {

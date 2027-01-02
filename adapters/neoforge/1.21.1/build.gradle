@@ -14,6 +14,8 @@ apply plugin: 'net.neoforged.gradle.userdev'
 apply plugin: 'net.neoforged.gradle.common'
 apply plugin: 'eclipse'
 
+apply from: '../../../project.groovy'
+
 version = "${minecraft_version}-neoforge-${mod_version}"
 group = mod_group
 base.archivesName = 'IRTrackStudio'

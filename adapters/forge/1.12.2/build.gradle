@@ -3,6 +3,8 @@ plugins {
     id 'com.gtnewhorizons.retrofuturagradle' version '1.4.9'
 }
 
+apply from: '../../../project.groovy'
+
 version = "${minecraft_version}-forge-${mod_version}"
 group = mod_group
 base.archivesName = 'IRTrackStudio'

@@ -28,26 +28,15 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           TAG_VERSION="${TAG#v}"
-          MOD_VERSION="$(grep -E '^mod_version=' adapters/neoforge/1.21.1/gradle.properties | cut -d'=' -f2- | tr -d '[:space:]\r')"
-          FORGE_MOD_VERSION="$(grep -E '^mod_version=' adapters/forge/1.12.2/gradle.properties | cut -d'=' -f2- | tr -d '[:space:]\r')"
+          MOD_VERSION="$(sed -nE "s/^[[:space:]]*mod_version[[:space:]]*=[[:space:]]*['\"]([^'\"]+)['\"].*/\1/p" project.groovy | head -n1)"
 
           if [ -z "$MOD_VERSION" ]; then
-            echo "::error::Could not read mod_version from adapters/neoforge/1.21.1/gradle.properties"
-            exit 1
-          fi
-
-          if [ -z "$FORGE_MOD_VERSION" ]; then
-            echo "::error::Could not read mod_version from adapters/forge/1.12.2/gradle.properties"
+            echo "::error::Could not read mod_version from project.groovy"
             exit 1
           fi
 
           if [ "$TAG_VERSION" != "$MOD_VERSION" ]; then
-            echo "::error::Git tag '$TAG' (version '$TAG_VERSION') does not match adapters/neoforge/1.21.1/gradle.properties mod_version='$MOD_VERSION'"
-            exit 1
-          fi
-
-          if [ "$TAG_VERSION" != "$FORGE_MOD_VERSION" ]; then
-            echo "::error::Git tag '$TAG' (version '$TAG_VERSION') does not match adapters/forge/1.12.2/gradle.properties mod_version='$FORGE_MOD_VERSION'"
+            echo "::error::Git tag '$TAG' (version '$TAG_VERSION') does not match project.groovy mod_version='$MOD_VERSION'"
             exit 1
           fi
 
