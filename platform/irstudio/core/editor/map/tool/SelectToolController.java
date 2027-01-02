@@ -13,6 +13,8 @@ import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -247,7 +249,7 @@ public final class SelectToolController {
                     session.toggleNodeSelection(nearEdge.nodeAId);
                     session.toggleNodeSelection(nearEdge.nodeBId);
                 } else {
-                    session.addSelectedNodeIds(List.of(nearEdge.nodeAId, nearEdge.nodeBId));
+                    session.addSelectedNodeIds(Collections.unmodifiableList(Arrays.asList(nearEdge.nodeAId, nearEdge.nodeBId)));
                 }
                 return true;
             }
@@ -264,7 +266,7 @@ public final class SelectToolController {
                     && session.isNodeSelected(nearEdge.nodeAId)
                     && session.isNodeSelected(nearEdge.nodeBId);
             if (!alreadyInMulti) {
-                session.setSelectedNodeIds(List.of(nearEdge.nodeAId, nearEdge.nodeBId));
+                session.setSelectedNodeIds(Collections.unmodifiableList(Arrays.asList(nearEdge.nodeAId, nearEdge.nodeBId)));
             }
             isGroupDragging = true;
             groupDragOriginWorld = math.vec3d(rawWX, 0.0, rawWZ);
@@ -469,7 +471,7 @@ public final class SelectToolController {
                 if (groupDragClickedNodeId != -1 && groupDragHadMulti) {
                     session.setSelectedNodeId(groupDragClickedNodeId);
                 } else if (groupDragClickedEdge != null && groupDragHadMulti) {
-                    session.setSelectedNodeIds(List.of(groupDragClickedEdge.nodeAId, groupDragClickedEdge.nodeBId));
+                    session.setSelectedNodeIds(Collections.unmodifiableList(Arrays.asList(groupDragClickedEdge.nodeAId, groupDragClickedEdge.nodeBId)));
                 } else if (groupDragFromEmptyBox) {
                     session.startNewChain();
                 }

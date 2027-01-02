@@ -1,6 +1,8 @@
 package irstudio.core.graph;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -36,7 +38,7 @@ public final class TrackPresets {
         session.createEdgeRaw(e.id, s.id, k, k, TrackEdge.EdgeKind.CUSTOM, false);
         session.createEdgeRaw(s.id, w.id, k, k, TrackEdge.EdgeKind.CUSTOM, false);
         session.createEdgeRaw(w.id, n.id, k, k, TrackEdge.EdgeKind.CUSTOM, false);
-        session.setSelectedNodeIds(List.of(n.id, e.id, s.id, w.id));
+        session.setSelectedNodeIds(Collections.unmodifiableList(Arrays.asList(n.id, e.id, s.id, w.id)));
         return true;
     }
 
@@ -66,7 +68,7 @@ public final class TrackPresets {
         session.createEdgeRaw(e.id, s.id, kz, kx, TrackEdge.EdgeKind.CUSTOM, false);
         session.createEdgeRaw(s.id, w.id, kx, kz, TrackEdge.EdgeKind.CUSTOM, false);
         session.createEdgeRaw(w.id, n.id, kz, kx, TrackEdge.EdgeKind.CUSTOM, false);
-        session.setSelectedNodeIds(List.of(n.id, e.id, s.id, w.id));
+        session.setSelectedNodeIds(Collections.unmodifiableList(Arrays.asList(n.id, e.id, s.id, w.id)));
         return true;
     }
 
@@ -99,7 +101,7 @@ public final class TrackPresets {
         end.yawManuallySet = true;
 
         session.createEdgeRaw(start.id, end.id, h, h, TrackEdge.EdgeKind.CUSTOM, false);
-        session.setSelectedNodeIds(List.of(start.id, end.id));
+        session.setSelectedNodeIds(Collections.unmodifiableList(Arrays.asList(start.id, end.id)));
         return true;
     }
 
@@ -134,7 +136,7 @@ public final class TrackPresets {
 
         // Dual-switch diagonal crossover (SW1 -> SW2)
         session.createEdgeRaw(sw1.id, sw2.id, 0, 0, TrackEdge.EdgeKind.SWITCH_DIVERGING, false);
-        session.setSelectedNodeIds(List.of(a1.id, sw1.id, b1.id, a2.id, sw2.id, b2.id));
+        session.setSelectedNodeIds(Collections.unmodifiableList(Arrays.asList(a1.id, sw1.id, b1.id, a2.id, sw2.id, b2.id)));
         return true;
     }
 
@@ -174,7 +176,7 @@ public final class TrackPresets {
         // Two opposing diagonal dual-switch crossovers forming the scissors X
         session.createEdgeRaw(sw1.id, sw4.id, 0, 0, TrackEdge.EdgeKind.SWITCH_DIVERGING, false);
         session.createEdgeRaw(sw3.id, sw2.id, 0, 0, TrackEdge.EdgeKind.SWITCH_DIVERGING, false);
-        session.setSelectedNodeIds(List.of(a1.id, sw1.id, sw2.id, b1.id, a2.id, sw3.id, sw4.id, b2.id));
+        session.setSelectedNodeIds(Collections.unmodifiableList(Arrays.asList(a1.id, sw1.id, sw2.id, b1.id, a2.id, sw3.id, sw4.id, b2.id)));
         return true;
     }
 
@@ -205,7 +207,7 @@ public final class TrackPresets {
         session.createEdgeRaw(ns1a.id, ns1b.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, false);
         session.createEdgeRaw(ns2a.id, ns2b.id, 0, 0, TrackEdge.EdgeKind.STRAIGHT, false);
 
-        session.setSelectedNodeIds(List.of(ew1a.id, ew1b.id, ew2a.id, ew2b.id, ns1a.id, ns1b.id, ns2a.id, ns2b.id));
+        session.setSelectedNodeIds(Collections.unmodifiableList(Arrays.asList(ew1a.id, ew1b.id, ew2a.id, ew2b.id, ns1a.id, ns1b.id, ns2a.id, ns2b.id)));
         return true;
     }
 

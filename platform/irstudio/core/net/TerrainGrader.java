@@ -11,6 +11,7 @@ import irstudio.core.graph.CompiledPiece;
 import irstudio.core.graph.TrackGraphSession;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,7 +51,7 @@ public final class TerrainGrader {
 
     public static List<ColumnTask> planColumns(IMathAdapter math, List<CompiledPiece> pieces, TrackGraphSession.GradeMode mode) {
         if (mode == null || mode == TrackGraphSession.GradeMode.OFF || pieces == null || pieces.isEmpty()) {
-            return List.of();
+            return Collections.emptyList();
         }
         Map<Long, MutableCol> columns = new HashMap<>();
         int maxReach = mode.maxSlopeReach;

@@ -14,6 +14,7 @@ import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -102,7 +103,7 @@ public final class ElevationProfileRenderer {
             int lo = Math.min(hoveredEdge.nodeAId, hoveredEdge.nodeBId);
             int hi = Math.max(hoveredEdge.nodeAId, hoveredEdge.nodeBId);
             if (session.getNode(lo) != null && session.getNode(hi) != null) {
-                chainIds = List.of(lo, hi);
+                chainIds = Collections.unmodifiableList(Arrays.asList(lo, hi));
                 interactive = true;
             }
         }

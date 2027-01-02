@@ -8,6 +8,7 @@ import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -87,7 +88,7 @@ public final class MapGeometryCache {
             boolean flatStraight = (edge.kind == TrackEdge.EdgeKind.STRAIGHT)
                     && Math.abs(b.pos.y() - a.pos.y()) < 0.05;
             if (flatStraight) {
-                pts = List.of(a.pos, b.pos);
+                pts = Collections.unmodifiableList(Arrays.asList(a.pos, b.pos));
             } else {
                 IVec3d[] cp = GraphCompiler.computeEdgeControlPoints(session, edge, nodeGrades);
                 if (cp != null) {
@@ -194,7 +195,7 @@ public final class MapGeometryCache {
         TrackNode a = session.getNode(fromId);
         TrackNode b = session.getNode(toId);
         if (a != null && b != null) {
-            return List.of(a.pos, b.pos);
+            return Collections.unmodifiableList(Arrays.asList(a.pos, b.pos));
         }
         return Collections.emptyList();
     }

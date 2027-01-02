@@ -11,6 +11,7 @@ import irstudio.core.adapters.rail.RailSmoothing;
 import irstudio.core.adapters.rail.RailTrackType;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -680,7 +681,7 @@ public final class GraphCompiler {
 
     private static List<CubicGeom> subdivideCubic(IMathAdapter math, CubicGeom g, int segments) {
         if (segments <= 1) {
-            return List.of(g);
+            return Collections.singletonList(g);
         }
         List<CubicGeom> result = new ArrayList<>(segments);
         CubicGeom cur = g;
@@ -740,7 +741,7 @@ public final class GraphCompiler {
         if (edge.kind == TrackEdge.EdgeKind.STRAIGHT) {
             if (dist <= MAX_PIECE_LENGTH) {
                 CompiledPiece single = compilePlainEdge(math, rail, edge, from, to, forward, baseSettings, nodeGrades);
-                return single == null ? java.util.Collections.emptyList() : List.of(single);
+                return single == null ? Collections.emptyList() : Collections.singletonList(single);
             }
             int segments = (int) Math.ceil(dist / MAX_PIECE_LENGTH);
             float yawA = math.toYaw(delta);
@@ -780,7 +781,7 @@ public final class GraphCompiler {
         double arcLen = approximateArcLength(math, g);
         if (arcLen <= MAX_PIECE_LENGTH) {
             CompiledPiece single = compilePlainEdge(math, rail, edge, from, to, forward, baseSettings, nodeGrades);
-            return single == null ? java.util.Collections.emptyList() : List.of(single);
+            return single == null ? Collections.emptyList() : Collections.singletonList(single);
         }
         int segments = (int) Math.ceil(arcLen / MAX_PIECE_LENGTH);
         List<CubicGeom> subs = subdivideCubic(math, g, segments);

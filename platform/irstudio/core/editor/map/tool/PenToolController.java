@@ -13,6 +13,8 @@ import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -161,7 +163,7 @@ public final class PenToolController {
                 int beforeE = session.getEdgeCount();
                 session.connectNodes(startId, near.id);
                 if (penSingleStructure && session.getEdgeCount() > beforeE) {
-                    finishSinglePenStructure(List.of(startId, near.id));
+                    finishSinglePenStructure(Collections.unmodifiableList(Arrays.asList(startId, near.id)));
                 }
             } else {
                 session.setSelectedNodeId(near.id);

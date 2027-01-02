@@ -15,6 +15,8 @@ import irstudio.core.graph.GraphCompiler;
 import irstudio.core.graph.TrackGraphSession;
 import irstudio.core.graph.TrackNode;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 public final class ToolHoverRenderer {
@@ -300,7 +302,7 @@ public final class ToolHoverRenderer {
                         draw2d.drawDimensionPill(gg, font, pm.midPoint(), label, col);
                     }
                 } else {
-                    List<IVec3d> chordPts = List.of(sel.pos, screen.penTool.penArcEndPos);
+                    List<IVec3d> chordPts = Collections.unmodifiableList(Arrays.asList(sel.pos, screen.penTool.penArcEndPos));
                     trackLayerRenderer.drawRealisticTrack(gg, chordPts, COLOR_RUBBER_BAND, gauge, gaugeScale, screenWidth, mapTop, mapBottom, true);
                     if (showDimensions) {
                         IVec3d mid = sel.pos.add(screen.penTool.penArcEndPos).scale(0.5);
@@ -352,7 +354,7 @@ public final class ToolHoverRenderer {
             case STRAIGHT -> {
                 IVec3d target = screen.penTool.computeStraightTarget(sel, rawWX, rawWZ, baseY, session);
                 if (sel.pos.distanceTo(target) >= 1.0) {
-                    List<IVec3d> previewPts = List.of(sel.pos, target);
+                    List<IVec3d> previewPts = Collections.unmodifiableList(Arrays.asList(sel.pos, target));
                     trackLayerRenderer.drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, screenWidth, mapTop, mapBottom, true);
                     if (showDimensions) {
                         TrackCurveMath.CurveMetrics pm = curveMath.computeMetrics(previewPts);
@@ -398,7 +400,7 @@ public final class ToolHoverRenderer {
                     } else {
                         float chordYaw = math.toYaw(hoverWorld.subtract(sel.pos));
                         boolean collinear = GraphCompiler.angleDelta(depYawA, chordYaw) < 1.5f;
-                        List<IVec3d> chordPts = List.of(sel.pos, hoverWorld);
+                        List<IVec3d> chordPts = Collections.unmodifiableList(Arrays.asList(sel.pos, hoverWorld));
                         trackLayerRenderer.drawRealisticTrack(gg, chordPts, collinear ? COLOR_RUBBER_BAND : 0xCCFFAA22, gauge, gaugeScale, screenWidth, mapTop, mapBottom, true);
                         if (showDimensions) {
                             TrackCurveMath.CurveMetrics pm = curveMath.computeMetrics(chordPts);

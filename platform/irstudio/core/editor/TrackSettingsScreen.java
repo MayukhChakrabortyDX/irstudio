@@ -411,7 +411,8 @@ public class TrackSettingsScreen implements IScreen {
                 gg.fill(rx, ry, rx + contentW, ry + ROW_H - 1, 0x22FFFFFF);
             }
 
-            if (obj instanceof IRailDefinition def) {
+            if (obj instanceof IRailDefinition) {
+                IRailDefinition def = (IRailDefinition) obj;
                 String name = (def.name() != null && !def.name().isEmpty()) ? def.name() : def.id();
                 String pack = (def.packName() != null && !def.packName().isEmpty()) ? def.packName() : "";
                 int nameCol = selected ? 0xFFFFFFFF : 0xFFD8E4F0;
@@ -421,7 +422,8 @@ public class TrackSettingsScreen implements IScreen {
                     int pw = this.font.width(shortPack);
                     gg.drawString(this.font, shortPack, rx + contentW - pw - 5, ry + 6, 0xFF7D91A8, false);
                 }
-            } else if (obj instanceof IRailBedItem st) {
+            } else if (obj instanceof IRailBedItem) {
+                IRailBedItem st = (IRailBedItem) obj;
                 if (st.isEmpty()) {
                     gg.drawString(this.font, "∅", rx + 7, ry + 6, 0xFF8899AA, false);
                     gg.drawString(this.font, "None (Air)", rx + 24, ry + 6, selected ? 0xFFFFFFFF : 0xFFD8E4F0, false);
@@ -429,7 +431,8 @@ public class TrackSettingsScreen implements IScreen {
                     rail.renderBedIcon(gg, st, rx + 3, ry + 2);
                     gg.drawString(this.font, shortName(st.displayName(), 28), rx + 24, ry + 6, selected ? 0xFFFFFFFF : 0xFFD8E4F0, false);
                 }
-            } else if (obj instanceof IRailGauge g) {
+            } else if (obj instanceof IRailGauge) {
+                IRailGauge g = (IRailGauge) obj;
                 gg.drawString(this.font, g.name(), rx + 5, ry + 6, selected ? 0xFFFFFFFF : 0xFFD8E4F0, false);
                 String m = String.format("%.3fm", g.value());
                 int mw = this.font.width(m);
@@ -477,14 +480,17 @@ public class TrackSettingsScreen implements IScreen {
     }
 
     private boolean isItemSelected(Object obj, IRailSettings cur) {
-        if (obj instanceof IRailDefinition def) {
+        if (obj instanceof IRailDefinition) {
+            IRailDefinition def = (IRailDefinition) obj;
             return def.id() != null && def.id().equals(cur.trackId());
         }
-        if (obj instanceof IRailBedItem st) {
+        if (obj instanceof IRailBedItem) {
+            IRailBedItem st = (IRailBedItem) obj;
             IRailBedItem active = (activeCategory == Category.RAIL_BED) ? cur.railBed() : cur.railBedFill();
             return st.matches(active);
         }
-        if (obj instanceof IRailGauge g) {
+        if (obj instanceof IRailGauge) {
+            IRailGauge g = (IRailGauge) obj;
             return g.equals(cur.gauge());
         }
         return false;
@@ -534,10 +540,12 @@ public class TrackSettingsScreen implements IScreen {
     private void applySelection(Object obj) {
         TrackGraphSession s = TrackGraphSession.get();
         IRailSettings cur = s.getBaseSettings();
-        if (obj instanceof IRailDefinition def) {
+        if (obj instanceof IRailDefinition) {
+            IRailDefinition def = (IRailDefinition) obj;
             s.setBaseSettings(cur.withTrack(def.id()));
             showToast("Track: " + shortName((def.name() != null && !def.name().isEmpty()) ? def.name() : def.id(), 20));
-        } else if (obj instanceof IRailBedItem st) {
+        } else if (obj instanceof IRailBedItem) {
+            IRailBedItem st = (IRailBedItem) obj;
             if (activeCategory == Category.RAIL_BED) {
                 s.setBaseSettings(cur.withRailBed(st));
                 showToast("Rail Bed: " + (st.isEmpty() ? "None" : st.displayName()));
@@ -545,7 +553,8 @@ public class TrackSettingsScreen implements IScreen {
                 s.setBaseSettings(cur.withRailBedFill(st));
                 showToast("Bed Fill: " + (st.isEmpty() ? "None" : st.displayName()));
             }
-        } else if (obj instanceof IRailGauge g) {
+        } else if (obj instanceof IRailGauge) {
+            IRailGauge g = (IRailGauge) obj;
             s.setBaseSettings(cur.withGauge(g));
             showToast("Gauge: " + g.name());
         }
