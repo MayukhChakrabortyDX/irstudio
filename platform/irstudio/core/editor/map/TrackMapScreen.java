@@ -18,22 +18,12 @@ import irstudio.core.graph.TrackNode;
 import irstudio.core.graph.TrackPresets;
 import irstudio.core.net.CommitGraphPacket;
 import com.mojang.blaze3d.platform.Window;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
-import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayDeque;
@@ -329,6 +319,10 @@ public class TrackMapScreen extends Screen {
     private final ElevationProfileModel profileModel = new ElevationProfileModel();
     private final ElevationProfileRenderer profileRenderer;
     private final ElevationProfileController profileController;
+    private final TerrainGridRenderer terrainGridRenderer;
+    private final TrackLayerRenderer trackLayerRenderer;
+    private final MeasureGuideRenderer measureGuideRenderer;
+    private final SnapOverlayRenderer snapOverlayRenderer;
 
     public TrackMapScreen(IMathAdapter math) {
         this(math, TrackGraphSession.get(), MeasureGuideStore.get());
@@ -346,6 +340,10 @@ public class TrackMapScreen extends Screen {
         this.guideSnap = new GuideSnapEngine(this.math, this.camera, this.trackSnap);
         this.profileRenderer = new ElevationProfileRenderer(this.math, this.camera, this.geomCache, this.profileModel);
         this.profileController = new ElevationProfileController(this.profileModel, this::showToast, this::sampleSurfaceTrackY);
+        this.terrainGridRenderer = new TerrainGridRenderer(this.math, this.camera, this.draw2d);
+        this.trackLayerRenderer = new TrackLayerRenderer(this.math, this.camera, this.draw2d, this.geomCache);
+        this.measureGuideRenderer = new MeasureGuideRenderer(this.math, this.camera, this.draw2d);
+        this.snapOverlayRenderer = new SnapOverlayRenderer(this.math, this.camera, this.draw2d, this.trackSnap);
         this.groupDragLastDelta = this.math.vec3dZero();
         centerOnPlayer();
         MapRegionCache.get().markLoadedChunksForRefresh();
@@ -2501,102 +2499,10 @@ public class TrackMapScreen extends Screen {
         TrackGraphSession session = TrackGraphSession.get();
         int refTrackY = resolveReferenceTrackY(session);
         MapRegionCache regionCache = MapRegionCache.get();
-        regionCache.setReferenceY(refTrackY);
-        regionCache.pumpViewport(viewMinX, viewMaxX, viewMinZ, viewMaxZ, 8);
-
-        int minRX = Math.floorDiv((int) Math.floor(viewMinX), MapRegionCache.REGION_SIZE);
-        int maxRX = Math.floorDiv((int) Math.ceil(viewMaxX), MapRegionCache.REGION_SIZE);
-        int minRZ = Math.floorDiv((int) Math.floor(viewMinZ), MapRegionCache.REGION_SIZE);
-        int maxRZ = Math.floorDiv((int) Math.ceil(viewMaxZ), MapRegionCache.REGION_SIZE);
-
-        gg.flush();
-        Matrix4f mat = gg.pose().last().pose();
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        for (int rz = minRZ; rz <= maxRZ; rz++) {
-            for (int rx = minRX; rx <= maxRX; rx++) {
-                MapRegionCache.RegionTile tile = regionCache.getLoadedTile(rx, rz);
-                if (tile == null || tile.textureId == null) {
-                    continue;
-                }
-                float x00 = (float) worldToScreenX(tile.minX, tile.minZ);
-                float y00 = (float) worldToScreenY(tile.minX, tile.minZ);
-                float x01 = (float) worldToScreenX(tile.minX, tile.minZ + MapRegionCache.REGION_SIZE);
-                float y01 = (float) worldToScreenY(tile.minX, tile.minZ + MapRegionCache.REGION_SIZE);
-                float x11 = (float) worldToScreenX(tile.minX + MapRegionCache.REGION_SIZE, tile.minZ + MapRegionCache.REGION_SIZE);
-                float y11 = (float) worldToScreenY(tile.minX + MapRegionCache.REGION_SIZE, tile.minZ + MapRegionCache.REGION_SIZE);
-                float x10 = (float) worldToScreenX(tile.minX + MapRegionCache.REGION_SIZE, tile.minZ);
-                float y10 = (float) worldToScreenY(tile.minX + MapRegionCache.REGION_SIZE, tile.minZ);
-
-                tile.setSmoothFilter(camera.pixelsPerBlock() < 1.0);
-                RenderSystem.setShaderTexture(0, tile.textureId);
-                BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-                buf.addVertex(mat, x00, y00, 0f).setUv(0f, 0f);
-                buf.addVertex(mat, x01, y01, 0f).setUv(0f, 1f);
-                buf.addVertex(mat, x11, y11, 0f).setUv(1f, 1f);
-                buf.addVertex(mat, x10, y10, 0f).setUv(1f, 0f);
-                BufferUploader.drawWithShader(buf.buildOrThrow());
-            }
-        }
-        RenderSystem.enableCull();
-
-        int minWX = (int) Math.floor(viewMinX) - 1;
-        int maxWX = (int) Math.ceil(viewMaxX) + 1;
-        int minWZ = (int) Math.floor(viewMinZ) - 1;
-        int maxWZ = (int) Math.ceil(viewMaxZ) + 1;
+        terrainGridRenderer.drawTerrainTiles(gg, regionCache, refTrackY, viewMinX, viewMaxX, viewMinZ, viewMaxZ);
 
         // 2. Adaptive grid lines (O(screen) instead of O(world blocks))
-        boolean xIsVertical = camera.isXHorizontal();
-        int minorStep;
-        int majorStep;
-        int minorCol;
-        int majorCol;
-        if (camera.pixelsPerBlock() >= 8.0) {
-            minorStep = 1;
-            majorStep = 16;
-            minorCol = COLOR_GRID_BLOCK;
-            majorCol = COLOR_GRID_CHUNK;
-        } else if (camera.pixelsPerBlock() >= 2.0) {
-            minorStep = 16;
-            majorStep = 64;
-            minorCol = 0x3388AACC;
-            majorCol = COLOR_GRID_CHUNK;
-        } else if (camera.pixelsPerBlock() >= 0.6) {
-            minorStep = 64;
-            majorStep = 256;
-            minorCol = 0x2E88AACC;
-            majorCol = 0x6699CCEE;
-        } else {
-            minorStep = 256;
-            majorStep = 1024;
-            minorCol = 0x3388AACC;
-            majorCol = 0x77AADDFF;
-        }
-        int startWX = Math.floorDiv(minWX, minorStep) * minorStep;
-        for (int wx = startWX; wx <= maxWX; wx += minorStep) {
-            int col = (Math.floorMod(wx, majorStep) == 0) ? majorCol : minorCol;
-            if (xIsVertical) {
-                int sx = (int) Math.round(worldToScreenX(wx, camera.centerZ()));
-                gg.fill(sx, mapTop, sx + 1, mapBottom, col);
-            } else {
-                int sy = (int) Math.round(worldToScreenY(wx, camera.centerZ()));
-                gg.fill(0, sy, this.width, sy + 1, col);
-            }
-        }
-        int startWZ = Math.floorDiv(minWZ, minorStep) * minorStep;
-        for (int wz = startWZ; wz <= maxWZ; wz += minorStep) {
-            int col = (Math.floorMod(wz, majorStep) == 0) ? majorCol : minorCol;
-            if (xIsVertical) {
-                int sy = (int) Math.round(worldToScreenY(camera.centerX(), wz));
-                gg.fill(0, sy, this.width, sy + 1, col);
-            } else {
-                int sx = (int) Math.round(worldToScreenX(camera.centerX(), wz));
-                gg.fill(sx, mapTop, sx + 1, mapBottom, col);
-            }
-        }
+        terrainGridRenderer.drawAdaptiveGrid(gg, this.width, mapTop, mapBottom, viewMinX, viewMaxX, viewMinZ, viewMaxZ);
 
         // 2b. Update E-key handle rotation BEFORE ensureGeometryCache so curves rebuild on the exact same frame
         updateKeyHandleRotate(session, mouseX, mouseY);
@@ -2634,109 +2540,11 @@ public class TrackMapScreen extends Screen {
         double cullMaxX = viewMaxX + cullPad;
         double cullMinZ = viewMinZ - cullPad;
         double cullMaxZ = viewMaxZ + cullPad;
-        double tieHalf = gauge * 0.875;
-
-        for (MapGeometryCache.CachedEdge ce : geomCache.edges()) {
-            if (ce.maxX() < cullMinX || ce.minX() > cullMaxX || ce.maxZ() < cullMinZ || ce.minZ() > cullMaxZ) {
-                continue;
-            }
-            TrackEdge edge = ce.edge();
-            int hlThick = camera.pixelsPerBlock() >= 2.5
-                    ? Math.max(4, (int) Math.round(camera.pixelsPerBlock() * 0.45))
-                    : 6;
-            if (hoveredEdge != null && hoveredEdge.id == edge.id) {
-                draw2d.drawPoly(gg, ce.pts(), 0x77FFFFFF, hlThick);
-            }
-            if (session.hasMultiSelection() && session.isNodeSelected(edge.nodeAId) && session.isNodeSelected(edge.nodeBId)) {
-                draw2d.drawPoly(gg, ce.pts(), 0x551AD9FF, hlThick);
-            }
-            if (camera.pixelsPerBlock() >= 6.0) {
-                // Tier 1: Full realistic gauge rails, clearance bed, sleepers, centerline
-                if (session.getGradeMode() != TrackGraphSession.GradeMode.OFF) {
-                    int bandThick = Math.max(8, (int) Math.round(camera.pixelsPerBlock() * (tieHalf * 2.0 + 2.0)));
-                    draw2d.drawPoly(gg, ce.pts(), 0x2855CC66, bandThick);
-                }
-                draw2d.drawPoly(gg, ce.leftBed(), 0x7714181E, 1);
-                draw2d.drawPoly(gg, ce.rightBed(), 0x7714181E, 1);
-                drawSleepers(gg, ce.pts(), tieHalf, gaugeScale, mapTop, mapBottom);
-                int railThick = Math.max(1, (int) Math.round(camera.pixelsPerBlock() * 0.11));
-                draw2d.drawPoly(gg, ce.leftRail(), 0xCC000000, railThick + 2);
-                draw2d.drawPoly(gg, ce.rightRail(), 0xCC000000, railThick + 2);
-                draw2d.drawPoly(gg, ce.leftRail(), ce.railColor(), railThick);
-                draw2d.drawPoly(gg, ce.rightRail(), ce.railColor(), railThick);
-                draw2d.drawPoly(gg, ce.pts(), 0x44FFFFFF, 1);
-            } else if (camera.pixelsPerBlock() >= 2.5) {
-                // Tier 2: Dual rails with dark outline (no sleepers/bed/centerline)
-                if (session.getGradeMode() != TrackGraphSession.GradeMode.OFF) {
-                    int bandThick = Math.max(6, (int) Math.round(camera.pixelsPerBlock() * (tieHalf * 2.0 + 2.0)));
-                    draw2d.drawPoly(gg, ce.pts(), 0x2855CC66, bandThick);
-                }
-                int railThick = Math.max(1, (int) Math.round(camera.pixelsPerBlock() * 0.14));
-                draw2d.drawPoly(gg, ce.leftRail(), 0xCC000000, railThick + 2);
-                draw2d.drawPoly(gg, ce.rightRail(), 0xCC000000, railThick + 2);
-                draw2d.drawPoly(gg, ce.leftRail(), ce.railColor(), railThick);
-                draw2d.drawPoly(gg, ce.rightRail(), ce.railColor(), railThick);
-            } else if (camera.pixelsPerBlock() >= 0.8) {
-                // Tier 3: Macro corridor stroke
-                draw2d.drawPoly(gg, ce.pts(), 0xCC000000, 5);
-                draw2d.drawPoly(gg, ce.pts(), ce.railColor(), 3);
-            } else {
-                // Tier 4: Strategic schematic stroke
-                draw2d.drawPoly(gg, ce.pts(), 0xCC000000, 4);
-                draw2d.drawPoly(gg, ce.pts(), ce.railColor(), 2);
-            }
-        }
-
-        // 3b. CAD per-edge dimensions (length + min curve radius + grade %) — cached & viewport-culled
-        if (showDimensions && camera.pixelsPerBlock() >= 6.5) {
-            for (MapGeometryCache.CachedEdge ce : geomCache.edges()) {
-                if (ce.maxX() < cullMinX || ce.minX() > cullMaxX || ce.maxZ() < cullMinZ || ce.minZ() > cullMaxZ) {
-                    continue;
-                }
-                TrackCurveMath.CurveMetrics m = ce.metrics();
-                String text;
-                int textCol = 0xFFEAF2FA;
-                if (ce.edge().kind != TrackEdge.EdgeKind.STRAIGHT && m.minRadius() < 500.0) {
-                    text = String.format("%.1fm R%.0f", m.arcLength(), m.minRadius());
-                    if (m.minRadius() < 12.0) {
-                        textCol = 0xFFFFB84D;
-                    }
-                } else {
-                    text = String.format("%.1fm", m.arcLength());
-                }
-                TrackNode ea = session.getNode(ce.edge().nodeAId);
-                TrackNode eb = session.getNode(ce.edge().nodeBId);
-                if (ea != null && eb != null && Math.abs(eb.pos.y() - ea.pos.y()) >= 0.25 && m.arcLength() >= 1.0) {
-                    double gradePct = ((eb.pos.y() - ea.pos.y()) / m.arcLength()) * 100.0;
-                    text += String.format(" %+.1f%%", gradePct);
-                    if (Math.abs(gradePct) > 4.5) {
-                        textCol = 0xFFFF6666;
-                    } else if (Math.abs(gradePct) > 2.5) {
-                        textCol = 0xFFFFB84D;
-                    }
-                }
-                draw2d.drawDimensionPill(gg, this.font, m.midPoint(), text, textCol);
-            }
-        }
-
-        // 4. Cached crossing intersection diamonds (viewport-culled & zoom LOD)
-        if (camera.pixelsPerBlock() >= 0.8) {
-            for (IVec3d inter : geomCache.crossings()) {
-                if (inter.x() < cullMinX || inter.x() > cullMaxX || inter.z() < cullMinZ || inter.z() > cullMaxZ) {
-                    continue;
-                }
-                int ix = (int) Math.round(worldToScreenX(inter.x(), inter.z()));
-                int iz = (int) Math.round(worldToScreenY(inter.x(), inter.z()));
-                if (camera.pixelsPerBlock() >= 2.5) {
-                    gg.fill(ix - 5, iz - 1, ix + 6, iz + 2, 0xFF000000);
-                    gg.fill(ix - 1, iz - 5, ix + 2, iz + 6, 0xFF000000);
-                    gg.fill(ix - 3, iz - 3, ix + 4, iz + 4, COLOR_CROSSING);
-                } else {
-                    gg.fill(ix - 3, iz - 3, ix + 4, iz + 4, 0xFF000000);
-                    gg.fill(ix - 2, iz - 2, ix + 3, iz + 3, COLOR_CROSSING);
-                }
-            }
-        }
+        trackLayerRenderer.drawEdgesAndDimensions(
+                gg, this.font, session, hoveredEdge,
+                cullMinX, cullMaxX, cullMinZ, cullMaxZ,
+                gauge, gaugeScale, this.width, mapTop, mapBottom, showDimensions
+        );
 
         // 5. Figma Bézier handles on selected node
         for (TrackGraphSession.HandleHit h : session.getVisibleHandles()) {
@@ -2902,7 +2710,7 @@ public class TrackMapScreen extends Screen {
                 if (dragged != null) {
                     trackSnap.applySnaps(session, rawWX, rawWZ, dragged.pos.y(), dragged.id, null, true, gridStep);
                     if (showDimensions && camera.pixelsPerBlock() >= 3.0) {
-                        drawTrackSpacingGuide(gg, session, dragged.pos, dragged.id, gauge);
+                        trackLayerRenderer.drawTrackSpacingGuide(gg, this.font, session, dragged.pos, dragged.id, gauge);
                     }
                 }
                 if (weldTarget != null) {
@@ -2967,7 +2775,7 @@ public class TrackMapScreen extends Screen {
                                 double hA = penStartCustomHandleLen;
                                 double hB = penCurveDragged ? penCurveDragHandleLen : 0.0;
                                 List<IVec3d> previewPts = curveMath.sampleCubic(session, sel.pos, depYawA, penCurveTargetPos, endBack, hA, hB);
-                                drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, mapTop, mapBottom, true);
+                                trackLayerRenderer.drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, this.width, mapTop, mapBottom, true);
                                 activeProfilePts = previewPts;
 
                                 if (penCurveDragged && penCurveDragHandleLen >= 0.5) {
@@ -2999,7 +2807,7 @@ public class TrackMapScreen extends Screen {
                             TrackGraphSession.ThreePointArcSolution sol = TrackGraphSession.solveThreePointArc(math, sel.pos, hoverWorld, penArcEndPos);
                             if (sol != null) {
                                 List<IVec3d> previewPts = curveMath.sampleThreePointArcPts(sel.pos, penArcEndPos, sol, session);
-                                drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, mapTop, mapBottom, true);
+                                trackLayerRenderer.drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, this.width, mapTop, mapBottom, true);
                                 activeProfilePts = previewPts;
 
                                 if (showDimensions) {
@@ -3020,7 +2828,7 @@ public class TrackMapScreen extends Screen {
                                 }
                             } else {
                                 List<IVec3d> chordPts = List.of(sel.pos, penArcEndPos);
-                                drawRealisticTrack(gg, chordPts, COLOR_RUBBER_BAND, gauge, gaugeScale, mapTop, mapBottom, true);
+                                trackLayerRenderer.drawRealisticTrack(gg, chordPts, COLOR_RUBBER_BAND, gauge, gaugeScale, this.width, mapTop, mapBottom, true);
                                 if (showDimensions) {
                                     IVec3d mid = sel.pos.add(penArcEndPos).scale(0.5);
                                     draw2d.drawDimensionPill(gg, this.font, mid, "Move off chord to bend arc", COLOR_RUBBER_BAND);
@@ -3044,7 +2852,7 @@ public class TrackMapScreen extends Screen {
                         } else {
                             if (showDimensions && camera.pixelsPerBlock() >= 3.0) {
                                 int excludeId = session.getSelectedNodeId() != null ? session.getSelectedNodeId() : -1;
-                                drawTrackSpacingGuide(gg, session, hoverWorld, excludeId, gauge);
+                                trackLayerRenderer.drawTrackSpacingGuide(gg, this.font, session, hoverWorld, excludeId, gauge);
                             }
                             if (session.getSelectedNodeId() != null) {
                                 TrackNode sel = session.getNode(session.getSelectedNodeId());
@@ -3054,7 +2862,7 @@ public class TrackMapScreen extends Screen {
                                             IVec3d target = computeStraightTarget(sel, rawWX, rawWZ, baseY, session);
                                             if (sel.pos.distanceTo(target) >= 1.0) {
                                                 List<IVec3d> previewPts = List.of(sel.pos, target);
-                                                drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, mapTop, mapBottom, true);
+                                                trackLayerRenderer.drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, this.width, mapTop, mapBottom, true);
                                                 activeProfilePts = previewPts;
                                                 if (showDimensions) {
                                                     TrackCurveMath.CurveMetrics pm = curveMath.computeMetrics(previewPts);
@@ -3080,10 +2888,10 @@ public class TrackMapScreen extends Screen {
                                                     List<IVec3d> previewPts = curveMath.sampleCubic(session, sel.pos, depYawA, hoverWorld,
                                                             TrackNode.normalizeYaw(previewArc.endYaw() + 180f),
                                                             previewArc.handleLen(), previewArc.handleLen());
-                                                    drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, mapTop, mapBottom, true);
+                                                    trackLayerRenderer.drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, this.width, mapTop, mapBottom, true);
                                                     activeProfilePts = previewPts;
                                                     if (showDimensions) {
-                                                        drawArcRadiusGuide(gg, previewArc, sel.pos, hoverWorld);
+                                                        trackLayerRenderer.drawArcRadiusGuide(gg, this.font, previewArc, sel.pos, hoverWorld);
                                                         TrackCurveMath.CurveMetrics pm = curveMath.computeMetrics(previewPts);
                                                         String label = String.format("ARC L:%.1fm R%.0f (%.0f°)",
                                                                 pm.arcLength(), previewArc.radius(), previewArc.sweepDeg());
@@ -3100,7 +2908,7 @@ public class TrackMapScreen extends Screen {
                                                     float chordYaw = math.toYaw(hoverWorld.subtract(sel.pos));
                                                     boolean collinear = GraphCompiler.angleDelta(depYawA, chordYaw) < 1.5f;
                                                     List<IVec3d> chordPts = List.of(sel.pos, hoverWorld);
-                                                    drawRealisticTrack(gg, chordPts, collinear ? COLOR_RUBBER_BAND : 0xCCFFAA22, gauge, gaugeScale, mapTop, mapBottom, true);
+                                                    trackLayerRenderer.drawRealisticTrack(gg, chordPts, collinear ? COLOR_RUBBER_BAND : 0xCCFFAA22, gauge, gaugeScale, this.width, mapTop, mapBottom, true);
                                                     activeProfilePts = chordPts;
                                                     if (showDimensions) {
                                                         TrackCurveMath.CurveMetrics pm = curveMath.computeMetrics(chordPts);
@@ -3124,7 +2932,7 @@ public class TrackMapScreen extends Screen {
                                                 float endYaw = math.toYaw(hoverWorld.subtract(sel.pos));
                                                 List<IVec3d> previewPts = curveMath.sampleCubic(session, sel.pos, depYawA, hoverWorld,
                                                         TrackNode.normalizeYaw(endYaw + 180f), penStartCustomHandleLen, 0.0);
-                                                drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, mapTop, mapBottom, true);
+                                                trackLayerRenderer.drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, this.width, mapTop, mapBottom, true);
                                                 activeProfilePts = previewPts;
                                                 if (showDimensions) {
                                                     TrackCurveMath.CurveMetrics pm = curveMath.computeMetrics(previewPts);
@@ -3147,7 +2955,7 @@ public class TrackMapScreen extends Screen {
                                                 TrackCurveMath.SCurveParams sp = curveMath.computeSCurveParams(sel, hoverWorld, session);
                                                 List<IVec3d> previewPts = curveMath.sampleCubic(session, sel.pos, sp.depYaw(), hoverWorld,
                                                         TrackNode.normalizeYaw(sp.depYaw() + 180f), sp.handleLen(), sp.handleLen());
-                                                drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, mapTop, mapBottom, true);
+                                                trackLayerRenderer.drawRealisticTrack(gg, previewPts, COLOR_RUBBER_BAND, gauge, gaugeScale, this.width, mapTop, mapBottom, true);
                                                 activeProfilePts = previewPts;
                                                 if (showDimensions) {
                                                     TrackCurveMath.CurveMetrics pm = curveMath.computeMetrics(previewPts);
@@ -3264,61 +3072,18 @@ public class TrackMapScreen extends Screen {
         }
 
         // 6b. Figma-style endpoint alignment guides (X / Z magnetic snap) + guide snap badges
-        if ((trackSnap.alignGuideX != null || trackSnap.alignGuideZ != null) && !isPanning && !overDock) {
-            int guideCol = 0xCCFF5577;
-            if (trackSnap.alignGuideX != null) {
-                double sx0 = worldToScreenX(trackSnap.alignGuideX, viewMinZ);
-                double sy0 = worldToScreenY(trackSnap.alignGuideX, viewMinZ);
-                double sx1 = worldToScreenX(trackSnap.alignGuideX, viewMaxZ);
-                double sy1 = worldToScreenY(trackSnap.alignGuideX, viewMaxZ);
-                drawLine(gg, sx0, sy0, sx1, sy1, guideCol, 1);
-                if (trackSnap.alignSourceX != null) {
-                    int ax = (int) Math.round(worldToScreenX(trackSnap.alignSourceX.x(), trackSnap.alignSourceX.z()));
-                    int ay = (int) Math.round(worldToScreenY(trackSnap.alignSourceX.x(), trackSnap.alignSourceX.z()));
-                    gg.fill(ax - 3, ay - 3, ax + 4, ay + 4, guideCol);
-                }
-            }
-            if (trackSnap.alignGuideZ != null) {
-                double sx0 = worldToScreenX(viewMinX, trackSnap.alignGuideZ);
-                double sy0 = worldToScreenY(viewMinX, trackSnap.alignGuideZ);
-                double sx1 = worldToScreenX(viewMaxX, trackSnap.alignGuideZ);
-                double sy1 = worldToScreenY(viewMaxX, trackSnap.alignGuideZ);
-                drawLine(gg, sx0, sy0, sx1, sy1, guideCol, 1);
-                if (trackSnap.alignSourceZ != null) {
-                    int az = (int) Math.round(worldToScreenX(trackSnap.alignSourceZ.x(), trackSnap.alignSourceZ.z()));
-                    int azy = (int) Math.round(worldToScreenY(trackSnap.alignSourceZ.x(), trackSnap.alignSourceZ.z()));
-                    gg.fill(az - 3, azy - 3, az + 4, azy + 4, guideCol);
-                }
-            }
-        }
-        if (trackSnap.guideAngleRayOrigin != null && trackSnap.guideAngleRayYaw != null && !isPanning && !overDock) {
-            double span = Math.max(viewMaxX - viewMinX, viewMaxZ - viewMinZ) * 1.5;
-            IVec3d d = math.fromYaw(span, trackSnap.guideAngleRayYaw);
-            IVec3d r0 = trackSnap.guideAngleRayOrigin.subtract(d);
-            IVec3d r1 = trackSnap.guideAngleRayOrigin.add(d);
-            drawLine(gg, worldToScreenX(r0.x(), r0.z()), worldToScreenY(r0.x(), r0.z()),
-                    worldToScreenX(r1.x(), r1.z()), worldToScreenY(r1.x(), r1.z()), 0x8844E6B8, 1);
-        }
-        if (trackSnap.guideSnapPoint != null && !isPanning && !overDock) {
-            int spx = (int) Math.round(worldToScreenX(trackSnap.guideSnapPoint.x(), trackSnap.guideSnapPoint.z()));
-            int spy = (int) Math.round(worldToScreenY(trackSnap.guideSnapPoint.x(), trackSnap.guideSnapPoint.z()));
-            int spCol = "[TRACK]".equals(trackSnap.guideSnapLabel) ? 0xFF3CE0FF
-                    : ("[GUIDE]".equals(trackSnap.guideSnapLabel) ? 0xFFFFEE88 : COLOR_WELD);
-            gg.fill(spx - 5, spy - 5, spx + 6, spy + 6, 0xFF000000);
-            gg.fill(spx - 4, spy - 4, spx + 5, spy + 5, spCol);
-            gg.fill(spx - 2, spy - 2, spx + 3, spy + 3, 0xFF10141A);
-            if (trackSnap.guideSnapLabel != null) {
-                gg.drawString(this.font, trackSnap.guideSnapLabel, spx + 8, spy - 4, spCol, true);
-            }
-        } else if (trackSnap.guideSnapLabel != null && trackSnap.guideAngleRayOrigin != null && trackSnap.guideAngleRayYaw != null && !isPanning && !overDock) {
-            IVec3d lblPos = trackSnap.guideAngleRayOrigin.add(math.fromYaw(Math.max(3.0, 26.0 / camera.pixelsPerBlock()), trackSnap.guideAngleRayYaw));
-            int lx = (int) Math.round(worldToScreenX(lblPos.x(), lblPos.z()));
-            int ly = (int) Math.round(worldToScreenY(lblPos.x(), lblPos.z()));
-            gg.drawString(this.font, trackSnap.guideSnapLabel, lx + 4, ly - 4, 0xFF88FFEE, true);
+        if (!isPanning && !overDock) {
+            snapOverlayRenderer.drawSnapGuides(gg, this.font, viewMinX, viewMaxX, viewMinZ, viewMaxZ);
         }
 
         // 6c. Placeable Scales & Protractors (rendered persistently across edits/builds)
-        drawPlacedGuides(gg, guidePreviewWorld, guidePreviewArm, edgeCenterPreview, mouseY >= mapTop && mouseY < mapBottom && !overDock);
+        measureGuideRenderer.drawPlacedGuides(
+                gg, this.font, guidePreviewWorld, guidePreviewArm, edgeCenterPreview,
+                mouseY >= mapTop && mouseY < mapBottom && !overDock,
+                toolMode == ToolMode.RULER, toolMode == ToolMode.PROTRACTOR, angleMode == AngleMode.EDGE_ARC,
+                pendingRulerStart, pendingEdgeArcStart, pendingEdgeArcTrackYaw, pendingEdgeArcRefCenter,
+                pendingProtCenter, pendingProtRadius, pendingProtBaseYaw
+        );
 
         // 7. Nodes + protractor ring + graduated tangent ruler + tangent arrows + labels
         Integer selId = session.getSelectedNodeId();
@@ -3326,7 +3091,7 @@ public class TrackMapScreen extends Screen {
         if (session.getSelectedCount() == 1 && selId != null) {
             TrackNode selGuide = session.getNode(selId);
             if (selGuide != null) {
-                drawNodeProtractorGuide(gg, selGuide);
+                snapOverlayRenderer.drawNodeProtractorGuide(gg, this.font, selGuide, showDimensions);
             }
         }
         int boxMinX = (int) Math.round(Math.min(boxStartX, boxCurrX));
@@ -3538,62 +3303,18 @@ public class TrackMapScreen extends Screen {
         }
 
         // 7b. Visual origin-conflict markers (Voxel Tycoon style, viewport-culled)
-        for (IVec3i conflict : session.getConflictOrigins()) {
-            if (conflict.x() + 0.5 < cullMinX || conflict.x() + 0.5 > cullMaxX
-                    || conflict.z() + 0.5 < cullMinZ || conflict.z() + 0.5 > cullMaxZ) {
-                continue;
-            }
-            int cx = (int) Math.round(worldToScreenX(conflict.x() + 0.5, conflict.z() + 0.5));
-            int cz = (int) Math.round(worldToScreenY(conflict.x() + 0.5, conflict.z() + 0.5));
-            int r = Math.max(8, (int) Math.round(camera.pixelsPerBlock() * 0.65));
-            gg.fill(cx - r, cz - r, cx + r + 1, cz + r + 1, 0x66FF2222);
-            gg.fill(cx - r, cz - r, cx + r + 1, cz - r + 1, 0xFFFF4444);
-            gg.fill(cx - r, cz + r, cx + r + 1, cz + r + 1, 0xFFFF4444);
-            gg.fill(cx - r, cz - r, cx - r + 1, cz + r + 1, 0xFFFF4444);
-            gg.fill(cx + r, cz - r, cx + r + 1, cz + r + 1, 0xFFFF4444);
-            gg.drawString(this.font, "[ORIGIN OVERLAP]", cx + r + 4, cz - 4, 0xFFFF6666, true);
-        }
-        IVec3i blocked = session.getLastBlockedOrigin();
-        if (blocked != null
-                && blocked.x() + 0.5 >= cullMinX && blocked.x() + 0.5 <= cullMaxX
-                && blocked.z() + 0.5 >= cullMinZ && blocked.z() + 0.5 <= cullMaxZ) {
-            int bx = (int) Math.round(worldToScreenX(blocked.x() + 0.5, blocked.z() + 0.5));
-            int bz = (int) Math.round(worldToScreenY(blocked.x() + 0.5, blocked.z() + 0.5));
-            int r = Math.max(9, (int) Math.round(camera.pixelsPerBlock() * 0.7));
-            int fillCol = ((System.currentTimeMillis() / 350L) & 1L) == 0L ? 0x88FF2222 : 0x55CC1111;
-            gg.fill(bx - r, bz - r, bx + r + 1, bz + r + 1, fillCol);
-            gg.fill(bx - r, bz - r, bx + r + 1, bz - r + 1, 0xFFFF4444);
-            gg.fill(bx - r, bz + r, bx + r + 1, bz + r + 1, 0xFFFF4444);
-            gg.fill(bx - r, bz - r, bx - r + 1, bz + r + 1, 0xFFFF4444);
-            gg.fill(bx + r, bz - r, bx + r + 1, bz + r + 1, 0xFFFF4444);
-            gg.drawString(this.font, "[BLOCKED — FIX & RETRY]", bx + r + 4, bz - 4, 0xFFFF6666, true);
-        }
-        Set<Integer> overloadedNodes = session.getOverloadedSwitchNodes();
-        for (int ovId : overloadedNodes) {
-            TrackNode ov = session.getNode(ovId);
-            if (ov == null || ov.pos.x() < cullMinX || ov.pos.x() > cullMaxX
-                    || ov.pos.z() < cullMinZ || ov.pos.z() > cullMaxZ) {
-                continue;
-            }
-            int ox = (int) Math.round(worldToScreenX(ov.pos.x(), ov.pos.z()));
-            int oz = (int) Math.round(worldToScreenY(ov.pos.x(), ov.pos.z()));
-            int r = 9;
-            gg.fill(ox - r, oz - r, ox + r + 1, oz + r + 1, 0x44FF9900);
-            gg.fill(ox - r, oz - r, ox + r + 1, oz - r + 1, 0xFFFFAA00);
-            gg.fill(ox - r, oz + r, ox + r + 1, oz + r + 1, 0xFFFFAA00);
-            gg.fill(ox - r, oz - r, ox - r + 1, oz + r + 1, 0xFFFFAA00);
-            gg.fill(ox + r, oz - r, ox + r + 1, oz + r + 1, 0xFFFFAA00);
-            gg.drawString(this.font, "[3-WAY LIMIT]", ox + r + 4, oz - 12, 0xFFFFB84D, true);
-        }
+        trackLayerRenderer.drawConflictMarkers(gg, this.font, session, cullMinX, cullMaxX, cullMinZ, cullMaxZ);
 
         // 8. Player marker + rulers + compass edge badges + dynamic scale bar
-        drawPlayerMarker(gg);
+        terrainGridRenderer.drawPlayerMarker(gg, this.font);
         if (showDimensions) {
-            drawRulers(gg, mapTop, mapBottom, viewMinX, viewMaxX, viewMinZ, viewMaxZ, hoverWX, hoverWZ, session);
+            terrainGridRenderer.drawRulers(gg, this.font, this.width, mapTop, mapBottom, RULER_SIZE,
+                    viewMinX, viewMaxX, viewMinZ, viewMaxZ, hoverWX, hoverWZ, session);
         }
-        drawCompass(gg, mapTop, mapBottom);
+        terrainGridRenderer.drawCompass(gg, this.font, this.width, mapTop, mapBottom, showDimensions, RULER_SIZE);
         if (showDimensions && regionCache.getViewMode() == MapRegionCache.MapViewMode.CUT_FILL) {
-            drawCutFillLegend(gg, mapBottom, refTrackY);
+            terrainGridRenderer.drawCutFillLegend(gg, this.font, this.width, mapBottom, refTrackY,
+                    isGuideCardVisible(TrackGraphSession.get()), guideCardY0);
         }
         profileRenderer.buildAndDraw(gg, this.font, this.width, mapTop, mapBottom, mouseX, mouseY, session, activeProfilePts, regionCache, hoveredEdge, showDimensions, RULER_SIZE);
 
@@ -3652,7 +3373,7 @@ public class TrackMapScreen extends Screen {
             gg.fill(dx + 1, botTop + 5, dx + 2, this.height - 5, 0xFF5E5E5E);
         }
         if (showDimensions) {
-            drawScaleBar(gg, botTop, gauge);
+            terrainGridRenderer.drawScaleBar(gg, this.font, botTop, bottomToolsX0, gauge);
         }
 
         // Floating Pen track-type sub-bar (visible when Pen tool is active)
@@ -3795,7 +3516,7 @@ public class TrackMapScreen extends Screen {
         } else if (session.getEdgeCount() > 0 && session.hasOriginConflict()) {
             bannerText = "CONFLICT: [ORIGIN OVERLAP] — nudge node 1 block!";
             bannerColor = 0xFFFF6666;
-        } else if (!overloadedNodes.isEmpty()) {
+        } else if (!session.getOverloadedSwitchNodes().isEmpty()) {
             bannerText = "WARN: [3-WAY LIMIT] IR supports max 2 routes per switch port!";
             bannerColor = 0xFFFFB84D;
         } else if (toastText != null && System.currentTimeMillis() < toastExpireMs) {
@@ -3827,257 +3548,6 @@ public class TrackMapScreen extends Screen {
         StudioGuiChrome.drawMcPanel(gg, x0, y0, w, h);
     }
 
-    private void drawRealisticTrack(
-            GuiGraphics gg,
-            List<IVec3d> pts,
-            int railColor,
-            double gauge,
-            double gaugeScale,
-            int mapTop,
-            int mapBottom,
-            boolean ghost
-    ) {
-        int n = pts.size();
-        if (n < 2) {
-            return;
-        }
-        if (ghost && camera.pixelsPerBlock() < 2.5) {
-            draw2d.drawPoly(gg, pts, 0xCC000000, 5);
-            draw2d.drawPoly(gg, pts, railColor, 3);
-            return;
-        }
-        double railHalf = gauge * 0.5;
-        double tieHalf = gauge * 0.875;
-
-        List<IVec3d> leftRail = new ArrayList<>(n);
-        List<IVec3d> rightRail = new ArrayList<>(n);
-        List<IVec3d> leftBed = new ArrayList<>(n);
-        List<IVec3d> rightBed = new ArrayList<>(n);
-
-        for (int i = 0; i < n; i++) {
-            IVec3d prev = pts.get(Math.max(0, i - 1));
-            IVec3d next = pts.get(Math.min(n - 1, i + 1));
-            double tx = next.x() - prev.x();
-            double tz = next.z() - prev.z();
-            double tLen = Math.hypot(tx, tz);
-            double nx = tLen > 1e-6 ? -tz / tLen : 1.0;
-            double nz = tLen > 1e-6 ? tx / tLen : 0.0;
-
-            IVec3d p = pts.get(i);
-            leftRail.add(math.vec3d(p.x() + nx * railHalf, p.y(), p.z() + nz * railHalf));
-            rightRail.add(math.vec3d(p.x() - nx * railHalf, p.y(), p.z() - nz * railHalf));
-            leftBed.add(math.vec3d(p.x() + nx * tieHalf, p.y(), p.z() + nz * tieHalf));
-            rightBed.add(math.vec3d(p.x() - nx * tieHalf, p.y(), p.z() - nz * tieHalf));
-        }
-
-        // 1. Clearance corridor edges
-        int bedCol = ghost ? 0x55FFE066 : 0x7714181E;
-        draw2d.drawPoly(gg, leftBed, bedCol, 1);
-        draw2d.drawPoly(gg, rightBed, bedCol, 1);
-
-        // 2. Crossties (sleepers) spaced by gauge scale
-        if (!ghost && camera.pixelsPerBlock() >= 5.5) {
-            drawSleepers(gg, pts, tieHalf, gaugeScale, mapTop, mapBottom);
-        }
-
-        // 3. Dual rails with dark outline
-        int railThick = Math.max(1, (int) Math.round(camera.pixelsPerBlock() * 0.11));
-        int outlineCol = ghost ? 0x88000000 : 0xCC000000;
-        draw2d.drawPoly(gg, leftRail, outlineCol, railThick + 2);
-        draw2d.drawPoly(gg, rightRail, outlineCol, railThick + 2);
-        draw2d.drawPoly(gg, leftRail, railColor, railThick);
-        draw2d.drawPoly(gg, rightRail, railColor, railThick);
-
-        // 4. Faint centerline
-        draw2d.drawPoly(gg, pts, ghost ? 0x44FFE066 : 0x44FFFFFF, 1);
-    }
-
-    private void drawSleepers(GuiGraphics gg, List<IVec3d> pts, double tieHalf, double gaugeScale, int mapTop, int mapBottom) {
-        int n = pts.size();
-        double tieStep = Math.max(0.65, 0.55 * gaugeScale);
-        double nextTieDist = tieStep * 0.5;
-        double walked = 0.0;
-        int tieThick = Math.max(1, (int) Math.round(camera.pixelsPerBlock() * 0.16));
-        int tieColor = 0xFF5A3E28;
-
-        for (int i = 0; i < n - 1; i++) {
-            IVec3d a = pts.get(i);
-            IVec3d b = pts.get(i + 1);
-            double segDx = b.x() - a.x();
-            double segDz = b.z() - a.z();
-            double segLen = Math.hypot(segDx, segDz);
-            if (segLen < 1e-5) {
-                continue;
-            }
-            double nx = -segDz / segLen;
-            double nz = segDx / segLen;
-
-            while (nextTieDist <= walked + segLen) {
-                double frac = (nextTieDist - walked) / segLen;
-                double cx = a.x() + segDx * frac;
-                double cz = a.z() + segDz * frac;
-                double scx = worldToScreenX(cx, cz);
-                double scy = worldToScreenY(cx, cz);
-                if (scx >= -40 && scx <= this.width + 40 && scy >= mapTop - 40 && scy <= mapBottom + 40) {
-                    double lx = worldToScreenX(cx + nx * tieHalf, cz + nz * tieHalf);
-                    double ly = worldToScreenY(cx + nx * tieHalf, cz + nz * tieHalf);
-                    double rx = worldToScreenX(cx - nx * tieHalf, cz - nz * tieHalf);
-                    double ry = worldToScreenY(cx - nx * tieHalf, cz - nz * tieHalf);
-                    drawLine(gg, lx, ly, rx, ry, tieColor, tieThick);
-                }
-                nextTieDist += tieStep;
-            }
-            walked += segLen;
-        }
-    }
-
-    private void drawTrackSpacingGuide(GuiGraphics gg, TrackGraphSession session, IVec3d activePos, int excludeNodeId, double gauge) {
-        IVec3d bestProj = null;
-        double bestDist = 20.0;
-        for (TrackEdge edge : session.getEdges()) {
-            if (edge.kind != TrackEdge.EdgeKind.STRAIGHT) {
-                continue;
-            }
-            if (edge.nodeAId == excludeNodeId || edge.nodeBId == excludeNodeId) {
-                continue;
-            }
-            TrackNode a = session.getNode(edge.nodeAId);
-            TrackNode b = session.getNode(edge.nodeBId);
-            if (a == null || b == null) {
-                continue;
-            }
-            double abx = b.pos.x() - a.pos.x();
-            double abz = b.pos.z() - a.pos.z();
-            double lenSq = abx * abx + abz * abz;
-            if (lenSq < 1e-4) {
-                continue;
-            }
-            double t = ((activePos.x() - a.pos.x()) * abx + (activePos.z() - a.pos.z()) * abz) / lenSq;
-            if (t < 0.0 || t > 1.0) {
-                continue;
-            }
-            double px = a.pos.x() + abx * t;
-            double pz = a.pos.z() + abz * t;
-            double d = Math.hypot(activePos.x() - px, activePos.z() - pz);
-            if (d > 0.25 && d < bestDist) {
-                bestDist = d;
-                bestProj = math.vec3d(px, a.pos.y(), pz);
-            }
-        }
-        if (bestProj == null) {
-            return;
-        }
-        int col = bestDist < gauge * 1.9 ? 0xFFFF6666 : 0xFF66FF99;
-        drawLine(gg,
-                worldToScreenX(activePos.x(), activePos.z()), worldToScreenY(activePos.x(), activePos.z()),
-                worldToScreenX(bestProj.x(), bestProj.z()), worldToScreenY(bestProj.x(), bestProj.z()),
-                col, 1);
-        IVec3d mid = math.vec3d((activePos.x() + bestProj.x()) * 0.5, activePos.y(), (activePos.z() + bestProj.z()) * 0.5);
-        draw2d.drawDimensionPill(gg, this.font, mid, String.format("Δ %.1fm", bestDist), col);
-    }
-
-    private void drawCutFillLegend(GuiGraphics gg, int mapBottom, int refY) {
-        String txt = "Ref Y:" + (refY - 1) + "  CUT  LVL  FILL";
-        int w = this.font.width(txt) + 34;
-        int x0 = this.width - w - 8;
-        int y0 = isGuideCardVisible(TrackGraphSession.get()) ? (guideCardY0 - 17) : (mapBottom - 20);
-        StudioGuiChrome.drawMcSlot(gg, x0, y0, w, 13);
-        int cx = x0 + 4;
-        String p1 = "Ref Y:" + (refY - 1) + " ";
-        gg.drawString(this.font, p1, cx, y0 + 3, 0xFFEAF2FA, false);
-        cx += this.font.width(p1) + 2;
-        gg.fill(cx, y0 + 3, cx + 6, y0 + 9, 0xFFE13237);
-        cx += 8;
-        gg.drawString(this.font, "CUT", cx, y0 + 3, 0xFFFF9988, false);
-        cx += this.font.width("CUT") + 5;
-        gg.fill(cx, y0 + 3, cx + 6, y0 + 9, 0xFF38DC6E);
-        cx += 8;
-        gg.drawString(this.font, "LVL", cx, y0 + 3, 0xFF88FFAA, false);
-        cx += this.font.width("LVL") + 5;
-        gg.fill(cx, y0 + 3, cx + 6, y0 + 9, 0xFF2D7DF5);
-        cx += 8;
-        gg.drawString(this.font, "FILL", cx, y0 + 3, 0xFF88CCFF, false);
-    }
-
-    private void drawScaleBar(GuiGraphics gg, int botTop, double gauge) {
-        int maxW = bottomToolsX0 - 14;
-        if (maxW < 60) {
-            return;
-        }
-        int[] candidates = {2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000};
-        int chosen = 10;
-        double bestDiff = Double.MAX_VALUE;
-        for (int c : candidates) {
-            double diff = Math.abs(c * camera.pixelsPerBlock() - 68.0);
-            if (diff < bestDiff) {
-                bestDiff = diff;
-                chosen = c;
-            }
-        }
-        int barPx = Math.max(16, Math.min(Math.max(16, maxW - 12), (int) Math.round(chosen * camera.pixelsPerBlock())));
-        String distStr = chosen >= 1000 ? (chosen / 1000) + "km" : chosen + "m";
-        String zoomStr = camera.pixelsPerBlock() >= 1.0
-                ? String.format("%.1f px/m", camera.pixelsPerBlock())
-                : String.format("%.2f px/m", camera.pixelsPerBlock());
-        String label = String.format("%s · %s · %.2fm", distStr, zoomStr, gauge);
-        if (this.font.width(label) + 12 > maxW) {
-            label = String.format("%s · %s", distStr, zoomStr);
-        }
-        if (this.font.width(label) + 12 > maxW) {
-            label = distStr;
-        }
-        int tw = this.font.width(label);
-        int boxW = Math.min(maxW, Math.max(barPx, tw) + 12);
-        int x0 = 6;
-        int y0 = botTop + 3;
-
-        StudioGuiChrome.drawMcSlot(gg, x0, y0, boxW, 20);
-        int bx = x0 + 6;
-        int by = y0 + 3;
-        gg.fill(bx, by + 2, bx + barPx, by + 3, 0xFFEAF2FA);
-        gg.fill(bx, by, bx + 1, by + 5, 0xFFEAF2FA);
-        gg.fill(bx + barPx - 1, by, bx + barPx, by + 5, 0xFFEAF2FA);
-        gg.drawString(this.font, label, bx, by + 6, 0xFFD8D8D8, false);
-    }
-
-    private void drawPlayerMarker(GuiGraphics gg) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return;
-        }
-        double px = worldToScreenX(mc.player.getX(), mc.player.getZ());
-        double pz = worldToScreenY(mc.player.getX(), mc.player.getZ());
-        float pYaw = TrackNode.normalizeYaw(-mc.player.getYRot());
-
-        IVec3d fwd = math.fromYaw(1.0, pYaw);
-        IVec3d right = math.fromYaw(1.0, TrackNode.normalizeYaw(pYaw + 90f));
-        double fwdSX = dirToScreenX(fwd.x(), fwd.z());
-        double fwdSY = dirToScreenY(fwd.x(), fwd.z());
-        double rightSX = dirToScreenX(right.x(), right.z());
-        double rightSY = dirToScreenY(right.x(), right.z());
-
-        double tipX = px + fwdSX * 11.0;
-        double tipZ = pz + fwdSY * 11.0;
-        double leftX = px - fwdSX * 6.0 - rightSX * 6.0;
-        double leftZ = pz - fwdSY * 6.0 - rightSY * 6.0;
-        double rightX = px - fwdSX * 6.0 + rightSX * 6.0;
-        double rightZ = pz - fwdSY * 6.0 + rightSY * 6.0;
-
-        drawLine(gg, leftX, leftZ, tipX, tipZ, 0xFF000000, 4);
-        drawLine(gg, rightX, rightZ, tipX, tipZ, 0xFF000000, 4);
-        drawLine(gg, leftX, leftZ, rightX, rightZ, 0xFF000000, 4);
-        drawLine(gg, leftX, leftZ, tipX, tipZ, 0xFFFFFFFF, 2);
-        drawLine(gg, rightX, rightZ, tipX, tipZ, 0xFFFFFFFF, 2);
-        drawLine(gg, leftX, leftZ, rightX, rightZ, 0xFFFFFFFF, 2);
-
-        int ix = (int) Math.round(px);
-        int iz = (int) Math.round(pz);
-        gg.fill(ix - 4, iz - 4, ix + 5, iz + 5, 0xFF000000);
-        gg.fill(ix - 3, iz - 3, ix + 4, iz + 4, 0xFFFF4433);
-        gg.fill(ix - 1, iz - 1, ix + 2, iz + 2, 0xFFFFFFFF);
-        gg.drawString(this.font, "YOU", ix + 8, iz - 4, 0xFFFFEEAA, true);
-    }
-
     private int hitTestScaleCorner(double mx, double my) {
         if (!hasSelBoxBounds || toolMode != ToolMode.SELECT) {
             return -1;
@@ -4089,556 +3559,6 @@ public class TrackMapScreen extends Screen {
             }
         }
         return -1;
-    }
-
-    private void drawPlacedGuides(GuiGraphics gg, IVec3d hoverWorld, GuideSnapEngine.ProtractorArmSnap previewArm, GuideSnapEngine.EdgeArcCenterPreview edgeCenterPreview, boolean showPreview) {
-        MeasureGuideStore store = MeasureGuideStore.get();
-        Integer selRulerId = store.getSelectedRulerId();
-        Integer selProtId = store.getSelectedProtractorId();
-
-        for (MeasureGuideStore.MeasureRuler r : store.getRulers()) {
-            boolean selected = (selRulerId != null && selRulerId == r.id);
-            drawMeasureRuler(gg, r.a, r.b, selected, false);
-            if (r.lockA) {
-                draw2d.drawGuideLockBadge(gg, r.a);
-            }
-            if (r.lockB) {
-                draw2d.drawGuideLockBadge(gg, r.b);
-            }
-        }
-        for (MeasureGuideStore.MeasureProtractor p : store.getProtractors()) {
-            boolean selected = (selProtId != null && selProtId == p.id);
-            drawMeasureProtractor(gg, p.center, p.radius, p.baseYaw, p.rayYaw, selected, false, p.edgeArc);
-            if (p.lockBase) {
-                draw2d.drawGuideLockBadge(gg, p.baseTip());
-            }
-            if (p.lockRay) {
-                draw2d.drawGuideLockBadge(gg, p.rayTip());
-            }
-        }
-
-        if (!showPreview) {
-            return;
-        }
-        if (toolMode == ToolMode.RULER && pendingRulerStart != null) {
-            drawMeasureRuler(gg, pendingRulerStart, hoverWorld, true, true);
-        } else if (toolMode == ToolMode.PROTRACTOR) {
-            if (angleMode == AngleMode.EDGE_ARC && pendingEdgeArcStart != null && pendingProtCenter == null) {
-                if (edgeCenterPreview != null) {
-                    drawEdgeArcCenterPreview(gg, pendingEdgeArcStart, pendingEdgeArcTrackYaw, edgeCenterPreview);
-                }
-            } else if (pendingProtCenter != null) {
-                double rad;
-                float hYaw;
-                if (previewArm != null) {
-                    rad = previewArm.radius();
-                    hYaw = previewArm.yaw();
-                } else {
-                    IVec3d d = hoverWorld.subtract(pendingProtCenter);
-                    double dist = Math.hypot(d.x(), d.z());
-                    hYaw = dist > 0.25 ? math.toYaw(d) : 0f;
-                    rad = Math.max(4.0, dist);
-                }
-                boolean isEdgeArc = (angleMode == AngleMode.EDGE_ARC);
-                if (pendingProtRadius == null) {
-                    drawMeasureProtractor(gg, pendingProtCenter, rad, hYaw, hYaw, true, true, isEdgeArc);
-                } else {
-                    drawMeasureProtractor(gg, pendingProtCenter, pendingProtRadius, pendingProtBaseYaw, hYaw, true, true, isEdgeArc);
-                }
-            }
-        }
-    }
-
-    private void drawEdgeArcCenterPreview(GuiGraphics gg, IVec3d edgeStart, Float trackYaw, GuideSnapEngine.EdgeArcCenterPreview cp) {
-        IVec3d c = cp.center();
-        double rad = cp.radius();
-        int col = cp.tangentLocked() ? 0xDD88FFEE : 0xDDFFEE88;
-        int dimCol = 0x5588FFEE;
-
-        // Ghosted reference circle centered at C passing through edgeStart
-        int segs = 48;
-        for (int i = 0; i < segs; i++) {
-            float y0 = (i * 360f) / segs;
-            float y1 = ((i + 1) * 360f) / segs;
-            IVec3d p0 = c.add(math.fromYaw(rad, y0));
-            IVec3d p1 = c.add(math.fromYaw(rad, y1));
-            drawLine(gg, worldToScreenX(p0.x(), p0.z()), worldToScreenY(p0.x(), p0.z()),
-                    worldToScreenX(p1.x(), p1.z()), worldToScreenY(p1.x(), p1.z()), dimCol, 1);
-        }
-        for (int deg = 0; deg < 360; deg += 15) {
-            float y = TrackNode.normalizeYaw(cp.baseYaw() + deg);
-            IVec3d d = math.fromYaw(1.0, y);
-            boolean major = (deg % 45 == 0);
-            double rIn = Math.max(0.5, rad - (major ? 6.0 : 3.0) / camera.pixelsPerBlock());
-            IVec3d pIn = c.add(d.scale(rIn));
-            IVec3d pOut = c.add(d.scale(rad));
-            drawLine(gg, worldToScreenX(pIn.x(), pIn.z()), worldToScreenY(pIn.x(), pIn.z()),
-                    worldToScreenX(pOut.x(), pOut.z()), worldToScreenY(pOut.x(), pOut.z()), major ? 0x9988FFEE : dimCol, 1);
-        }
-
-        double ex = worldToScreenX(edgeStart.x(), edgeStart.z());
-        double ey = worldToScreenY(edgeStart.x(), edgeStart.z());
-        double cx = worldToScreenX(c.x(), c.z());
-        double cy = worldToScreenY(c.x(), c.z());
-
-        // Tangent & perpendicular normal guidelines when anchored to a track node
-        if (trackYaw != null) {
-            IVec3d tDir = math.fromYaw(12.0, trackYaw);
-            IVec3d tA = edgeStart.subtract(tDir);
-            IVec3d tB = edgeStart.add(tDir);
-            draw2d.drawDashedLine(gg,
-                    worldToScreenX(tA.x(), tA.z()), worldToScreenY(tA.x(), tA.z()),
-                    worldToScreenX(tB.x(), tB.z()), worldToScreenY(tB.x(), tB.z()),
-                    0x8888FFEE, 1, 5.0, 4.0);
-
-            double ext = Math.max(rad + 10.0, 24.0);
-            IVec3d nDir = math.fromYaw(ext, TrackNode.normalizeYaw(trackYaw + 90f));
-            IVec3d nA = edgeStart.subtract(nDir);
-            IVec3d nB = edgeStart.add(nDir);
-            draw2d.drawDashedLine(gg,
-                    worldToScreenX(nA.x(), nA.z()), worldToScreenY(nA.x(), nA.z()),
-                    worldToScreenX(nB.x(), nB.z()), worldToScreenY(nB.x(), nB.z()),
-                    0x8855FFFF, 1, 4.0, 4.0);
-
-            if (cp.tangentLocked()) {
-                double tsx = dirToScreenX(tDir.x(), tDir.z());
-                double tsy = dirToScreenY(tDir.x(), tDir.z());
-                double tn = Math.hypot(tsx, tsy);
-                double rsx = cx - ex;
-                double rsy = cy - ey;
-                double rn = Math.hypot(rsx, rsy);
-                if (tn > 1e-4 && rn > 1e-4) {
-                    double s = 7.0;
-                    double tx = (tsx / tn) * s;
-                    double ty = (tsy / tn) * s;
-                    double rx = (rsx / rn) * s;
-                    double ry = (rsy / rn) * s;
-                    drawLine(gg, ex + tx, ey + ty, ex + tx + rx, ey + ty + ry, 0xCC55FFFF, 1);
-                    drawLine(gg, ex + rx, ey + ry, ex + tx + rx, ey + ty + ry, 0xCC55FFFF, 1);
-                }
-            }
-        }
-
-        // Collinear diameter line when anchored on an existing circle's rim/tip
-        if (pendingEdgeArcRefCenter != null && cp.tangentLocked()) {
-            double rx = worldToScreenX(pendingEdgeArcRefCenter.x(), pendingEdgeArcRefCenter.z());
-            double ry = worldToScreenY(pendingEdgeArcRefCenter.x(), pendingEdgeArcRefCenter.z());
-            draw2d.drawDashedLine(gg, rx, ry, cx, cy, 0xCC55FFFF, 1, 5.0, 3.0);
-            int irx = (int) Math.round(rx), iry = (int) Math.round(ry);
-            gg.fill(irx - 3, iry - 3, irx + 4, iry + 4, 0xFF000000);
-            gg.fill(irx - 2, iry - 2, irx + 3, iry + 3, 0xFF55FFFF);
-        }
-
-        // Dashed radius spoke E <-> C + pill
-        draw2d.drawDashedLine(gg, ex, ey, cx, cy, 0xDDFFEE88, 2, 5.0, 4.0);
-        IVec3d mid = math.vec3d((edgeStart.x() + c.x()) * 0.5, edgeStart.y(), (edgeStart.z() + c.z()) * 0.5);
-        String pill = cp.tangentLocked()
-                ? String.format(pendingEdgeArcRefCenter != null ? "R%.1fm · Collinear ✓" : "R%.1fm · Tangent ✓", rad)
-                : String.format("R%.1fm", rad);
-        draw2d.drawDimensionPill(gg, this.font, mid, pill, col);
-
-        // Anchor & center handles
-        int iex = (int) Math.round(ex), iey = (int) Math.round(ey);
-        int icx = (int) Math.round(cx), icy = (int) Math.round(cy);
-        gg.fill(iex - 4, iey - 4, iex + 5, iey + 5, 0xFF000000);
-        gg.fill(iex - 3, iey - 3, iex + 4, iey + 4, 0xFFFFEE88);
-        gg.fill(icx - 4, icy - 4, icx + 5, icy + 5, 0xFF000000);
-        gg.fill(icx - 3, icy - 3, icx + 4, icy + 4, col);
-    }
-
-    private void drawMeasureRuler(GuiGraphics gg, IVec3d a, IVec3d b, boolean selected, boolean preview) {
-        double ax = worldToScreenX(a.x(), a.z());
-        double ay = worldToScreenY(a.x(), a.z());
-        double bx = worldToScreenX(b.x(), b.z());
-        double by = worldToScreenY(b.x(), b.z());
-        double len = Math.hypot(b.x() - a.x(), b.z() - a.z());
-        int mainCol = preview ? 0xDDFFEE88 : (selected ? 0xFFFFEE88 : 0xFFE6B84C);
-
-        drawLine(gg, ax, ay, bx, by, 0xCC000000, 4);
-        drawLine(gg, ax, ay, bx, by, mainCol, 2);
-
-        if (len >= 0.5) {
-            double ux = (b.x() - a.x()) / len;
-            double uz = (b.z() - a.z()) / len;
-            double px = -uz;
-            double pz = ux;
-            double sPerpX = dirToScreenX(px, pz);
-            double sPerpY = dirToScreenY(px, pz);
-
-            // End caps
-            drawLine(gg, ax - sPerpX * 7, ay - sPerpY * 7, ax + sPerpX * 7, ay + sPerpY * 7, 0xCC000000, 3);
-            drawLine(gg, ax - sPerpX * 7, ay - sPerpY * 7, ax + sPerpX * 7, ay + sPerpY * 7, mainCol, 1);
-            drawLine(gg, bx - sPerpX * 7, by - sPerpY * 7, bx + sPerpX * 7, by + sPerpY * 7, 0xCC000000, 3);
-            drawLine(gg, bx - sPerpX * 7, by - sPerpY * 7, bx + sPerpX * 7, by + sPerpY * 7, mainCol, 1);
-
-            // Zoom-adaptive tick marks
-            int tickStep;
-            if (camera.pixelsPerBlock() >= 10.0) {
-                tickStep = 1;
-            } else if (camera.pixelsPerBlock() >= 4.0) {
-                tickStep = 5;
-            } else if (camera.pixelsPerBlock() >= 2.0) {
-                tickStep = 10;
-            } else if (camera.pixelsPerBlock() >= 0.8) {
-                tickStep = 25;
-            } else {
-                tickStep = 100;
-            }
-            int labelEvery = (tickStep == 1) ? 5 : tickStep * 2;
-            for (int d = tickStep; d < len - 0.1; d += tickStep) {
-                double wx = a.x() + ux * d;
-                double wz = a.z() + uz * d;
-                double tx = worldToScreenX(wx, wz);
-                double ty = worldToScreenY(wx, wz);
-                boolean major = (d % labelEvery == 0);
-                double tl = major ? 5.5 : 3.0;
-                drawLine(gg, tx - sPerpX * tl, ty - sPerpY * tl, tx + sPerpX * tl, ty + sPerpY * tl, mainCol, 1);
-                if (major && camera.pixelsPerBlock() >= 0.6) {
-                    String lbl = d + "m";
-                    gg.drawString(this.font, lbl, (int) Math.round(tx + sPerpX * 7) + 1, (int) Math.round(ty + sPerpY * 7) - 3, mainCol, true);
-                }
-            }
-
-            float yaw = TrackNode.normalizeYaw(math.toYaw(b.subtract(a)));
-            IVec3d mid = math.vec3d((a.x() + b.x()) * 0.5, a.y(), (a.z() + b.z()) * 0.5);
-            draw2d.drawDimensionPill(gg, this.font, mid, String.format("%.1fm ∠%.1f°", len, yaw), mainCol);
-        }
-
-        // Draggable endpoint handles
-        int iax = (int) Math.round(ax), iay = (int) Math.round(ay);
-        int ibx = (int) Math.round(bx), iby = (int) Math.round(by);
-        gg.fill(iax - 4, iay - 4, iax + 5, iay + 5, 0xFF000000);
-        gg.fill(iax - 3, iay - 3, iax + 4, iay + 4, mainCol);
-        gg.fill(ibx - 4, iby - 4, ibx + 5, iby + 5, 0xFF000000);
-        gg.fill(ibx - 3, iby - 3, ibx + 4, iby + 4, mainCol);
-    }
-
-    private void drawMeasureProtractor(GuiGraphics gg, IVec3d center, double radius, float baseYaw, float rayYaw, boolean selected, boolean preview, boolean edgeArc) {
-        double cx = worldToScreenX(center.x(), center.z());
-        double cy = worldToScreenY(center.x(), center.z());
-        int col = preview ? 0xDD88FFEE : (selected ? 0xFF88FFEE : 0xFF44E6B8);
-        int dimCol = preview ? 0x5588FFEE : (selected ? 0x8888FFEE : 0x5544E6B8);
-
-        // Ring at world radius
-        int segs = 48;
-        for (int i = 0; i < segs; i++) {
-            float y0 = (i * 360f) / segs;
-            float y1 = ((i + 1) * 360f) / segs;
-            IVec3d p0 = center.add(math.fromYaw(radius, y0));
-            IVec3d p1 = center.add(math.fromYaw(radius, y1));
-            drawLine(gg, worldToScreenX(p0.x(), p0.z()), worldToScreenY(p0.x(), p0.z()),
-                    worldToScreenX(p1.x(), p1.z()), worldToScreenY(p1.x(), p1.z()), dimCol, 1);
-        }
-
-        // Degree ticks relative to baseYaw
-        for (int deg = 0; deg < 360; deg += 15) {
-            float y = TrackNode.normalizeYaw(baseYaw + deg);
-            IVec3d d = math.fromYaw(1.0, y);
-            boolean major = (deg % 45 == 0);
-            double rIn = Math.max(0.5, radius - (major ? 6.0 : 3.0) / camera.pixelsPerBlock());
-            IVec3d pIn = center.add(d.scale(rIn));
-            IVec3d pOut = center.add(d.scale(radius));
-            drawLine(gg, worldToScreenX(pIn.x(), pIn.z()), worldToScreenY(pIn.x(), pIn.z()),
-                    worldToScreenX(pOut.x(), pOut.z()), worldToScreenY(pOut.x(), pOut.z()), major ? col : dimCol, 1);
-        }
-
-        double sweep = ((rayYaw - baseYaw + 540.0) % 360.0) - 180.0;
-        double absSweep = Math.abs(sweep);
-        IVec3d bTip = center.add(math.fromYaw(radius, baseYaw));
-        IVec3d rTip = center.add(math.fromYaw(radius, rayYaw));
-
-        if (edgeArc) {
-            // Subtle radial spokes so the center stays readable without cluttering the outer curve
-            drawLine(gg, cx, cy, worldToScreenX(bTip.x(), bTip.z()), worldToScreenY(bTip.x(), bTip.z()), dimCol, 1);
-            drawLine(gg, cx, cy, worldToScreenX(rTip.x(), rTip.z()), worldToScreenY(rTip.x(), rTip.z()), dimCol, 1);
-
-            if (absSweep > 0.5) {
-                int arcSegs = Math.max(10, (int) Math.ceil(absSweep / 4.0));
-                for (int i = 0; i < arcSegs; i++) {
-                    float y0 = (float) (baseYaw + (sweep * i) / arcSegs);
-                    float y1 = (float) (baseYaw + (sweep * (i + 1)) / arcSegs);
-                    IVec3d p0 = center.add(math.fromYaw(radius, y0));
-                    IVec3d p1 = center.add(math.fromYaw(radius, y1));
-                    drawLine(gg, worldToScreenX(p0.x(), p0.z()), worldToScreenY(p0.x(), p0.z()),
-                            worldToScreenX(p1.x(), p1.z()), worldToScreenY(p1.x(), p1.z()), 0xCC000000, 4);
-                    drawLine(gg, worldToScreenX(p0.x(), p0.z()), worldToScreenY(p0.x(), p0.z()),
-                            worldToScreenX(p1.x(), p1.z()), worldToScreenY(p1.x(), p1.z()), 0xFFFFEE88, 2);
-                }
-                float midYaw = (float) (baseYaw + sweep * 0.5);
-                IVec3d pillPos = center.add(math.fromYaw(radius + 14.0 / camera.pixelsPerBlock(), midYaw));
-                double arcLen = radius * Math.toRadians(absSweep);
-                draw2d.drawDimensionPill(gg, this.font, pillPos, String.format("R%.1fm · Δ%.1f° · L%.1fm", radius, absSweep, arcLen), 0xFFFFEE88);
-            } else {
-                IVec3d pillPos = center.add(math.fromYaw(radius * 0.5, baseYaw));
-                draw2d.drawDimensionPill(gg, this.font, pillPos, String.format("R%.1fm · Sweep arc", radius), col);
-            }
-
-            float tanOffset = sweep >= 0.0 ? 90f : -90f;
-            draw2d.drawTangentArrow(gg, bTip, TrackNode.normalizeYaw(baseYaw + tanOffset), col);
-            draw2d.drawTangentArrow(gg, rTip, TrackNode.normalizeYaw(rayYaw + tanOffset), 0xFFFFEE88);
-        } else {
-            // Swept arc between baseYaw and rayYaw (classic inner wedge)
-            if (absSweep > 0.5) {
-                int arcSegs = Math.max(8, (int) Math.ceil(absSweep / 5.0));
-                double arcR = radius * 0.7;
-                for (int i = 0; i < arcSegs; i++) {
-                    float y0 = (float) (baseYaw + (sweep * i) / arcSegs);
-                    float y1 = (float) (baseYaw + (sweep * (i + 1)) / arcSegs);
-                    IVec3d p0 = center.add(math.fromYaw(arcR, y0));
-                    IVec3d p1 = center.add(math.fromYaw(arcR, y1));
-                    drawLine(gg, worldToScreenX(p0.x(), p0.z()), worldToScreenY(p0.x(), p0.z()),
-                            worldToScreenX(p1.x(), p1.z()), worldToScreenY(p1.x(), p1.z()), col, 2);
-                }
-                float midYaw = (float) (baseYaw + sweep * 0.5);
-                IVec3d pillPos = center.add(math.fromYaw(arcR * 1.15, midYaw));
-                draw2d.drawDimensionPill(gg, this.font, pillPos, String.format("Δ%.1f°  R%.1fm", absSweep, radius), col);
-            } else {
-                IVec3d pillPos = center.add(math.fromYaw(radius * 0.5, baseYaw));
-                draw2d.drawDimensionPill(gg, this.font, pillPos, String.format("∠%.1f°  R%.1fm", baseYaw, radius), col);
-            }
-
-            // Base reference arm & measured arm
-            drawLine(gg, cx, cy, worldToScreenX(bTip.x(), bTip.z()), worldToScreenY(bTip.x(), bTip.z()), 0xCC000000, 4);
-            drawLine(gg, cx, cy, worldToScreenX(bTip.x(), bTip.z()), worldToScreenY(bTip.x(), bTip.z()), col, 2);
-            drawLine(gg, cx, cy, worldToScreenX(rTip.x(), rTip.z()), worldToScreenY(rTip.x(), rTip.z()), 0xCC000000, 4);
-            drawLine(gg, cx, cy, worldToScreenX(rTip.x(), rTip.z()), worldToScreenY(rTip.x(), rTip.z()), 0xFFFFEE88, 2);
-        }
-
-        // Draggable center & arm tip handles
-        int icx = (int) Math.round(cx), icy = (int) Math.round(cy);
-        int ibx = (int) Math.round(worldToScreenX(bTip.x(), bTip.z())), iby = (int) Math.round(worldToScreenY(bTip.x(), bTip.z()));
-        int irx = (int) Math.round(worldToScreenX(rTip.x(), rTip.z())), iry = (int) Math.round(worldToScreenY(rTip.x(), rTip.z()));
-        gg.fill(icx - 4, icy - 4, icx + 5, icy + 5, 0xFF000000);
-        gg.fill(icx - 3, icy - 3, icx + 4, icy + 4, col);
-        gg.fill(ibx - 4, iby - 4, ibx + 5, iby + 5, 0xFF000000);
-        gg.fill(ibx - 3, iby - 3, ibx + 4, iby + 4, col);
-        gg.fill(irx - 4, iry - 4, irx + 5, iry + 5, 0xFF000000);
-        gg.fill(irx - 3, iry - 3, irx + 4, iry + 4, 0xFFFFEE88);
-    }
-
-    private void drawRulers(GuiGraphics gg, int mapTop, int mapBottom,
-                            double viewMinX, double viewMaxX, double viewMinZ, double viewMaxZ,
-                            double hoverWX, double hoverWZ, TrackGraphSession session) {
-        boolean xIsHoriz = camera.isXHorizontal();
-        int bgCol = 0xDD10141A;
-        int tickCol = 0x88AAB8CC;
-        int labelCol = 0xFFD0DCE8;
-
-        gg.fill(RULER_SIZE, mapTop, this.width, mapTop + RULER_SIZE, bgCol);
-        gg.fill(0, mapTop + RULER_SIZE, RULER_SIZE, mapBottom, bgCol);
-        gg.fill(0, mapTop, RULER_SIZE, mapTop + RULER_SIZE, 0xEE18202B);
-        gg.fill(RULER_SIZE, mapTop + RULER_SIZE, this.width, mapTop + RULER_SIZE + 1, 0xFF3A4656);
-        gg.fill(RULER_SIZE, mapTop + RULER_SIZE, RULER_SIZE + 1, mapBottom, 0xFF3A4656);
-
-        String corner = xIsHoriz ? "XZ" : "ZX";
-        gg.drawString(this.font, corner, 1, mapTop + 2, 0xFF88AACC, false);
-
-        int majorStep;
-        int minorStep;
-        if (camera.pixelsPerBlock() >= 12.0) {
-            majorStep = 5; minorStep = 1;
-        } else if (camera.pixelsPerBlock() >= 5.0) {
-            majorStep = 10; minorStep = 2;
-        } else if (camera.pixelsPerBlock() >= 2.0) {
-            majorStep = 25; minorStep = 5;
-        } else if (camera.pixelsPerBlock() >= 0.8) {
-            majorStep = 100; minorStep = 20;
-        } else {
-            majorStep = 250; minorStep = 50;
-        }
-
-        // Selection span bars on top and left rulers
-        if (!session.getSelectedNodeIds().isEmpty()) {
-            double hMin = Double.POSITIVE_INFINITY, hMax = Double.NEGATIVE_INFINITY;
-            double vMin = Double.POSITIVE_INFINITY, vMax = Double.NEGATIVE_INFINITY;
-            for (int id : session.getSelectedNodeIds()) {
-                TrackNode n = session.getNode(id);
-                if (n == null) continue;
-                double sx = worldToScreenX(n.pos.x(), n.pos.z());
-                double sy = worldToScreenY(n.pos.x(), n.pos.z());
-                hMin = Math.min(hMin, sx);
-                hMax = Math.max(hMax, sx);
-                vMin = Math.min(vMin, sy);
-                vMax = Math.max(vMax, sy);
-            }
-            if (!Double.isInfinite(hMin)) {
-                int x0 = Math.max(RULER_SIZE, (int) Math.floor(hMin));
-                int x1 = Math.min(this.width, (int) Math.ceil(hMax) + 1);
-                if (x1 > x0) {
-                    gg.fill(x0, mapTop + RULER_SIZE - 2, x1, mapTop + RULER_SIZE, 0xAA1AD9FF);
-                }
-                int y0 = Math.max(mapTop + RULER_SIZE, (int) Math.floor(vMin));
-                int y1 = Math.min(mapBottom, (int) Math.ceil(vMax) + 1);
-                if (y1 > y0) {
-                    gg.fill(RULER_SIZE - 2, y0, RULER_SIZE, y1, 0xAA1AD9FF);
-                }
-            }
-        }
-
-        // Horizontal (top) ruler ticks & labels
-        double hWorldMin = xIsHoriz ? viewMinX : viewMinZ;
-        double hWorldMax = xIsHoriz ? viewMaxX : viewMaxZ;
-        int hStart = Math.floorDiv((int) Math.floor(hWorldMin), minorStep) * minorStep;
-        int hEnd = (int) Math.ceil(hWorldMax);
-        for (int w = hStart; w <= hEnd; w += minorStep) {
-            int sx = (int) Math.round(xIsHoriz ? worldToScreenX(w, camera.centerZ()) : worldToScreenX(camera.centerX(), w));
-            if (sx < RULER_SIZE || sx >= this.width) continue;
-            boolean isMajor = (Math.floorMod(w, majorStep) == 0);
-            gg.fill(sx, mapTop + (isMajor ? 2 : RULER_SIZE - 4), sx + 1, mapTop + RULER_SIZE, isMajor ? 0xFFD0DCE8 : tickCol);
-            if (isMajor) {
-                String lbl = formatRulerCoord(w);
-                int tw = this.font.width(lbl);
-                if (sx + 2 + tw < this.width - 2) {
-                    gg.drawString(this.font, lbl, sx + 2, mapTop + 2, labelCol, false);
-                }
-            }
-        }
-
-        // Vertical (left) ruler ticks & labels
-        double vWorldMin = xIsHoriz ? viewMinZ : viewMinX;
-        double vWorldMax = xIsHoriz ? viewMaxZ : viewMaxX;
-        int vStart = Math.floorDiv((int) Math.floor(vWorldMin), minorStep) * minorStep;
-        int vEnd = (int) Math.ceil(vWorldMax);
-        for (int w = vStart; w <= vEnd; w += minorStep) {
-            int sy = (int) Math.round(xIsHoriz ? worldToScreenY(camera.centerX(), w) : worldToScreenY(w, camera.centerZ()));
-            if (sy < mapTop + RULER_SIZE || sy >= mapBottom) continue;
-            boolean isMajor = (Math.floorMod(w, majorStep) == 0);
-            gg.fill(isMajor ? 2 : RULER_SIZE - 4, sy, RULER_SIZE, sy + 1, isMajor ? 0xFFD0DCE8 : tickCol);
-            if (isMajor && sy + 10 < mapBottom - 26) {
-                String lbl = formatRulerCoord(w);
-                int tw = this.font.width(lbl);
-                gg.fill(RULER_SIZE + 2, sy - 4, RULER_SIZE + 4 + tw, sy + 5, 0xAA10141A);
-                gg.drawString(this.font, lbl, RULER_SIZE + 3, sy - 3, labelCol, false);
-            }
-        }
-
-        // Live cursor ticks
-        int csx = (int) Math.round(worldToScreenX(hoverWX, hoverWZ));
-        int csy = (int) Math.round(worldToScreenY(hoverWX, hoverWZ));
-        if (csx >= RULER_SIZE && csx < this.width) {
-            gg.fill(csx, mapTop, csx + 1, mapTop + RULER_SIZE, 0xFF1AD9FF);
-        }
-        if (csy >= mapTop + RULER_SIZE && csy < mapBottom) {
-            gg.fill(0, csy, RULER_SIZE, csy + 1, 0xFF1AD9FF);
-        }
-    }
-
-    private static String formatRulerCoord(int v) {
-        if (Math.abs(v) >= 1000 && v % 1000 == 0) {
-            return (v / 1000) + "k";
-        }
-        if (Math.abs(v) >= 1000 && v % 500 == 0) {
-            return String.format("%.1fk", v / 1000.0);
-        }
-        return String.valueOf(v);
-    }
-
-    private void drawNodeProtractorGuide(GuiGraphics gg, TrackNode selGuide) {
-        double cx = worldToScreenX(selGuide.pos.x(), selGuide.pos.z());
-        double cy = worldToScreenY(selGuide.pos.x(), selGuide.pos.z());
-
-        // Graduated extended tangent ruler
-        int span;
-        int tickStep;
-        if (camera.pixelsPerBlock() >= 6.0) {
-            span = 30; tickStep = 5;
-        } else if (camera.pixelsPerBlock() >= 1.5) {
-            span = 100; tickStep = 20;
-        } else {
-            span = 400; tickStep = 100;
-        }
-        IVec3d fwd = math.fromYaw(span, selGuide.yaw);
-        IVec3d side = math.fromYaw(Math.max(0.4, 5.0 / camera.pixelsPerBlock()), TrackNode.normalizeYaw(selGuide.yaw + 90f));
-        IVec3d pBack = selGuide.pos.subtract(fwd);
-        IVec3d pFwd = selGuide.pos.add(fwd);
-        drawLine(gg,
-                worldToScreenX(pBack.x(), pBack.z()), worldToScreenY(pBack.x(), pBack.z()),
-                worldToScreenX(pFwd.x(), pFwd.z()), worldToScreenY(pFwd.x(), pFwd.z()),
-                0x661AD9FF, 1);
-        for (int tick = -span; tick <= span; tick += tickStep) {
-            if (tick == 0) continue;
-            IVec3d c = selGuide.pos.add(math.fromYaw(tick, selGuide.yaw));
-            drawLine(gg,
-                    worldToScreenX(c.x() - side.x(), c.z() - side.z()), worldToScreenY(c.x() - side.x(), c.z() - side.z()),
-                    worldToScreenX(c.x() + side.x(), c.z() + side.z()), worldToScreenY(c.x() + side.x(), c.z() + side.z()),
-                    0x881AD9FF, 1);
-            if (showDimensions && Math.abs(tick) % (tickStep * 2) == 0) {
-                int lx = (int) Math.round(worldToScreenX(c.x() + side.x() * 1.4, c.z() + side.z() * 1.4));
-                int ly = (int) Math.round(worldToScreenY(c.x() + side.x() * 1.4, c.z() + side.z() * 1.4));
-                gg.drawString(this.font, Math.abs(tick) + "m", lx + 2, ly - 3, 0xAA88EEFF, false);
-            }
-        }
-
-        if (!showDimensions) {
-            return;
-        }
-
-        // 42px screen-space protractor ring with 15°/45° ticks & exact yaw readout
-        double ringR = 42.0;
-        int segs = 36;
-        for (int i = 0; i < segs; i++) {
-            double a0 = (i * 2.0 * Math.PI) / segs;
-            double a1 = ((i + 1) * 2.0 * Math.PI) / segs;
-            drawLine(gg,
-                    cx + Math.cos(a0) * ringR, cy + Math.sin(a0) * ringR,
-                    cx + Math.cos(a1) * ringR, cy + Math.sin(a1) * ringR,
-                    0x441AD9FF, 1);
-        }
-        for (int deg = 0; deg < 360; deg += 15) {
-            IVec3d d = math.fromYaw(1.0, deg);
-            double ux = dirToScreenX(d.x(), d.z());
-            double uy = dirToScreenY(d.x(), d.z());
-            boolean major = (deg % 45 == 0);
-            double rIn = ringR - (major ? 6.0 : 3.0);
-            drawLine(gg,
-                    cx + ux * rIn, cy + uy * rIn,
-                    cx + ux * ringR, cy + uy * ringR,
-                    major ? 0xAA1AD9FF : 0x551AD9FF, 1);
-        }
-        IVec3d hDir = math.fromYaw(1.0, selGuide.yaw);
-        double hx = dirToScreenX(hDir.x(), hDir.z());
-        double hy = dirToScreenY(hDir.x(), hDir.z());
-        drawLine(gg, cx, cy, cx + hx * (ringR + 8.0), cy + hy * (ringR + 8.0), 0xDD1AD9FF, 2);
-        String yawTxt = String.format("%.1f°", selGuide.yaw);
-        int yw = this.font.width(yawTxt);
-        int lx = (int) Math.round(cx + hx * (ringR + 18.0)) - yw / 2;
-        int ly = (int) Math.round(cy + hy * (ringR + 18.0)) - 4;
-        gg.fill(lx - 2, ly - 1, lx + yw + 2, ly + 9, 0xCC10141A);
-        gg.drawString(this.font, yawTxt, lx, ly, COLOR_NODE_SELECTED, false);
-    }
-
-    private void drawArcRadiusGuide(GuiGraphics gg, TrackGraphSession.ArcSolution arc, IVec3d startPos, IVec3d endPos) {
-        IVec3d center = arc.center();
-        if (center == null) {
-            return;
-        }
-        double cx = worldToScreenX(center.x(), center.z());
-        double cy = worldToScreenY(center.x(), center.z());
-        drawLine(gg, cx, cy, worldToScreenX(startPos.x(), startPos.z()), worldToScreenY(startPos.x(), startPos.z()), 0x77FFE066, 1);
-        drawLine(gg, cx, cy, worldToScreenX(endPos.x(), endPos.z()), worldToScreenY(endPos.x(), endPos.z()), 0x77FFE066, 1);
-        int icx = (int) Math.round(cx);
-        int icy = (int) Math.round(cy);
-        gg.fill(icx - 4, icy, icx + 5, icy + 1, 0xDDFFE066);
-        gg.fill(icx, icy - 4, icx + 1, icy + 5, 0xDDFFE066);
-        draw2d.drawDimensionPill(gg, this.font, center, String.format("R%.0fm", arc.radius()), COLOR_RUBBER_BAND);
-    }
-
-    private void drawCompass(GuiGraphics gg, int mapTop, int mapBottom) {
-        int midX = this.width / 2;
-        int midY = (mapTop + mapBottom) / 2;
-        int topOff = showDimensions ? RULER_SIZE + 10 : 10;
-        int leftOff = showDimensions ? RULER_SIZE + 12 : 12;
-        drawCompassBadge(gg, MapCamera.DIRS[camera.quarterTurns()], midX, mapTop + topOff);
-        drawCompassBadge(gg, MapCamera.DIRS[(camera.quarterTurns() + 1) & 3], this.width - 12, midY);
-        drawCompassBadge(gg, MapCamera.DIRS[(camera.quarterTurns() + 2) & 3], midX, mapBottom - 10);
-        drawCompassBadge(gg, MapCamera.DIRS[(camera.quarterTurns() + 3) & 3], leftOff, midY);
-    }
-
-    private void drawCompassBadge(GuiGraphics gg, String dir, int cx, int cy) {
-        gg.fill(cx - 7, cy - 6, cx + 7, cy + 7, 0xCC10141A);
-        int col = "N".equals(dir) ? 0xFFFF5555 : 0xFFE8F0FA;
-        int tw = this.font.width(dir);
-        gg.drawString(this.font, dir, cx - tw / 2, cy - 3, col, false);
     }
 
     private void drawLine(GuiGraphics gg, double x0, double y0, double x1, double y1, int color, int thickness) {
